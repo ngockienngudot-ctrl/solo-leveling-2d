@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Solo Leveling: Shadow Awakening — 2D MVP</title>
+    <link rel="stylesheet" href="./ui/hud.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <div id="hud-overlay">
+      <section class="system-panel status-panel" aria-label="Trạng thái nhân vật">
+        <div class="status-header">
+          <div class="identity-group">
+            <span class="system-tag">[ TRẠNG THÁI ]</span>
+            <span id="hud-player-name" class="player-name">Sung Jin-Woo</span>
+          </div>
+          <span id="hud-level" class="level-badge">LV. 1</span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-label-row">
+            <span class="stat-name">HP</span>
+            <span id="hud-hp-text" class="stat-value">100 / 100</span>
+          </div>
+          <div class="bar-track">
+            <div id="hud-hp-bar" class="bar-fill hp-fill"></div>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-label-row">
+            <span class="stat-name">Thể lực</span>
+            <span id="hud-stamina-text" class="stat-value">100 / 100</span>
+          </div>
+          <div class="bar-track">
+            <div id="hud-stamina-bar" class="bar-fill stamina-fill"></div>
+          </div>
+        </div>
+
+        <div class="dash-box">
+          <div class="dash-status">
+            <span class="dash-label">Né / Lướt <kbd>Space</kbd></span>
+            <span id="hud-dash-status" class="dash-ready">Sẵn sàng</span>
+          </div>
+          <div class="dash-track">
+            <div id="hud-dash-bar" class="dash-fill"></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="system-panel quest-panel" aria-label="Thông báo Hệ Thống">
+        <div class="system-title">[ HỆ THỐNG — NHIỆM VỤ ]</div>
+        <div id="hud-quest-title" class="quest-title">Đang tải...</div>
+        <p id="hud-quest-desc" class="quest-desc"></p>
+        <ul id="hud-quest-objectives" class="quest-objectives"></ul>
+      </aside>
+    </div>
+
+    <div class="controls-hint">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Di chuyển</span>
+      <span class="hint-sep">·</span>
+      <span><kbd>Chuột</kbd> Xoay hướng</span>
+      <span class="hint-sep">·</span>
+      <span><kbd>Space</kbd> Lướt</span>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

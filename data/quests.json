@@ -1,0 +1,956 @@
+{
+  "metadata": {
+    "game_id": "solo_leveling_shadow_awakening",
+    "version": "0.1",
+    "language": "vi-VN",
+    "title": "Solo Leveling: Shadow Awakening",
+    "description": "Quest, dialogue, character, enemy, boss, item and gameplay data.",
+    "coordinate_system": "top_down_2d",
+    "player_character_id": "char_sung_jinwoo"
+  },
+
+  "game_settings": {
+    "starting_level": 1,
+    "starting_exp": 0,
+    "starting_gold": 0,
+    "stat_points_per_level": 5,
+    "exp_formula": {
+      "type": "linear",
+      "base": 100,
+      "increase_per_level": 50,
+      "expression": "100 + (level - 1) * 50"
+    },
+    "combat": {
+      "normal_attack_cooldown": 0.45,
+      "dodge_cooldown": 2.0,
+      "dodge_duration": 0.25,
+      "critical_damage_multiplier": 1.5,
+      "default_critical_chance": 0.05
+    },
+    "rarities": [
+      "common",
+      "uncommon",
+      "rare",
+      "epic",
+      "legendary",
+      "mythic"
+    ],
+    "dungeon_ranks": [
+      "E",
+      "D",
+      "C",
+      "B",
+      "A",
+      "S",
+      "UNKNOWN"
+    ]
+  },
+
+  "characters": [
+    {
+      "id": "char_sung_jinwoo",
+      "name": "Sung Jin-Woo",
+      "role": "player",
+      "description": "Thợ săn hạng E yếu nhất nhân loại, người được Hệ Thống lựa chọn.",
+      "starting_level": 1,
+      "starting_stats": {
+        "str": 10,
+        "vit": 10,
+        "agi": 10,
+        "int": 10,
+        "per": 10
+      },
+      "derived_stats": {
+        "hp_base": 100,
+        "mp_base": 50,
+        "attack_base": 10,
+        "defense_base": 2,
+        "move_speed_base": 100
+      },
+      "growth": {
+        "stat_points_per_level": 5,
+        "hp_per_vit": 10,
+        "mp_per_int": 5,
+        "attack_per_str": 2,
+        "defense_per_vit": 0.5,
+        "critical_per_per": 0.002
+      },
+      "initial_equipment": [
+        "item_rusty_dagger",
+        "item_old_clothes"
+      ],
+      "initial_skills": [
+        "skill_basic_attack",
+        "skill_dodge"
+      ]
+    }
+  ],
+
+  "stats": {
+    "str": {
+      "name": "Strength",
+      "name_vi": "Sức mạnh",
+      "description": "Tăng sát thương vật lý.",
+      "effect": "attack += STR * 2"
+    },
+    "vit": {
+      "name": "Vitality",
+      "name_vi": "Thể chất",
+      "description": "Tăng HP và phòng thủ.",
+      "effect": "hp += VIT * 10; defense += VIT * 0.5"
+    },
+    "agi": {
+      "name": "Agility",
+      "name_vi": "Nhanh nhẹn",
+      "description": "Tăng tốc độ di chuyển và tốc độ tấn công.",
+      "effect": "move_speed += AGI * 0.5"
+    },
+    "int": {
+      "name": "Intelligence",
+      "name_vi": "Trí tuệ",
+      "description": "Tăng MP và hiệu quả kỹ năng.",
+      "effect": "mp += INT * 5"
+    },
+    "per": {
+      "name": "Perception",
+      "name_vi": "Nhận thức",
+      "description": "Tăng tỷ lệ chí mạng và khả năng phát hiện.",
+      "effect": "critical_chance += PER * 0.002"
+    }
+  },
+
+  "skills": [
+    {
+      "id": "skill_basic_attack",
+      "name": "Basic Attack",
+      "name_vi": "Đánh thường",
+      "type": "passive_action",
+      "description": "Tấn công mục tiêu bằng vũ khí đang trang bị.",
+      "damage_multiplier": 1.0,
+      "mp_cost": 0,
+      "cooldown": 0.45,
+      "unlocked_by_default": true
+    },
+    {
+      "id": "skill_dodge",
+      "name": "Dodge",
+      "name_vi": "Né tránh",
+      "type": "movement",
+      "description": "Lướt nhanh theo hướng di chuyển và tránh sát thương trong thời gian ngắn.",
+      "mp_cost": 0,
+      "cooldown": 2.0,
+      "duration": 0.25,
+      "invulnerability": true,
+      "unlocked_by_default": true
+    },
+    {
+      "id": "skill_heavy_slash",
+      "name": "Heavy Slash",
+      "name_vi": "Trảm kích",
+      "type": "active",
+      "description": "Thực hiện một nhát chém mạnh gây sát thương lớn.",
+      "damage_multiplier": 2.5,
+      "mp_cost": 15,
+      "cooldown": 5,
+      "unlock_level": 2
+    },
+    {
+      "id": "skill_dash_strike",
+      "name": "Dash Strike",
+      "name_vi": "Đột kích",
+      "type": "active",
+      "description": "Lao tới mục tiêu và gây sát thương.",
+      "damage_multiplier": 1.8,
+      "mp_cost": 12,
+      "cooldown": 6,
+      "unlock_level": 3
+    },
+    {
+      "id": "skill_shadow_extraction",
+      "name": "Shadow Extraction",
+      "name_vi": "Trích xuất bóng tối",
+      "type": "shadow",
+      "description": "Trích xuất bóng tối từ kẻ địch đủ điều kiện sau khi bị đánh bại.",
+      "mp_cost": 20,
+      "cooldown": 10,
+      "unlock_condition": "quest_job_change_completed"
+    },
+    {
+      "id": "skill_shadow_summon",
+      "name": "Shadow Summon",
+      "name_vi": "Triệu hồi bóng tối",
+      "type": "shadow",
+      "description": "Triệu hồi một đơn vị bóng tối chiến đấu bên cạnh người chơi.",
+      "mp_cost": 25,
+      "cooldown": 15,
+      "unlock_condition": "quest_job_change_completed"
+    }
+  ],
+
+  "items": [
+    {
+      "id": "item_rusty_dagger",
+      "name": "Rusty Dagger",
+      "name_vi": "Dao găm gỉ",
+      "type": "weapon",
+      "rarity": "common",
+      "level_requirement": 1,
+      "stats": {
+        "attack": 3
+      },
+      "description": "Một con dao găm cũ kỹ, vũ khí ban đầu của Jin-Woo."
+    },
+    {
+      "id": "item_old_clothes",
+      "name": "Old Clothes",
+      "name_vi": "Quần áo cũ",
+      "type": "armor",
+      "rarity": "common",
+      "level_requirement": 1,
+      "stats": {
+        "defense": 1
+      },
+      "description": "Bộ quần áo đơn giản không có khả năng bảo vệ tốt."
+    },
+    {
+      "id": "item_small_health_potion",
+      "name": "Small Health Potion",
+      "name_vi": "Bình máu nhỏ",
+      "type": "consumable",
+      "rarity": "common",
+      "stack_limit": 20,
+      "effect": {
+        "type": "restore_hp",
+        "value": 50
+      },
+      "description": "Hồi 50 HP."
+    },
+    {
+      "id": "item_small_mana_potion",
+      "name": "Small Mana Potion",
+      "name_vi": "Bình mana nhỏ",
+      "type": "consumable",
+      "rarity": "common",
+      "stack_limit": 20,
+      "effect": {
+        "type": "restore_mp",
+        "value": 25
+      },
+      "description": "Hồi 25 MP."
+    },
+    {
+      "id": "item_goblin_fang",
+      "name": "Goblin Fang",
+      "name_vi": "Nanh Goblin",
+      "type": "material",
+      "rarity": "common",
+      "stack_limit": 99,
+      "sell_price": 5,
+      "description": "Nguyên liệu thu thập từ Goblin."
+    },
+    {
+      "id": "item_hobgoblin_axe",
+      "name": "Hobgoblin Axe",
+      "name_vi": "Rìu Hobgoblin",
+      "type": "weapon",
+      "rarity": "uncommon",
+      "level_requirement": 3,
+      "stats": {
+        "attack": 12,
+        "critical_chance": 0.02
+      },
+      "description": "Chiếc rìu nặng có sát thương cao."
+    }
+  ],
+
+  "enemies": [
+    {
+      "id": "enemy_goblin_scout",
+      "name": "Goblin Scout",
+      "name_vi": "Goblin trinh sát",
+      "rank": "E",
+      "level": 1,
+      "stats": {
+        "hp": 35,
+        "attack": 6,
+        "defense": 1,
+        "move_speed": 85
+      },
+      "rewards": {
+        "exp": 15,
+        "gold": 5,
+        "drops": [
+          {
+            "item_id": "item_goblin_fang",
+            "chance": 0.4
+          }
+        ]
+      },
+      "ai": {
+        "behavior": "melee_chaser",
+        "detection_range": 120,
+        "attack_range": 24,
+        "attack_cooldown": 1.5
+      }
+    },
+    {
+      "id": "enemy_goblin_warrior",
+      "name": "Goblin Warrior",
+      "name_vi": "Goblin chiến binh",
+      "rank": "E",
+      "level": 2,
+      "stats": {
+        "hp": 55,
+        "attack": 9,
+        "defense": 2,
+        "move_speed": 75
+      },
+      "rewards": {
+        "exp": 25,
+        "gold": 8,
+        "drops": [
+          {
+            "item_id": "item_goblin_fang",
+            "chance": 0.6
+          }
+        ]
+      },
+      "ai": {
+        "behavior": "melee_chaser",
+        "detection_range": 140,
+        "attack_range": 28,
+        "attack_cooldown": 1.8
+      }
+    },
+    {
+      "id": "enemy_hobgoblin",
+      "name": "Hobgoblin",
+      "name_vi": "Hobgoblin",
+      "rank": "D",
+      "level": 3,
+      "stats": {
+        "hp": 100,
+        "attack": 14,
+        "defense": 4,
+        "move_speed": 70
+      },
+      "rewards": {
+        "exp": 45,
+        "gold": 15,
+        "drops": [
+          {
+            "item_id": "item_hobgoblin_axe",
+            "chance": 0.08
+          }
+        ]
+      },
+      "ai": {
+        "behavior": "heavy_melee",
+        "detection_range": 160,
+        "attack_range": 35,
+        "attack_cooldown": 2.2
+      }
+    }
+  ],
+
+  "bosses": [
+    {
+      "id": "boss_statue_of_god",
+      "name": "Statue of God",
+      "name_vi": "Tượng Thần",
+      "rank": "UNKNOWN",
+      "level": 10,
+      "stats": {
+        "hp": 1000,
+        "attack": 35,
+        "defense": 12,
+        "move_speed": 0
+      },
+      "encounter_type": "survival_boss",
+      "description": "Thực thể khổng lồ trong Double Dungeon. Người chơi cần sinh tồn và quan sát quy luật tấn công.",
+      "phases": [
+        {
+          "id": "phase_1",
+          "name": "Divine Judgment",
+          "hp_threshold": 1.0,
+          "attacks": [
+            {
+              "id": "attack_light_beam",
+              "name": "Light Beam",
+              "damage": 45,
+              "warning_duration": 1.5,
+              "cooldown": 5,
+              "pattern": "horizontal_beam"
+            }
+          ]
+        },
+        {
+          "id": "phase_2",
+          "name": "Judgment of the Unworthy",
+          "hp_threshold": 0.5,
+          "attacks": [
+            {
+              "id": "attack_statue_wave",
+              "name": "Statue Wave",
+              "damage": 30,
+              "warning_duration": 1.0,
+              "cooldown": 4,
+              "pattern": "summon_minions"
+            }
+          ]
+        },
+        {
+          "id": "phase_3",
+          "name": "Last Stand",
+          "hp_threshold": 0.2,
+          "attacks": [
+            {
+              "id": "attack_divine_blast",
+              "name": "Divine Blast",
+              "damage": 60,
+              "warning_duration": 1.0,
+              "cooldown": 3,
+              "pattern": "area_explosion"
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "exp": 0,
+        "gold": 0,
+        "special_reward": "system_activation"
+      }
+    },
+    {
+      "id": "boss_hobgoblin_chief",
+      "name": "Hobgoblin Chief",
+      "name_vi": "Thủ lĩnh Hobgoblin",
+      "rank": "D",
+      "level": 5,
+      "stats": {
+        "hp": 450,
+        "attack": 20,
+        "defense": 6,
+        "move_speed": 65
+      },
+      "phases": [
+        {
+          "id": "phase_1",
+          "name": "Aggressive",
+          "hp_threshold": 1.0,
+          "attacks": [
+            {
+              "id": "attack_heavy_strike",
+              "damage": 25,
+              "cooldown": 3,
+              "warning_duration": 0.8
+            },
+            {
+              "id": "attack_charge",
+              "damage": 30,
+              "cooldown": 5,
+              "warning_duration": 1.0
+            }
+          ]
+        },
+        {
+          "id": "phase_2",
+          "name": "Enraged",
+          "hp_threshold": 0.4,
+          "attack_multiplier": 1.3,
+          "attacks": [
+            {
+              "id": "attack_summon",
+              "damage": 0,
+              "cooldown": 8,
+              "effect": "summon_goblin_scouts"
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "exp": 200,
+        "gold": 100,
+        "guaranteed_drops": [
+          "item_hobgoblin_axe"
+        ]
+      }
+    }
+  ],
+
+  "dungeons": [
+    {
+      "id": "dungeon_double_dungeon",
+      "name": "Double Dungeon",
+      "name_vi": "Hầm ngục kép",
+      "rank": "UNKNOWN",
+      "chapter_id": "chapter_1",
+      "type": "story_dungeon",
+      "recommended_level": 1,
+      "rooms": [
+        "entry_hall",
+        "statue_hall",
+        "altar_room"
+      ],
+      "boss_id": "boss_statue_of_god",
+      "completion_condition": "quest_double_dungeon_survive"
+    },
+    {
+      "id": "dungeon_goblin_cave",
+      "name": "Goblin Cave",
+      "name_vi": "Hang động Goblin",
+      "rank": "E",
+      "chapter_id": "chapter_3",
+      "type": "combat_dungeon",
+      "recommended_level": 2,
+      "enemy_pool": [
+        "enemy_goblin_scout",
+        "enemy_goblin_warrior",
+        "enemy_hobgoblin"
+      ],
+      "boss_id": "boss_hobgoblin_chief"
+    }
+  ],
+
+  "dialogues": [
+    {
+      "id": "dialogue_double_dungeon_001",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Mọi người, kiểm tra khu vực xung quanh. Có vẻ chúng ta đã tìm thấy một căn phòng bí mật.",
+      "trigger": "enter_statue_hall"
+    },
+    {
+      "id": "dialogue_double_dungeon_002",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Khoan đã... Có gì đó không ổn. Chúng ta nên cẩn thận.",
+      "trigger": "discover_statues"
+    },
+    {
+      "id": "dialogue_double_dungeon_003",
+      "speaker_id": "system",
+      "text": "[Ba quy tắc đã được ghi lại.]",
+      "trigger": "read_altar"
+    },
+    {
+      "id": "dialogue_double_dungeon_004",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Mình không thể chết ở đây... Mình vẫn còn gia đình đang chờ.",
+      "trigger": "player_hp_critical"
+    },
+    {
+      "id": "dialogue_double_dungeon_005",
+      "speaker_id": "system",
+      "text": "[Bạn đã đáp ứng đủ điều kiện.] [Bạn có muốn trở thành Người Chơi không?]",
+      "trigger": "double_dungeon_final_scene"
+    },
+    {
+      "id": "dialogue_system_001",
+      "speaker_id": "system",
+      "text": "[Nhiệm vụ hằng ngày đã được cập nhật.]",
+      "trigger": "daily_quest_available"
+    },
+    {
+      "id": "dialogue_system_002",
+      "speaker_id": "system",
+      "text": "[Cấp độ đã tăng.] [Bạn nhận được 5 điểm chỉ số.]",
+      "trigger": "level_up"
+    },
+    {
+      "id": "dialogue_goblin_001",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Mình có thể cảm nhận được... Cơ thể này đang mạnh lên.",
+      "trigger": "first_level_up"
+    }
+  ],
+
+  "npcs": [
+    {
+      "id": "npc_hunter_leader",
+      "name": "Hunter Leader",
+      "name_vi": "Đội trưởng Hunter",
+      "role": "story_npc",
+      "description": "Người dẫn đầu nhóm Hunter trong nhiệm vụ Double Dungeon."
+    },
+    {
+      "id": "npc_system",
+      "name": "System",
+      "name_vi": "Hệ Thống",
+      "role": "system",
+      "description": "Giao diện bí ẩn chỉ người chơi có thể nhìn thấy."
+    }
+  ],
+
+  "quests": [
+    {
+      "id": "quest_double_dungeon_enter",
+      "title": "The Hidden Temple",
+      "title_vi": "Ngôi đền bí ẩn",
+      "type": "main",
+      "chapter_id": "chapter_1",
+      "description": "Khám phá căn phòng bí mật bên trong dungeon.",
+      "requirements": [],
+      "objectives": [
+        {
+          "id": "obj_enter_temple",
+          "type": "reach_location",
+          "target": "statue_hall",
+          "count": 1,
+          "description": "Tiến vào đại sảnh."
+        },
+        {
+          "id": "obj_inspect_altar",
+          "type": "interact",
+          "target": "altar",
+          "count": 1,
+          "description": "Kiểm tra phiến đá."
+        }
+      ],
+      "rewards": {
+        "exp": 0,
+        "gold": 0,
+        "items": []
+      },
+      "next_quest": "quest_double_dungeon_survive"
+    },
+    {
+      "id": "quest_double_dungeon_survive",
+      "title": "Survive the Judgment",
+      "title_vi": "Sống sót trước phán xét",
+      "type": "main",
+      "chapter_id": "chapter_1",
+      "description": "Tìm cách sống sót trước những bức tượng trong ngôi đền.",
+      "requirements": [
+        "quest_double_dungeon_enter"
+      ],
+      "objectives": [
+        {
+          "id": "obj_survive_beam",
+          "type": "survive_event",
+          "target": "attack_light_beam",
+          "count": 1,
+          "description": "Sống sót trước tia sáng."
+        },
+        {
+          "id": "obj_survive_statues",
+          "type": "survive_event",
+          "target": "statue_wave",
+          "count": 1,
+          "description": "Sống sót trước đợt tấn công của tượng đá."
+        },
+        {
+          "id": "obj_reach_ending",
+          "type": "story_event",
+          "target": "double_dungeon_final_scene",
+          "count": 1,
+          "description": "Chứng kiến khoảnh khắc Hệ Thống xuất hiện."
+        }
+      ],
+      "rewards": {
+        "exp": 0,
+        "gold": 0,
+        "unlock": [
+          "system_access",
+          "character_status",
+          "quest_daily_training"
+        ]
+      },
+      "next_quest": "quest_daily_training"
+    },
+    {
+      "id": "quest_daily_training",
+      "title": "Daily Training",
+      "title_vi": "Nhiệm vụ rèn luyện hằng ngày",
+      "type": "daily",
+      "chapter_id": "chapter_2",
+      "description": "Hoàn thành bài tập thể lực do Hệ Thống giao.",
+      "requirements": [
+        "quest_double_dungeon_survive"
+      ],
+      "objectives": [
+        {
+          "id": "obj_pushups",
+          "type": "training_action",
+          "target": "pushups",
+          "count": 100,
+          "description": "Hoàn thành 100 lần chống đẩy."
+        },
+        {
+          "id": "obj_situps",
+          "type": "training_action",
+          "target": "situps",
+          "count": 100,
+          "description": "Hoàn thành 100 lần gập bụng."
+        },
+        {
+          "id": "obj_squats",
+          "type": "training_action",
+          "target": "squats",
+          "count": 100,
+          "description": "Hoàn thành 100 lần squat."
+        },
+        {
+          "id": "obj_running",
+          "type": "training_action",
+          "target": "running",
+          "count": 10,
+          "unit": "km",
+          "description": "Hoàn thành quãng đường chạy 10 km."
+        }
+      ],
+      "rewards": {
+        "exp": 100,
+        "gold": 50,
+        "items": [
+          {
+            "item_id": "item_small_health_potion",
+            "quantity": 2
+          },
+          {
+            "item_id": "item_small_mana_potion",
+            "quantity": 1
+          }
+        ]
+      },
+      "failure": {
+        "enabled": true,
+        "consequence": "penalty_zone",
+        "description": "Người chơi bị chuyển đến khu vực phạt và phải sinh tồn."
+      },
+      "repeatable": true
+    },
+    {
+      "id": "quest_goblin_cave",
+      "title": "First Hunt",
+      "title_vi": "Cuộc săn đầu tiên",
+      "type": "main",
+      "chapter_id": "chapter_3",
+      "description": "Tiến vào hang Goblin và đánh bại thủ lĩnh.",
+      "requirements": [
+        "quest_daily_training"
+      ],
+      "objectives": [
+        {
+          "id": "obj_kill_goblin",
+          "type": "kill",
+          "target": "enemy_goblin_scout",
+          "count": 5,
+          "description": "Đánh bại 5 Goblin trinh sát."
+        },
+        {
+          "id": "obj_kill_warrior",
+          "type": "kill",
+          "target": "enemy_goblin_warrior",
+          "count": 3,
+          "description": "Đánh bại 3 Goblin chiến binh."
+        },
+        {
+          "id": "obj_kill_chief",
+          "type": "kill_boss",
+          "target": "boss_hobgoblin_chief",
+          "count": 1,
+          "description": "Đánh bại thủ lĩnh Hobgoblin."
+        }
+      ],
+      "rewards": {
+        "exp": 300,
+        "gold": 150,
+        "items": [
+          {
+            "item_id": "item_hobgoblin_axe",
+            "quantity": 1
+          },
+          {
+            "item_id": "item_small_health_potion",
+            "quantity": 3
+          }
+        ]
+      },
+      "next_quest": "quest_dungeon_raid"
+    },
+    {
+      "id": "quest_dungeon_raid",
+      "title": "Dangerous Raid",
+      "title_vi": "Cuộc đột kích nguy hiểm",
+      "type": "main",
+      "chapter_id": "chapter_4",
+      "description": "Tham gia một cuộc đột kích và bảo vệ đồng đội.",
+      "requirements": [
+        "quest_goblin_cave"
+      ],
+      "objectives": [
+        {
+          "id": "obj_enter_raid",
+          "type": "reach_location",
+          "target": "raid_dungeon",
+          "count": 1,
+          "description": "Tiến vào dungeon."
+        },
+        {
+          "id": "obj_protect_party",
+          "type": "protect_npc",
+          "target": "hunter_party",
+          "count": 1,
+          "description": "Bảo vệ nhóm Hunter."
+        },
+        {
+          "id": "obj_defeat_commander",
+          "type": "kill",
+          "target": "dungeon_commander",
+          "count": 1,
+          "description": "Đánh bại chỉ huy dungeon."
+        }
+      ],
+      "rewards": {
+        "exp": 500,
+        "gold": 250,
+        "items": []
+      },
+      "next_quest": "quest_job_change"
+    },
+    {
+      "id": "quest_job_change",
+      "title": "The Job Change",
+      "title_vi": "Nhiệm vụ chuyển chức",
+      "type": "main",
+      "chapter_id": "chapter_5",
+      "description": "Hoàn thành thử thách chuyển chức và khám phá sức mạnh mới.",
+      "requirements": [
+        "quest_dungeon_raid"
+      ],
+      "objectives": [
+        {
+          "id": "obj_clear_skeletons",
+          "type": "kill",
+          "target": "skeleton_soldier",
+          "count": 10,
+          "description": "Đánh bại 10 Skeleton Soldier."
+        },
+        {
+          "id": "obj_clear_knights",
+          "type": "kill",
+          "target": "skeleton_knight",
+          "count": 5,
+          "description": "Đánh bại 5 Skeleton Knight."
+        },
+        {
+          "id": "obj_defeat_commander",
+          "type": "kill_boss",
+          "target": "blood_red_commander",
+          "count": 1,
+          "description": "Đánh bại Blood-Red Commander."
+        },
+        {
+          "id": "obj_unlock_shadow",
+          "type": "system_unlock",
+          "target": "shadow_class",
+          "count": 1,
+          "description": "Mở khóa sức mạnh bóng tối."
+        }
+      ],
+      "rewards": {
+        "exp": 1000,
+        "gold": 500,
+        "unlock": [
+          "skill_shadow_extraction",
+          "skill_shadow_summon",
+          "shadow_storage"
+        ]
+      }
+    }
+  ],
+
+  "chapters": [
+    {
+      "id": "chapter_1",
+      "title": "Double Dungeon",
+      "title_vi": "Hầm ngục kép",
+      "order": 1,
+      "main_quest_ids": [
+        "quest_double_dungeon_enter",
+        "quest_double_dungeon_survive"
+      ]
+    },
+    {
+      "id": "chapter_2",
+      "title": "The Player",
+      "title_vi": "Người chơi",
+      "order": 2,
+      "main_quest_ids": [
+        "quest_daily_training"
+      ]
+    },
+    {
+      "id": "chapter_3",
+      "title": "First Level Up",
+      "title_vi": "Lần đầu thăng cấp",
+      "order": 3,
+      "main_quest_ids": [
+        "quest_goblin_cave"
+      ]
+    },
+    {
+      "id": "chapter_4",
+      "title": "The Dungeon Raid",
+      "title_vi": "Cuộc đột kích dungeon",
+      "order": 4,
+      "main_quest_ids": [
+        "quest_dungeon_raid"
+      ]
+    },
+    {
+      "id": "chapter_5",
+      "title": "The Job Change",
+      "title_vi": "Chuyển chức",
+      "order": 5,
+      "main_quest_ids": [
+        "quest_job_change"
+      ]
+    }
+  ],
+
+  "shadow_units": [
+    {
+      "id": "shadow_igris",
+      "name": "Igris",
+      "name_vi": "Igris",
+      "rarity": "legendary",
+      "unlock_condition": "future_story_quest",
+      "stats": {
+        "hp": 1000,
+        "attack": 100,
+        "defense": 80
+      },
+      "skills": [
+        "shadow_swordsmanship"
+      ]
+    }
+  ],
+
+  "system_messages": [
+    {
+      "id": "system_player_activation",
+      "text": "[Bạn đã được chọn làm Người Chơi.]",
+      "type": "important"
+    },
+    {
+      "id": "system_level_up",
+      "text": "[Cấp độ đã tăng.]",
+      "type": "success"
+    },
+    {
+      "id": "system_quest_complete",
+      "text": "[Nhiệm vụ hoàn thành.]",
+      "type": "success"
+    },
+    {
+      "id": "system_quest_failed",
+      "text": "[Nhiệm vụ thất bại.]",
+      "type": "danger"
+    },
+    {
+      "id": "system_insufficient_mp",
+      "text": "[Không đủ MP để sử dụng kỹ năng.]",
+      "type": "warning"
+    }
+  ]
+}

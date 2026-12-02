@@ -19,8 +19,41 @@ export class SystemHUD {
     this.questDescEl = document.getElementById('hud-quest-desc');
     this.questObjectivesEl = document.getElementById('hud-quest-objectives');
 
+    this.bossContainerEl = document.getElementById('boss-bar-container');
+    this.bossNameRankEl = document.getElementById('boss-name-rank');
+    this.bossPhaseEl = document.getElementById('boss-phase-label');
+    this.bossHpBarEl = document.getElementById('boss-hp-bar');
+    this.bossHpTextEl = document.getElementById('boss-hp-text');
+    this.interactPromptEl = document.getElementById('interact-prompt');
+
     this.objectiveNodes = new Map();
-    this._renderOpeningQuest(openingQuest);
+    if (openingQuest) {
+      this.setQuest(openingQuest);
+    }
+  }
+
+  setQuest(quest) {
+    this.objectiveNodes.clear();
+    this._renderOpeningQuest(quest);
+  }
+
+  setInteractPrompt(visible) {
+    if (!this.interactPromptEl) return;
+    this.interactPromptEl.classList.toggle('hidden', !visible);
+  }
+
+  updateBoss(boss) {
+    if (!this.bossContainerEl) return;
+    if (!boss || !boss.active) {
+      this.bossContainerEl.classList.add('hidden');
+      return;
+    }
+    this.bossContainerEl.classList.remove('hidden');
+    this.bossNameRankEl.textContent = `${boss.name.toUpperCase()} — RANK: ${boss.rank}`;
+    this.bossPhaseEl.textContent = boss.getPhaseLabel();
+    const pct = boss.maxHp > 0 ? Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)) : 0;
+    this.bossHpBarEl.style.width = `${pct}%`;
+    this.bossHpTextEl.textContent = `${Math.ceil(boss.hp)} / ${boss.maxHp}`;
   }
 
   _renderOpeningQuest(quest) {

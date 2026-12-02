@@ -73,12 +73,41 @@
       <div id="system-notification-text" class="notif-text"></div>
     </div>
 
+    <div id="boss-bar-container" class="system-panel boss-bar-panel hidden" aria-label="Thanh máu Boss">
+      <div class="boss-header">
+        <span id="boss-name-rank" class="boss-name">TƯỢNG THẦN — RANK: UNKNOWN</span>
+        <span id="boss-phase-label" class="boss-phase">Phase 1: Divine Judgment</span>
+      </div>
+      <div class="bar-track boss-track">
+        <div id="boss-hp-bar" class="bar-fill boss-hp-fill"></div>
+      </div>
+      <div id="boss-hp-text" class="boss-hp-text">1000 / 1000</div>
+    </div>
+
+    <div id="interact-prompt" class="interact-prompt hidden">
+      Nhấn <kbd>F</kbd> hoặc <kbd>E</kbd> để kiểm tra phiến đá
+    </div>
+
     <div id="dialogue-box" class="system-panel dialogue-box hidden" role="dialog" aria-label="Hội thoại">
       <div class="dialogue-header">
         <span id="dialogue-speaker" class="dialogue-speaker"></span>
         <span class="dialogue-hint">Nhấn <kbd>Space</kbd> hoặc Click để tiếp tục</span>
       </div>
       <p id="dialogue-text" class="dialogue-text"></p>
+      <ol id="dialogue-rules" class="dialogue-rules hidden"></ol>
+    </div>
+
+    <div id="defeat-modal" class="system-panel center-modal defeat-modal hidden" role="dialog" aria-label="Thất bại">
+      <div class="modal-tag danger-text">[ THÔNG BÁO HỆ THỐNG ]</div>
+      <h2 id="defeat-title" class="modal-title danger-text">[Nhiệm vụ thất bại.]</h2>
+      <p class="modal-desc">Bạn đã gục ngã trước phán xét của Tượng Thần.</p>
+      <button id="btn-retry" type="button" class="system-btn danger-btn">Thử lại</button>
+    </div>
+
+    <div id="awakening-modal" class="system-panel center-modal awakening-modal hidden" role="dialog" aria-label="Thức tỉnh Hệ Thống">
+      <div class="modal-tag">[ CỬA SỔ HỆ THỐNG ]</div>
+      <p id="awakening-text" class="awakening-text"></p>
+      <button id="btn-accept-player" type="button" class="system-btn">[ CHẤP NHẬN ]</button>
     </div>
 
     <div class="controls-hint">

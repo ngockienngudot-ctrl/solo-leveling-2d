@@ -38,20 +38,21 @@ export class Player {
     this.defense = derived.defense_base ?? 2;
 
     const baseMoveStat = derived.move_speed_base ?? 100;
-    this.moveSpeed = baseMoveStat * 1.85; // px/s
+    this.moveSpeed = baseMoveStat * 2.6; // px/s scaled for 2600x2600 arena
 
     // Dodge (skill_dodge) synced from /data/quests.json
     this.dashMpCost = dodgeSkillData?.mp_cost ?? 0;
     this.dashCooldownMax = dodgeSkillData?.cooldown ?? 2.0;
     this.dashDurationMax = dodgeSkillData?.duration ?? 0.25;
     this.dashGrantsInvulnerability = dodgeSkillData?.invulnerability ?? true;
-    this.dashSpeed = 540;
+    this.dashSpeed = 760;
     this.dashCooldown = 0;
     this.dashTimer = 0;
     this.dashDir = { x: 1, y: 0 };
 
     this.isMoving = false;
     this.walkTime = 0;
+    this.hitInvulnTimer = 0;
     this.afterimages = [];
 
     // Load extracted pixel sprite
@@ -69,11 +70,28 @@ export class Player {
   }
 
   get isInvulnerable() {
-    return this.dashGrantsInvulnerability && this.isDashing;
+    return (this.dashGrantsInvulnerability && this.isDashing) || this.hitInvulnTimer > 0;
   }
 
   getRequiredExp() {
     return this.expBase + (this.level - 1) * this.expIncreasePerLevel;
+  }
+
+  takeDamage(amount, minHp = 0) {
+    if (this.isInvulnerable || this.hp <= minHp) {
+      return false;
+    }
+    this.hp = Math.max(minHp, this.hp - amount);
+    this.hitInvulnTimer = 0.85;
+    return true;
+  }
+
+  restoreFull() {
+    this.hp = this.maxHp;
+    this.mp = this.maxMp;
+    this.hitInvulnTimer = 0;
+    this.dashCooldown = 0;
+    this.dashTimer = 0;
   }
 
   update(dt, input, dungeon, camera) {
@@ -88,6 +106,9 @@ export class Player {
 
     if (this.dashCooldown > 0) {
       this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    }
+    if (this.hitInvulnTimer > 0) {
+      this.hitInvulnTimer = Math.max(0, this.hitInvulnTimer - dt);
     }
 
     const move = input.getMoveVector();
@@ -136,58 +157,16 @@ export class Player {
       vy = move.y * this.moveSpeed;
     }
 
-    // Move & resolve collisions on X then Y independently
-    this._moveAndCollide(vx * dt, 0, dungeon);
-    this._moveAndCollide(0, vy * dt, dungeon);
+    // Move & resolve circular arena + statue base collisions
+    this.x += vx * dt;
+    this.y += vy * dt;
+    dungeon.resolveCollision(this);
 
     // Fade dash afterimages
     for (let i = this.afterimages.length - 1; i >= 0; i--) {
       this.afterimages[i].alpha -= dt * 2.8;
       if (this.afterimages[i].alpha <= 0) {
         this.afterimages.splice(i, 1);
-      }
-    }
-  }
-
-  _moveAndCollide(dx, dy, dungeon) {
-    this.x += dx;
-    this.y += dy;
-
-    const ts = dungeon.tileSize;
-    const minCol = Math.floor((this.x - this.radius) / ts);
-    const maxCol = Math.floor((this.x + this.radius) / ts);
-    const minRow = Math.floor((this.y - this.radius) / ts);
-    const maxRow = Math.floor((this.y + this.radius) / ts);
-
-    for (let row = minRow; row <= maxRow; row++) {
-      for (let col = minCol; col <= maxCol; col++) {
-        if (!dungeon.isSolidTile(col, row)) continue;
-
-        const tileLeft = col * ts;
-        const tileRight = tileLeft + ts;
-        const tileTop = row * ts;
-        const tileBottom = tileTop + ts;
-
-        const closestX = Math.max(tileLeft, Math.min(this.x, tileRight));
-        const closestY = Math.max(tileTop, Math.min(this.y, tileBottom));
-
-        const distX = this.x - closestX;
-        const distY = this.y - closestY;
-        const distSq = distX * distX + distY * distY;
-
-        if (distSq < this.radius * this.radius) {
-          const dist = Math.sqrt(distSq);
-          if (dist > 0.0001) {
-            const overlap = this.radius - dist;
-            this.x += (distX / dist) * overlap;
-            this.y += (distY / dist) * overlap;
-          } else {
-            if (dx > 0) this.x = tileLeft - this.radius;
-            else if (dx < 0) this.x = tileRight + this.radius;
-            if (dy > 0) this.y = tileTop - this.radius;
-            else if (dy < 0) this.y = tileBottom + this.radius;
-          }
-        }
       }
     }
   }
@@ -238,7 +217,7 @@ export class Player {
     ctx.fill();
 
     // Invulnerability aura ring during Dodge
-    if (this.isInvulnerable) {
+    if (this.dashGrantsInvulnerability && this.isDashing) {
       ctx.save();
       ctx.strokeStyle = 'rgba(168, 85, 247, 0.75)';
       ctx.lineWidth = 2;
@@ -275,8 +254,10 @@ export class Player {
     ctx.translate(sx, Math.round(sy - 8 + bobOffset));
     ctx.scale(this.facing, 1);
 
-    if (this.isInvulnerable) {
+    if (this.dashGrantsInvulnerability && this.isDashing) {
       ctx.globalAlpha = 0.65;
+    } else if (this.hitInvulnTimer > 0 && Math.floor(this.hitInvulnTimer * 18) % 2 === 0) {
+      ctx.globalAlpha = 0.35;
     }
 
     if (this.spriteLoaded) {

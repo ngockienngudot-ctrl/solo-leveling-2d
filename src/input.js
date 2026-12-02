@@ -7,6 +7,7 @@ export class InputHandler {
     this.keys = new Set();
     this.mouseScreen = { x: canvas.width / 2, y: canvas.height / 2 };
     this.dashQueued = false;
+    this.interactQueued = false;
 
     this._onKeyDown = (e) => {
       if (e.code === 'Space') {
@@ -14,6 +15,8 @@ export class InputHandler {
         if (!e.repeat) {
           this.dashQueued = true;
         }
+      } else if ((e.code === 'KeyF' || e.code === 'KeyE') && !e.repeat) {
+        this.interactQueued = true;
       }
       this.keys.add(e.code);
     };
@@ -31,6 +34,7 @@ export class InputHandler {
     this._onBlur = () => {
       this.keys.clear();
       this.dashQueued = false;
+      this.interactQueued = false;
     };
 
     window.addEventListener('keydown', this._onKeyDown);
@@ -61,6 +65,14 @@ export class InputHandler {
   consumeDash() {
     if (this.dashQueued) {
       this.dashQueued = false;
+      return true;
+    }
+    return false;
+  }
+
+  consumeInteract() {
+    if (this.interactQueued) {
+      this.interactQueued = false;
       return true;
     }
     return false;

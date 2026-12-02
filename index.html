@@ -31,11 +31,21 @@
 
         <div class="stat-row">
           <div class="stat-label-row">
-            <span class="stat-name">Thể lực</span>
-            <span id="hud-stamina-text" class="stat-value">100 / 100</span>
+            <span class="stat-name">MP</span>
+            <span id="hud-mp-text" class="stat-value">50 / 50</span>
           </div>
           <div class="bar-track">
-            <div id="hud-stamina-bar" class="bar-fill stamina-fill"></div>
+            <div id="hud-mp-bar" class="bar-fill mp-fill"></div>
+          </div>
+        </div>
+
+        <div class="exp-row">
+          <div class="exp-label-row">
+            <span class="exp-name">EXP</span>
+            <span id="hud-exp-text" class="exp-value">0 / 100</span>
+          </div>
+          <div class="exp-track">
+            <div id="hud-exp-bar" class="exp-fill"></div>
           </div>
         </div>
 
@@ -58,12 +68,25 @@
       </aside>
     </div>
 
+    <div id="system-notification" class="system-notification hidden" role="status" aria-live="polite">
+      <div class="notif-tag">[ THÔNG BÁO HỆ THỐNG ]</div>
+      <div id="system-notification-text" class="notif-text"></div>
+    </div>
+
+    <div id="dialogue-box" class="system-panel dialogue-box hidden" role="dialog" aria-label="Hội thoại">
+      <div class="dialogue-header">
+        <span id="dialogue-speaker" class="dialogue-speaker"></span>
+        <span class="dialogue-hint">Nhấn <kbd>Space</kbd> hoặc Click để tiếp tục</span>
+      </div>
+      <p id="dialogue-text" class="dialogue-text"></p>
+    </div>
+
     <div class="controls-hint">
       <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Di chuyển</span>
       <span class="hint-sep">·</span>
       <span><kbd>Chuột</kbd> Xoay hướng</span>
       <span class="hint-sep">·</span>
-      <span><kbd>Space</kbd> Lướt</span>
+      <span><kbd>Space</kbd> Né tránh</span>
     </div>
 
     <script type="module" src="./src/main.js"></script>

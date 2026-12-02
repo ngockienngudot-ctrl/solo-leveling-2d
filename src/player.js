@@ -1,32 +1,50 @@
 /**
- * Sung Jin-Woo player entity: 8-way movement, mouse aiming, Spacebar Dash with cooldown,
- * stamina management, axis-separated circle-vs-tile collision, and pixel sprite rendering.
+ * Sung Jin-Woo player entity: 8-way movement, mouse aiming, Spacebar Dodge (invulnerability + cooldown),
+ * stats synced from /data/quests.json, axis-separated circle-vs-tile collision, and pixel sprite rendering.
  */
 export class Player {
-  constructor(x, y, characterData, dodgeSkillData) {
+  constructor(x, y, characterData, dodgeSkillData, gameSettings) {
     this.x = x;
     this.y = y;
     this.radius = 14;
     this.angle = 0;
     this.facing = 1; // 1 = right, -1 = left
 
-    // Stats synced from /data/quests.json
+    // Core progression & attributes synced from /data/quests.json
     this.name = characterData?.name ?? 'Sung Jin-Woo';
-    this.level = characterData?.starting_level ?? 1;
-    this.maxHp = characterData?.derived_stats?.hp_base ?? 100;
+    this.level = gameSettings?.starting_level ?? characterData?.starting_level ?? 1;
+    this.exp = gameSettings?.starting_exp ?? 0;
+    this.gold = gameSettings?.starting_gold ?? 0;
+
+    const expCfg = gameSettings?.exp_formula;
+    this.expBase = expCfg?.base ?? 100;
+    this.expIncreasePerLevel = expCfg?.increase_per_level ?? 50;
+
+    const startStats = characterData?.starting_stats ?? {};
+    this.stats = {
+      str: startStats.str ?? 10,
+      vit: startStats.vit ?? 10,
+      agi: startStats.agi ?? 10,
+      int: startStats.int ?? 10,
+      per: startStats.per ?? 10,
+    };
+
+    const derived = characterData?.derived_stats ?? {};
+    this.maxHp = derived.hp_base ?? 100;
     this.hp = this.maxHp;
+    this.maxMp = derived.mp_base ?? 50;
+    this.mp = this.maxMp;
+    this.attack = derived.attack_base ?? 10;
+    this.defense = derived.defense_base ?? 2;
 
-    this.maxStamina = 100;
-    this.stamina = this.maxStamina;
-    this.staminaRegen = 22; // per second
-    this.dashCost = 30;
-
-    const baseMoveStat = characterData?.derived_stats?.move_speed_base ?? 100;
+    const baseMoveStat = derived.move_speed_base ?? 100;
     this.moveSpeed = baseMoveStat * 1.85; // px/s
 
-    // Dash parameters synced from skill_dodge in /data/quests.json
+    // Dodge (skill_dodge) synced from /data/quests.json
+    this.dashMpCost = dodgeSkillData?.mp_cost ?? 0;
     this.dashCooldownMax = dodgeSkillData?.cooldown ?? 2.0;
     this.dashDurationMax = dodgeSkillData?.duration ?? 0.25;
+    this.dashGrantsInvulnerability = dodgeSkillData?.invulnerability ?? true;
     this.dashSpeed = 540;
     this.dashCooldown = 0;
     this.dashTimer = 0;
@@ -50,6 +68,14 @@ export class Player {
     return this.dashTimer > 0;
   }
 
+  get isInvulnerable() {
+    return this.dashGrantsInvulnerability && this.isDashing;
+  }
+
+  getRequiredExp() {
+    return this.expBase + (this.level - 1) * this.expIncreasePerLevel;
+  }
+
   update(dt, input, dungeon, camera) {
     // Aim direction toward mouse cursor in world space + left/right sprite flip
     const mouseWorld = input.getMouseWorld(camera);
@@ -60,12 +86,8 @@ export class Player {
       this.facing = dxMouse >= 0 ? 1 : -1;
     }
 
-    // Timers & stamina recovery
     if (this.dashCooldown > 0) {
       this.dashCooldown = Math.max(0, this.dashCooldown - dt);
-    }
-    if (!this.isDashing && this.stamina < this.maxStamina) {
-      this.stamina = Math.min(this.maxStamina, this.stamina + this.staminaRegen * dt);
     }
 
     const move = input.getMoveVector();
@@ -76,14 +98,16 @@ export class Player {
       this.walkTime = 0;
     }
 
-    // Trigger Dash on Space
+    // Trigger Dodge on Space (mp_cost: 0, cooldown: 2.0s, invulnerability: 0.25s)
     if (
       input.consumeDash() &&
       !this.isDashing &&
       this.dashCooldown <= 0 &&
-      this.stamina >= this.dashCost
+      this.mp >= this.dashMpCost
     ) {
-      this.stamina -= this.dashCost;
+      if (this.dashMpCost > 0) {
+        this.mp -= this.dashMpCost;
+      }
       this.dashTimer = this.dashDurationMax;
       this.dashCooldown = this.dashCooldownMax;
 
@@ -105,7 +129,7 @@ export class Player {
         x: this.x,
         y: this.y,
         facing: this.facing,
-        alpha: 0.5,
+        alpha: 0.55,
       });
     } else {
       vx = move.x * this.moveSpeed;
@@ -192,7 +216,7 @@ export class Player {
       ctx.save();
       ctx.translate(gx, gy - 8);
       ctx.scale(ghost.facing, 1);
-      ctx.globalAlpha = ghost.alpha * 0.6;
+      ctx.globalAlpha = ghost.alpha * 0.55;
       if (this.spriteLoaded) {
         ctx.drawImage(this.sprite, -drawW / 2, -drawH / 2, drawW, drawH);
       } else {
@@ -212,6 +236,17 @@ export class Player {
     ctx.beginPath();
     ctx.ellipse(sx, sy + 12, 13, 5, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Invulnerability aura ring during Dodge
+    if (this.isInvulnerable) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(168, 85, 247, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy - 4, 26, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Small aiming ring + directional arrow around character
     ctx.save();
@@ -233,16 +268,15 @@ export class Player {
     ctx.restore();
 
     // Subtle walk bobbing offset (no 360 rotation)
-    const bobOffset = this.isMoving && !this.isDashing
-      ? Math.abs(Math.sin(this.walkTime * 11)) * -3.5
-      : 0;
+    const bobOffset =
+      this.isMoving && !this.isDashing ? Math.abs(Math.sin(this.walkTime * 11)) * -3.5 : 0;
 
     ctx.save();
     ctx.translate(sx, Math.round(sy - 8 + bobOffset));
     ctx.scale(this.facing, 1);
 
-    if (this.isDashing) {
-      ctx.globalAlpha = 0.85;
+    if (this.isInvulnerable) {
+      ctx.globalAlpha = 0.65;
     }
 
     if (this.spriteLoaded) {

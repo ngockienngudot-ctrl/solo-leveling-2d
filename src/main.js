@@ -3,6 +3,7 @@ import { Camera } from './camera.js';
 import { Dungeon } from './dungeon.js';
 import { Player } from './player.js';
 import { SystemHUD } from '../ui/hud.js';
+import { DialogueSystem } from '../ui/dialogue.js';
 
 const MAX_DT = 0.05; // Cap dt to prevent wall tunneling on tab switch
 
@@ -25,7 +26,8 @@ async function init() {
   resizeCanvas();
 
   const gameData = await loadGameData();
-  const jinWooData = gameData.characters?.find((c) => c.id === 'char_sung_jinwoo');
+  const playerCharId = gameData.metadata?.player_character_id ?? 'char_sung_jinwoo';
+  const jinWooData = gameData.characters?.find((c) => c.id === playerCharId);
   const dodgeSkillData = gameData.skills?.find((s) => s.id === 'skill_dodge');
   const openingQuest = gameData.quests?.find((q) => q.id === 'quest_double_dungeon_enter');
 
@@ -34,13 +36,15 @@ async function init() {
     dungeon.spawnPoint.x,
     dungeon.spawnPoint.y,
     jinWooData,
-    dodgeSkillData
+    dodgeSkillData,
+    gameData.game_settings
   );
   const camera = new Camera(canvas.width, canvas.height);
   camera.snapTo(player, dungeon.width, dungeon.height);
 
   const input = new InputHandler(canvas);
   const hud = new SystemHUD(openingQuest);
+  const dialogueUI = new DialogueSystem(gameData);
 
   window.addEventListener('resize', () => {
     resizeCanvas();
@@ -56,13 +60,20 @@ async function init() {
     const dt = Math.min(Math.max(rawDt, 0), MAX_DT);
     const timeSec = now / 1000;
 
-    player.update(dt, input, dungeon, camera);
+    if (dialogueUI.isOpen()) {
+      if (input.consumeDash()) {
+        dialogueUI.advance();
+      }
+    } else {
+      player.update(dt, input, dungeon, camera);
+    }
     camera.update(player, dungeon.width, dungeon.height, dt);
 
-    // Update opening quest objective when entering Statue Hall
+    // Trigger opening quest objective & dialogue when entering Statue Hall for the first time
     if (!statueHallReached && dungeon.getZoneAt(player.x, player.y) === 'statue_hall') {
       statueHallReached = true;
       hud.completeObjective('obj_enter_temple');
+      dialogueUI.triggerDialogueByEvent('enter_statue_hall');
     }
 
     ctx.fillStyle = '#07090f';

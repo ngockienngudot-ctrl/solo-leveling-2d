@@ -1,5 +1,5 @@
 /**
- * System HUD controller: updates HP, Stamina, Level, Dash cooldown,
+ * System HUD controller: updates HP, MP, EXP, Level, Dodge cooldown,
  * and renders the opening quest box from /data/quests.json.
  */
 export class SystemHUD {
@@ -8,8 +8,10 @@ export class SystemHUD {
     this.playerNameEl = document.getElementById('hud-player-name');
     this.hpTextEl = document.getElementById('hud-hp-text');
     this.hpBarEl = document.getElementById('hud-hp-bar');
-    this.staminaTextEl = document.getElementById('hud-stamina-text');
-    this.staminaBarEl = document.getElementById('hud-stamina-bar');
+    this.mpTextEl = document.getElementById('hud-mp-text');
+    this.mpBarEl = document.getElementById('hud-mp-bar');
+    this.expTextEl = document.getElementById('hud-exp-text');
+    this.expBarEl = document.getElementById('hud-exp-bar');
     this.dashStatusEl = document.getElementById('hud-dash-status');
     this.dashBarEl = document.getElementById('hud-dash-bar');
 
@@ -58,9 +60,14 @@ export class SystemHUD {
     this.hpBarEl.style.width = `${hpPct}%`;
     this.hpTextEl.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
 
-    const stamPct = Math.max(0, Math.min(100, (player.stamina / player.maxStamina) * 100));
-    this.staminaBarEl.style.width = `${stamPct}%`;
-    this.staminaTextEl.textContent = `${Math.floor(player.stamina)} / ${player.maxStamina}`;
+    const mpPct = player.maxMp > 0 ? Math.max(0, Math.min(100, (player.mp / player.maxMp) * 100)) : 0;
+    this.mpBarEl.style.width = `${mpPct}%`;
+    this.mpTextEl.textContent = `${Math.floor(player.mp)} / ${player.maxMp}`;
+
+    const requiredExp = player.getRequiredExp();
+    const expPct = requiredExp > 0 ? Math.max(0, Math.min(100, (player.exp / requiredExp) * 100)) : 0;
+    this.expBarEl.style.width = `${expPct}%`;
+    this.expTextEl.textContent = `${Math.floor(player.exp)} / ${requiredExp}`;
 
     const cooldownRatio =
       player.dashCooldownMax > 0
@@ -73,8 +80,8 @@ export class SystemHUD {
     if (player.dashCooldown > 0) {
       this.dashStatusEl.textContent = `Hồi chiêu: ${player.dashCooldown.toFixed(1)}s`;
       this.dashStatusEl.className = 'dash-cooldown';
-    } else if (player.stamina < player.dashCost) {
-      this.dashStatusEl.textContent = 'Thiếu thể lực';
+    } else if (player.mp < player.dashMpCost) {
+      this.dashStatusEl.textContent = 'Không đủ MP';
       this.dashStatusEl.className = 'dash-cooldown';
     } else {
       this.dashStatusEl.textContent = 'Sẵn sàng';

@@ -5,11 +5,13 @@
 export class AllyTeam {
   constructor() {
     this.allies = [
-      this._createAlly('leader', './assets/sprites/hunter_leader.png', 50, -68, 36, 'Chạy mau! Cửa đóng rồi!'),
-      this._createAlly('fighter', './assets/sprites/hunter_fighter.png', 46, 68, 34, 'Cái quái gì thế này?!'),
-      this._createAlly('healer', './assets/sprites/hunter_healer.png', 46, -24, 92, 'Tượng Thần... đang nhìn chúng ta!'),
+      this._createAlly('leader', './assets/sprites/hunter_leader.png', 50, -68, 36, 'Cửa đóng chặt rồi!'),
+      this._createAlly('fighter', './assets/sprites/hunter_fighter.png', 46, 68, 34, 'Tượng đá... nó vừa nhúc nhích!'),
+      this._createAlly('healer', './assets/sprites/hunter_healer.png', 46, -24, 92, 'Chạy mau!'),
     ];
-    this.mode = 'portal'; // 'portal' | 'follow_combat' | 'double_dungeon_follow' | 'flee' | 'hidden'
+    this.mode = 'portal'; // 'portal' | 'follow_combat' | 'double_dungeon_follow' | 'double_dungeon_wander' | 'double_dungeon_gather' | 'flee' | 'hidden'
+    this.renderScale = 1;
+    this.gatherTarget = null;
     this.healTimer = 0;
     this.boltTimer = 0;
     this.burstParticles = [];
@@ -38,6 +40,9 @@ export class AllyTeam {
       lungeTimer: 0,
       isMoving: false,
       walkTime: 0,
+      wanderX: 0,
+      wanderY: 0,
+      wanderWait: 0,
       fled: false,
       fallen: false,
       fleeTimer: 0,
@@ -51,16 +56,20 @@ export class AllyTeam {
     return unit;
   }
 
-  placeFormation(anchorX, anchorY, mode = 'portal') {
+  placeFormation(anchorX, anchorY, mode = 'portal', scale = 1) {
     this.mode = mode;
+    this.renderScale = scale;
     this.burstParticles = [];
     for (const a of this.allies) {
-      a.x = anchorX + a.offsetX;
-      a.y = anchorY + a.offsetY;
+      a.x = anchorX + a.offsetX * scale;
+      a.y = anchorY + a.offsetY * (mode === 'portal' ? 0.35 * scale : scale);
       a.hp = a.maxHp;
       a.facing = a.offsetX >= 0 ? -1 : 1;
       a.isMoving = false;
       a.walkTime = 0;
+      a.wanderX = a.x;
+      a.wanderY = a.y;
+      a.wanderWait = 0.2 + Math.random() * 0.8;
       a.fled = false;
       a.fallen = false;
       a.fleeTimer = 0;
@@ -69,6 +78,10 @@ export class AllyTeam {
       a.lungeTimer = 0;
       a.attackCooldown = 0.35;
     }
+  }
+
+  setGatherTarget(target) {
+    this.gatherTarget = target ? { x: target.x, y: target.y } : null;
   }
 
   setMode(mode) {
@@ -105,6 +118,48 @@ export class AllyTeam {
     for (const a of this.allies) {
       if (a.bubbleTimer > 0) a.bubbleTimer = Math.max(0, a.bubbleTimer - dt);
       if (a.lungeTimer > 0) a.lungeTimer = Math.max(0, a.lungeTimer - dt);
+    }
+
+    if (this.mode === 'double_dungeon_wander') {
+      const centerX = 1300;
+      const centerY = 1300;
+      for (const a of this.allies) {
+        if (a.wanderWait > 0) {
+          a.wanderWait -= dt;
+          a.isMoving = false;
+          continue;
+        }
+        const dist = Math.hypot(a.wanderX - a.x, a.wanderY - a.y);
+        if (dist < 22) {
+          a.isMoving = false;
+          a.wanderWait = 1.2 + Math.random() * 1.8;
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 220 + Math.random() * 520;
+          a.wanderX = centerX + Math.cos(ang) * rad;
+          a.wanderY = Math.max(580, Math.min(2220, centerY + Math.sin(ang) * rad));
+        } else {
+          this._moveToward(a, a.wanderX, a.wanderY, 135, dt);
+        }
+      }
+      this._applySoftSeparation(player, []);
+      return;
+    }
+
+    if (this.mode === 'double_dungeon_gather' && this.gatherTarget) {
+      for (const a of this.allies) {
+        const tx = this.gatherTarget.x + a.offsetX * 1.15;
+        const ty = this.gatherTarget.y + 44 + Math.abs(a.offsetY) * 0.35;
+        const dist = Math.hypot(tx - a.x, ty - a.y);
+        if (dist > 14) {
+          this._moveToward(a, tx, ty, 275, dt);
+        } else {
+          a.isMoving = false;
+          a.walkTime = 0;
+          a.facing = a.x <= this.gatherTarget.x ? 1 : -1;
+        }
+      }
+      this._applySoftSeparation(player, []);
+      return;
     }
 
     if (this.mode === 'double_dungeon_follow') {
@@ -333,19 +388,23 @@ export class AllyTeam {
     ctx.imageSmoothingEnabled = false;
 
     if (a.fallen) {
-      ctx.fillStyle = 'rgba(185, 28, 28, 0.55)';
+      // Dark bloody pool + pixel splatters beneath collapsed teammate
+      ctx.fillStyle = 'rgba(127, 29, 29, 0.72)';
       ctx.beginPath();
-      ctx.ellipse(sx, sy + 6, 20, 9, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy + 6, 26, 11, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.65)';
+      ctx.fillRect(sx - 20, sy + 2, 7, 4);
+      ctx.fillRect(sx + 14, sy + 7, 8, 4);
 
       if (a.spriteLoaded && a.sprite.naturalHeight > 0) {
         const aspect = a.sprite.naturalWidth / a.sprite.naturalHeight;
-        const drawH = a.drawHeight;
+        const drawH = Math.round(a.drawHeight * this.renderScale);
         const drawW = Math.round(drawH * aspect);
         ctx.save();
         ctx.translate(sx, sy + 4);
         ctx.rotate(Math.PI * 0.5 * a.facing);
-        ctx.globalAlpha = 0.55;
+        ctx.globalAlpha = 0.62;
         ctx.drawImage(a.sprite, -drawW / 2, -drawH / 2, drawW, drawH);
         ctx.restore();
       }
@@ -353,17 +412,18 @@ export class AllyTeam {
       return;
     }
 
+    const scale = this.renderScale;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.beginPath();
-    ctx.ellipse(sx, sy + 12, 13, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(sx, sy + 12 * scale, 13 * scale, 5 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (a.spriteLoaded && a.sprite.naturalHeight > 0) {
       const aspect = a.sprite.naturalWidth / a.sprite.naturalHeight;
-      const drawH = a.drawHeight;
+      const drawH = Math.round(a.drawHeight * scale);
       const drawW = Math.round(drawH * aspect);
       ctx.save();
-      ctx.translate(sx, Math.round(sy - 8 + bob));
+      ctx.translate(sx, Math.round(sy - 8 * scale + bob));
       ctx.scale(a.facing, 1);
       ctx.drawImage(a.sprite, -drawW / 2, -drawH / 2, drawW, drawH);
       ctx.restore();

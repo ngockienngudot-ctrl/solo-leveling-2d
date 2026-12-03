@@ -13,6 +13,7 @@ export class Dungeon {
 
     this.doorSealed = false;
     this.doorInspected = false;
+    this.altarUnlocked = false;
     this.statuesAwakened = false;
 
     // Key story coordinates
@@ -66,6 +67,7 @@ export class Dungeon {
   resetExploration() {
     this.doorSealed = true;
     this.doorInspected = false;
+    this.altarUnlocked = false;
     this.statuesAwakened = false;
     for (const st of this.subStatues) {
       st.inspected = false;
@@ -270,22 +272,34 @@ export class Dungeon {
 
     const pulse = 0.55 + Math.sin(time * 3.2) * 0.25;
     ctx.save();
-    // Glowing rune circle on the floor
-    ctx.strokeStyle = `rgba(168, 85, 247, ${pulse})`;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(ax, ay, 36 + Math.sin(time * 3) * 3, 0, Math.PI * 2);
-    ctx.stroke();
+    // Bright glowing rune circle ONLY when prerequisites (door + 2 statues) are complete
+    if (this.altarUnlocked) {
+      const aura = ctx.createRadialGradient(ax, ay, 8, ax, ay, 54);
+      aura.addColorStop(0, `rgba(56, 189, 248, ${0.42 * pulse})`);
+      aura.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(ax, ay, 54, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(125, 211, 252, ${0.7 + Math.sin(time * 4) * 0.25})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(ax, ay, 38 + Math.sin(time * 3.5) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Stone tablet pedestal
     ctx.fillStyle = '#1e2436';
-    ctx.strokeStyle = '#93c5fd';
+    ctx.strokeStyle = this.altarUnlocked ? '#93c5fd' : '#475569';
     ctx.lineWidth = 2;
     ctx.fillRect(ax - 20, ay - 16, 40, 28);
     ctx.strokeRect(ax - 20, ay - 16, 40, 28);
 
-    // Glowing golden/cyan inscription lines
-    ctx.fillStyle = `rgba(125, 211, 252, ${pulse + 0.2})`;
+    // Inscription lines (dimmed when locked, bright cyan when unlocked)
+    ctx.fillStyle = this.altarUnlocked
+      ? `rgba(125, 211, 252, ${pulse + 0.2})`
+      : 'rgba(148, 163, 184, 0.35)';
     ctx.fillRect(ax - 12, ay - 9, 24, 3);
     ctx.fillRect(ax - 10, ay - 2, 20, 3);
     ctx.fillRect(ax - 12, ay + 5, 24, 3);
@@ -1337,6 +1351,12 @@ export class PortalPlazaMap {
     this.spawnPoint.y = Math.round(viewportH * 0.74);
   }
 
+  isNearPortal(worldX, worldY, maxDist = 140) {
+    const dx = worldX - this.portalPos.x;
+    const dy = worldY - this.portalPos.y;
+    return dx * dx + dy * dy <= maxDist * maxDist;
+  }
+
   resolveCollision(entity) {
     const r = entity.radius;
     entity.x = Math.max(60 + r, Math.min(this.width - 60 - r, entity.x));
@@ -1697,4 +1717,367 @@ export class PrologueCaveMap {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, camera.width, camera.height);
   }
+}
+
+/**
+ * Scene 1: Family Hospital Room (Mother on bed + Sister Sung Jin-Ah + Door to street).
+ */
+export class FamilyHospitalRoomMap {
+  constructor() {
+    this.width = 760;
+    this.height = 540;
+    this.topWallH = 92;
+    this.sideWall = 36;
+    this.bottomWall = 34;
+
+    this.spawnPoint = { x: 246, y: 225 };
+    this.bedPos = { x: 148, y: 175 };
+    this.sister = { x: 256, y: 176, radius: 18 };
+    this.exitDoor = { x: 610, y: 492, w: 84, h: 24 };
+
+    this.bedSprite = new Image();
+    this.bedLoaded = false;
+    this.bedSprite.onload = () => {
+      this.bedLoaded = true;
+    };
+    this.bedSprite.src = './assets/sprites/mother_bed.png';
+
+    this.sisterSprite = new Image();
+    this.sisterLoaded = false;
+    this.sisterSprite.onload = () => {
+      this.sisterLoaded = true;
+    };
+    this.sisterSprite.src = './assets/sprites/sister.png';
+
+    // Tight collision box around Mother's bed body so Jin-Woo can stand right beside the pillow/mattress edge
+    this.obstacles = [
+      { x: 112, y: 110, w: 72, h: 112 }, // Mother's bed body
+      { x: 196, y: 98, w: 36, h: 38 },   // Bedside cabinet + heart-rate monitor
+      { x: 465, y: 94, w: 68, h: 42 },   // Dark wood wardrobe
+      { x: 562, y: 104, w: 132, h: 50 }, // Small family sofa bench
+    ];
+  }
+
+  getInnerBounds(r) {
+    return {
+      minX: this.sideWall + r,
+      maxX: this.width - this.sideWall - r,
+      minY: this.topWallH + r,
+      maxY: this.height - this.bottomWall - r,
+    };
+  }
+
+  resolveCollision(entity) {
+    resolveBoxObstacles(entity, this.getInnerBounds(entity.radius), this.obstacles);
+    const dx = entity.x - this.sister.x;
+    const dy = entity.y - this.sister.y;
+    const dist = Math.hypot(dx, dy);
+    const minD = entity.radius + this.sister.radius;
+    if (dist < minD) {
+      if (dist > 0.0001) {
+        entity.x = this.sister.x + (dx / dist) * minD;
+        entity.y = this.sister.y + (dy / dist) * minD;
+      } else {
+        entity.y = this.sister.y + minD;
+      }
+    }
+  }
+
+  isNearSister(worldX, worldY, maxDist = 85) {
+    const dx = worldX - this.sister.x;
+    const dy = worldY - this.sister.y;
+    return dx * dx + dy * dy <= maxDist * maxDist;
+  }
+
+  isNearExitDoor(worldX, worldY, maxDist = 82) {
+    const dx = worldX - this.exitDoor.x;
+    const dy = worldY - this.exitDoor.y;
+    return dx * dx + dy * dy <= maxDist * maxDist;
+  }
+
+  renderFloor(ctx, camera, time) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+
+    ctx.fillStyle = '#090e1a';
+    ctx.fillRect(0, 0, camera.width, camera.height);
+
+    // Bright pixel tile floor with warm tile borders
+    const tileSize = 48;
+    for (let y = this.topWallH; y < this.height - this.bottomWall; y += tileSize) {
+      for (let x = this.sideWall; x < this.width - this.sideWall; x += tileSize) {
+        const even = (Math.floor(x / tileSize) + Math.floor(y / tileSize)) % 2 === 0;
+        const tw = Math.min(tileSize, this.width - this.sideWall - x);
+        const th = Math.min(tileSize, this.height - this.bottomWall - y);
+        ctx.fillStyle = even ? '#f8f5ec' : '#efeadd';
+        ctx.fillRect(ox + x, oy + y, tw, th);
+        ctx.strokeStyle = '#dfd6c3';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(ox + x, oy + y, tw, th);
+      }
+    }
+
+    // Perimeter 2.5D hospital walls with warm baseboard
+    ctx.fillStyle = '#dbe4ee';
+    ctx.fillRect(ox, oy, this.width, this.topWallH - 14);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(ox, oy + this.topWallH - 14, this.width, 14);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(ox, oy, this.sideWall, this.height);
+    ctx.fillRect(ox + this.width - this.sideWall, oy, this.sideWall, this.height);
+    ctx.fillRect(ox, oy + this.height - this.bottomWall, this.width, this.bottomWall);
+
+    // Large sunlit window with soft curtains on top wall
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(ox + 286, oy + 16, 136, 52);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(ox + 286, oy + 16, 136, 52);
+    // Window crossbars
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(ox + 353, oy + 16, 3, 52);
+    // Curtains left & right
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillRect(ox + 280, oy + 14, 24, 58);
+    ctx.fillRect(ox + 404, oy + 14, 24, 58);
+    ctx.fillStyle = '#60a5fa';
+    ctx.fillRect(ox + 286, oy + 14, 5, 58);
+    ctx.fillRect(ox + 412, oy + 14, 5, 58);
+    // Sunlight cast on floor
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.28)';
+    ctx.fillRect(ox + 286, oy + this.topWallH, 136, 92);
+
+    // Bedside cabinet + animated heart-rate medical monitor
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(ox + 196, oy + 98, 36, 38);
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ox + 196, oy + 98, 36, 38);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(ox + 201, oy + 82, 26, 18);
+    ctx.strokeStyle = '#475569';
+    ctx.strokeRect(ox + 201, oy + 82, 26, 18);
+    // Animated ECG green pulse line
+    const ecgX = ox + 204 + ((Math.floor(time * 24) % 20));
+    ctx.fillStyle = '#34d399';
+    ctx.fillRect(ox + 204, oy + 91, 20, 2);
+    ctx.fillRect(ecgX, oy + 86, 2, 7);
+
+    // Stainless steel IV stand beside bed (left side)
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(ox + 88, oy + 104, 4, 46);
+    ctx.fillRect(ox + 82, oy + 146, 16, 4);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(ox + 80, oy + 108, 8, 12);
+
+    // Dark wood wardrobe (2.5D top + front)
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(ox + 465, oy + 94, 68, 42);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(ox + 467, oy + 96, 64, 16);
+    ctx.strokeStyle = '#290f02';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ox + 465, oy + 94, 68, 42);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(ox + 495, oy + 120, 4, 6);
+    ctx.fillRect(ox + 501, oy + 120, 4, 6);
+
+    // Small family sofa bench (for Sung Jin-Ah)
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(ox + 562, oy + 104, 132, 50);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(ox + 568, oy + 108, 120, 14);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(ox + 568, oy + 124, 120, 24);
+    ctx.strokeStyle = '#1e293b';
+    ctx.strokeRect(ox + 562, oy + 104, 132, 50);
+
+    // Exit door mat at bottom-right
+    const doorX = ox + this.exitDoor.x;
+    const doorY = oy + this.exitDoor.y;
+    const pulse = 0.55 + Math.sin(time * 4) * 0.25;
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(doorX - 42, doorY - 4, 84, 24);
+    ctx.strokeStyle = `rgba(56, 189, 248, ${pulse})`;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(doorX - 46, doorY - 12, 92, 34);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('RA PHỐ [E]', doorX, doorY - 18);
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  getYSortRenderables() {
+    const items = [];
+
+    // Mother on hospital bed (straight vertical)
+    items.push({
+      baseY: this.bedPos.y + 42,
+      draw: (ctx, camera) => {
+        const bx = Math.round(this.bedPos.x - camera.x);
+        const by = Math.round(this.bedPos.y - camera.y);
+        const prev = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.fillRect(bx - 38, by - 58, 76, 114);
+
+        if (this.bedLoaded && this.bedSprite.naturalHeight > 0) {
+          const drawH = 128;
+          const drawW = Math.round(drawH * (this.bedSprite.naturalWidth / this.bedSprite.naturalHeight));
+          ctx.drawImage(this.bedSprite, Math.round(bx - drawW / 2), Math.round(by - drawH / 2), drawW, drawH);
+        }
+        ctx.imageSmoothingEnabled = prev;
+      },
+    });
+
+    // Sister Sung Jin-Ah
+    items.push({
+      baseY: this.sister.y + 12,
+      draw: (ctx, camera, time) => {
+        const sx = Math.round(this.sister.x - camera.x);
+        const sy = Math.round(this.sister.y - camera.y);
+        const bob = Math.sin(time * 2.6) * 1.5;
+        const prev = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = false;
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 13, 14, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (this.sisterLoaded && this.sisterSprite.naturalHeight > 0) {
+          const drawH = 54;
+          const drawW = Math.round(drawH * (this.sisterSprite.naturalWidth / this.sisterSprite.naturalHeight));
+          ctx.drawImage(
+            this.sisterSprite,
+            Math.round(sx - drawW / 2),
+            Math.round(sy - drawH + 14 + bob),
+            drawW,
+            drawH
+          );
+        }
+
+        ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fce7f3';
+        ctx.fillText('Sung Jin-Ah', sx, sy - 44);
+        ctx.imageSmoothingEnabled = prev;
+      },
+    });
+
+    return items;
+  }
+
+  renderLighting(ctx, camera) {
+    // Warm sunlit family room overlay
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.05)';
+    ctx.fillRect(0, 0, camera.width, camera.height);
+  }
+}
+
+/**
+ * Scene 2: Outdoor Street / Parking Lot Recruitment using assets/maps/street_bg.jpg.
+ */
+export class StreetPlazaMap {
+  constructor() {
+    this.width = 960;
+    this.height = 680;
+    this.spawnPoint = { x: 260, y: 430 };
+    this.teamPoint = { x: 520, y: 430 };
+
+    this.bgImage = new Image();
+    this.bgLoaded = false;
+    this.bgImage.onload = () => {
+      this.bgLoaded = true;
+    };
+    this.bgImage.src = './assets/maps/street_bg.jpg';
+  }
+
+  syncToViewport(viewportW, viewportH) {
+    this.width = viewportW;
+    this.height = viewportH;
+    // Place characters in upper-middle sidewalk/road (~62% height), well above bottom dialogue
+    this.spawnPoint.x = Math.round(viewportW * 0.28);
+    this.spawnPoint.y = Math.round(viewportH * 0.62);
+    this.teamPoint.x = Math.round(viewportW * 0.54);
+    this.teamPoint.y = Math.round(viewportH * 0.62);
+  }
+
+  resolveCollision(entity) {
+    const r = entity.radius;
+    entity.x = Math.max(48 + r, Math.min(this.width - 48 - r, entity.x));
+    entity.y = Math.max(this.height * 0.54 + r, Math.min(this.height * 0.72 - r, entity.y));
+  }
+
+  renderFloor(ctx, camera) {
+    const vw = camera.width;
+    const vh = camera.height;
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+
+    // Lower road fill below sidewalk
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, vw, vh);
+
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      const imgW = this.bgImage.naturalWidth;
+      const imgH = this.bgImage.naturalHeight;
+      const scale = Math.max(vw / imgW, (vh * 0.74) / imgH);
+      const dw = Math.ceil(imgW * scale);
+      const dh = Math.ceil(imgH * scale);
+      const dx = Math.round((vw - dw) / 2);
+      // Align sidewalk/upper road around ~64% of viewport height
+      const dy = Math.round(vh * 0.66 - dh * 0.90);
+      ctx.drawImage(this.bgImage, dx, dy, dw, dh);
+
+      const bgBottom = dy + dh;
+      if (bgBottom < vh + 80) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, bgBottom, vw, vh - bgBottom + 100);
+        // Divider dashes
+        ctx.fillStyle = '#94a3b8';
+        for (let rx = 24; rx < vw; rx += 76) {
+          ctx.fillRect(rx, Math.round(vh * 0.72), 42, 5);
+        }
+      }
+    }
+
+    // Pixel cargo van / truck parked on the upper road beside the team
+    const truckX = Math.round(vw * 0.78);
+    const truckY = Math.round(vh * 0.61);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+    ctx.fillRect(truckX - 96, truckY + 14, 192, 18);
+    // Cargo box
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(truckX - 88, truckY - 64, 126, 76);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(truckX - 88, truckY - 64, 126, 76);
+    // Cab
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(truckX + 38, truckY - 44, 54, 56);
+    ctx.strokeRect(truckX + 38, truckY - 44, 54, 56);
+    // Cab window
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(truckX + 50, truckY - 34, 34, 22);
+    // Wheels
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(truckX - 64, truckY + 6, 26, 20);
+    ctx.fillRect(truckX + 48, truckY + 6, 26, 20);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(truckX - 58, truckY + 11, 14, 10);
+    ctx.fillRect(truckX + 54, truckY + 11, 14, 10);
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  getYSortRenderables() {
+    return [];
+  }
+
+  renderLighting() {}
 }

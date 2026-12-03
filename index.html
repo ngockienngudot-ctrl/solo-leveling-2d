@@ -123,6 +123,10 @@
       Nhấn <kbd>F</kbd> hoặc <kbd>E</kbd> để kiểm tra phiến đá
     </div>
 
+    <div id="portal-enter-wrap" class="portal-enter-wrap hidden">
+      <button id="btn-enter-portal" type="button" class="system-btn portal-enter-btn">[ BƯỚC VÀO CỔNG HẦM NGỤC ]</button>
+    </div>
+
     <div id="tutorial-prompt" class="tutorial-prompt hidden" aria-live="polite"></div>
 
     <div id="dialogue-box" class="system-panel dialogue-box hidden" role="dialog" aria-label="Hội thoại">
@@ -203,7 +207,51 @@
       <button id="btn-training-rep" type="button" class="system-btn training-btn">TẬP NGAY</button>
     </div>
 
-    <!-- Scene 0A: Hunter Association Profile -->
+    <!-- Scene 0: Character Selection -->
+    <div id="character-select-screen" class="dossier-backdrop" role="dialog" aria-label="Chọn Thợ Săn">
+      <button id="btn-charselect-skip" type="button" class="skip-prologue-btn">Bỏ qua Mở đầu</button>
+      <div class="system-panel charselect-card">
+        <div class="charselect-header">
+          <div class="dossier-org">[ HỆ THỐNG KHỞI TẠO ]</div>
+          <h1 class="dossier-title">CHỌN THỢ SĂN</h1>
+        </div>
+
+        <div class="charselect-grid">
+          <div class="hunter-slot selected" id="slot-hunter-jinwoo">
+            <div class="hunter-rank-tag">HẠNG E</div>
+            <div class="hunter-sprite-frame">
+              <img src="./assets/sprites/jinwoo.png" alt="Sung Jin-Woo" class="hunter-pixel-sprite" />
+            </div>
+            <div class="hunter-name">Sung Jin-Woo</div>
+            <div class="hunter-role">Thợ săn hạng E · Yếu nhất nhân loại</div>
+            <div class="hunter-stats-mini">
+              <span>LV. 1</span>
+              <span>HP 100</span>
+              <span>MP 50</span>
+              <span>STR 10</span>
+            </div>
+          </div>
+
+          <div class="hunter-slot locked" aria-disabled="true">
+            <div class="hunter-lock-icon">🔒</div>
+            <div class="hunter-name">Thợ săn bí ẩn</div>
+            <div class="hunter-lock-label">[ Khóa - Cần hoàn thành Chương 3 ]</div>
+          </div>
+
+          <div class="hunter-slot locked" aria-disabled="true">
+            <div class="hunter-lock-icon">🔒</div>
+            <div class="hunter-name">Thợ săn bí ẩn</div>
+            <div class="hunter-lock-label">[ Khóa - Cần hoàn thành Chương 3 ]</div>
+          </div>
+        </div>
+
+        <div class="dossier-actions">
+          <button id="btn-start-journey" type="button" class="system-btn">[ BẮT ĐẦU HÀNH TRÌNH ]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scene 2B: Hunter Association Profile -->
     <div id="hunter-profile-screen" class="dossier-backdrop hidden" role="dialog" aria-label="Hồ sơ Hiệp hội Thợ săn">
       <button id="btn-prologue-skip" type="button" class="skip-prologue-btn">Bỏ qua Mở đầu</button>
       <div class="system-panel dossier-card">

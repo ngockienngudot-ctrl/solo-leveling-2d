@@ -93,6 +93,7 @@ export class Player {
     };
     this.sprite.src = './assets/sprites/jinwoo.png';
     this.drawHeight = 46;
+    this.renderScale = 1;
   }
 
   get isDashing() {
@@ -349,13 +350,14 @@ export class Player {
   }
 
   _getSpriteDrawSize() {
+    const h = Math.round(this.drawHeight * this.renderScale);
     if (!this.spriteLoaded || this.sprite.naturalHeight === 0) {
-      return { width: 28, height: this.drawHeight };
+      return { width: Math.round(28 * this.renderScale), height: h };
     }
     const aspect = this.sprite.naturalWidth / this.sprite.naturalHeight;
     return {
-      width: Math.round(this.drawHeight * aspect),
-      height: this.drawHeight,
+      width: Math.round(h * aspect),
+      height: h,
     };
   }
 

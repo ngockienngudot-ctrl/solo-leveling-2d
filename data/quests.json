@@ -526,6 +526,18 @@
       "trigger": "discover_statues"
     },
     {
+      "id": "dialogue_double_dungeon_altar_locked",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "[Cần kiểm tra lối thoát và quan sát kỹ các bức tượng xung quanh đại sảnh trước đã...]",
+      "trigger": "altar_locked"
+    },
+    {
+      "id": "dialogue_double_dungeon_call_team",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Mọi người lại đây xem này! Trên phiến đá này có khắc chữ!",
+      "trigger": "call_team_altar"
+    },
+    {
       "id": "dialogue_double_dungeon_003",
       "speaker_id": "system",
       "text": "[Ba quy tắc đã được ghi lại.]",
@@ -616,6 +628,24 @@
       "trigger": "talk_doctor"
     },
     {
+      "id": "dialogue_prologue_family_001",
+      "speaker_id": "npc_sister",
+      "text": "Anh hai... Viện phí tháng này của mẹ lại sắp đến hạn rồi, cả tiền học phí của em nữa...",
+      "trigger": "prologue_family"
+    },
+    {
+      "id": "dialogue_prologue_family_002",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Đừng lo, Jin-Ah. Anh vừa đăng ký tham gia một chuyến đột kích hầm ngục hôm nay. Anh sẽ kiếm đủ tiền lo cho mẹ và em.",
+      "trigger": "prologue_family"
+    },
+    {
+      "id": "dialogue_prologue_family_003",
+      "speaker_id": "npc_sister",
+      "text": "Anh nhớ cẩn thận nhé... Anh chỉ là thợ săn hạng E thôi đấy!",
+      "trigger": "prologue_family"
+    },
+    {
       "id": "dialogue_prologue_recruit_001",
       "speaker_id": "npc_hunter_leader",
       "text": "Này cậu Sung Jin-Woo! Đội tôi đang thiếu người bốc vác hành lý và đá ma thuật trong hầm ngục hạng E. Tiền công không cao đâu, cậu đi chứ?",
@@ -638,6 +668,18 @@
       "speaker_id": "char_sung_jinwoo",
       "text": "Vâng, tôi đồng ý. Chỉ cần có tiền lo viện phí cho mẹ và học phí cho em gái, việc gì tôi cũng làm.",
       "trigger": "prologue_recruit"
+    },
+    {
+      "id": "dialogue_prologue_gate_confirm_001",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Cậu Sung Jin-Woo, hầm ngục hạng E này tuy không quá hiểm trở nhưng cậu là hạng E, cậu đã chắc chắn muốn vào cùng chúng tôi chưa?",
+      "trigger": "prologue_gate_confirm"
+    },
+    {
+      "id": "dialogue_prologue_gate_confirm_002",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Tôi sẵn sàng rồi. Chúng ta vào thôi!",
+      "trigger": "prologue_gate_confirm"
     },
     {
       "id": "dialogue_prologue_cave_001",
@@ -695,6 +737,13 @@
       "name_vi": "Bác sĩ",
       "role": "story_npc",
       "description": "Bác sĩ phụ trách theo dõi quá trình hồi phục kỳ lạ của Sung Jin-Woo."
+    },
+    {
+      "id": "npc_sister",
+      "name": "Sung Jin-Ah",
+      "name_vi": "Sung Jin-Ah",
+      "role": "story_npc",
+      "description": "Em gái của Sung Jin-Woo, luôn lo lắng cho mẹ và anh trai."
     }
   ],
 

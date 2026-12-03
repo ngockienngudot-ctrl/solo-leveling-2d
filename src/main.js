@@ -2,6 +2,8 @@ import { InputHandler } from './input.js';
 import { Camera } from './camera.js';
 import {
   Dungeon,
+  FamilyHospitalRoomMap,
+  StreetPlazaMap,
   HospitalRoomMap,
   HospitalCorridorMap,
   HospitalYardMap,
@@ -19,14 +21,14 @@ import { DesertPenaltyMap } from './penalty.js';
 import { SystemHUD } from '../ui/hud.js';
 import { DialogueSystem } from '../ui/dialogue.js';
 import { SystemPanels } from '../ui/panels.js';
-import { PrologueProfileUI } from '../ui/prologue.js';
+import { CharacterSelectUI, PrologueProfileUI } from '../ui/prologue.js';
 
 const MAX_DT = 0.05; // Cap dt to prevent wall tunneling on tab switch
 
 const THREE_RULES = [
-  '1. Worship the God.',
-  '2. Praise the God.',
-  '3. Prove Your Faith.',
+  '1. Kính thờ Thần (Worship the God).',
+  '2. Tạ ơn Thần (Praise the God).',
+  '3. Chứng minh lòng tin (Prove Your Faith).',
 ];
 
 async function loadGameData() {
@@ -54,6 +56,8 @@ async function init() {
   const heavySlashData = gameData.skills?.find((s) => s.id === 'skill_heavy_slash');
   const statueBossData = gameData.bosses?.find((b) => b.id === 'boss_statue_of_god');
 
+  const familyHospital = new FamilyHospitalRoomMap();
+  const streetPlaza = new StreetPlazaMap();
   const portalPlaza = new PortalPlazaMap();
   const prologueCave = new PrologueCaveMap();
   const doubleDungeon = new Dungeon();
@@ -66,9 +70,11 @@ async function init() {
   const penaltyClockEl = document.getElementById('penalty-clock-text');
   const penaltyGameOverEl = document.getElementById('penalty-gameover-modal');
   const btnPenaltyRetryEl = document.getElementById('btn-penalty-retry');
+  const portalEnterWrapEl = document.getElementById('portal-enter-wrap');
+  const btnEnterPortalEl = document.getElementById('btn-enter-portal');
 
-  let currentScene = 'profile'; // 'profile' | 'portal_plaza' | 'prologue_cave' | 'double_dungeon' | 'hospital'
-  let activeMap = portalPlaza;
+  let currentScene = 'char_select'; // 'char_select' | 'family_hospital' | 'street_plaza' | 'profile' | 'portal_plaza' | 'prologue_cave' | 'double_dungeon' | 'hospital_*' | 'desert_penalty'
+  let activeMap = familyHospital;
 
   const inventory = new InventoryManager(gameData.items, jinWooData?.initial_equipment || []);
   const player = new Player(
@@ -91,6 +97,7 @@ async function init() {
   const hud = new SystemHUD(null);
   const questManager = new QuestManager(gameData.quests, hud);
   const dialogueUI = new DialogueSystem(gameData);
+  const charSelectUI = new CharacterSelectUI();
   const prologueUI = new PrologueProfileUI();
 
   let isModalPaused = true;
@@ -292,10 +299,11 @@ async function init() {
 
     player.x = doubleDungeon.spawnPoint.x;
     player.y = doubleDungeon.spawnPoint.y;
+    player.renderScale = 1;
     player.restoreFull();
     ddPrevHp = player.hp;
     camera.snapTo(player, activeMap.width, activeMap.height);
-    allyTeam.placeFormation(player.x, player.y, 'double_dungeon_follow');
+    allyTeam.placeFormation(player.x, player.y, 'double_dungeon_wander', 1);
     hudAllowed = true;
     isModalPaused = false;
     questManager.startQuest('quest_double_dungeon_enter');
@@ -304,51 +312,142 @@ async function init() {
     dialogueUI.showNotification('RẦM! Cánh cửa đá phía sau vừa đóng sầm lại!', 'warning', 3200);
   };
 
+  let portalReadyToEnter = false;
+
+  const enterPrologueCave = () => {
+    if (!portalReadyToEnter || sceneManager.isTransitioning()) return;
+    portalReadyToEnter = false;
+    portalEnterWrapEl?.classList.add('hidden');
+    hud.setInteractPrompt(false);
+
+    sceneManager.startBlackCaptionSequence(
+      1.5,
+      1.3,
+      0.9,
+      'Hầm ngục Hạng E — Chuyến đột kích thường lệ...',
+      () => {
+        currentScene = 'prologue_cave';
+        activeMap = prologueCave;
+        player.x = prologueCave.spawnPoint.x;
+        player.y = prologueCave.spawnPoint.y;
+        player.restoreFull();
+        camera.snapTo(player, activeMap.width, activeMap.height);
+        allyTeam.placeFormation(player.x, player.y - 40, 'follow_combat');
+        hudAllowed = true;
+        questManager.startQuest('quest_prologue_raid');
+        syncHudVisibility();
+      },
+      () => {
+        dialogueUI.triggerDialogueByEvent('prologue_cave_start');
+      }
+    );
+  };
+
+  if (btnEnterPortalEl) {
+    btnEnterPortalEl.onclick = () => {
+      if (currentScene === 'portal_plaza' && portalReadyToEnter) {
+        enterPrologueCave();
+      }
+    };
+  }
+
   const enterProloguePortal = () => {
+    portalReadyToEnter = false;
+    portalEnterWrapEl?.classList.add('hidden');
     currentScene = 'portal_plaza';
     activeMap = portalPlaza;
     vfx.clear();
     portalPlaza.syncToViewport(canvas.width, canvas.height);
     player.x = portalPlaza.spawnPoint.x;
     player.y = portalPlaza.spawnPoint.y;
+    player.facing = 1;
+    player.renderScale = 1;
     camera.snapTo(player, activeMap.width, activeMap.height);
-    allyTeam.placeFormation(portalPlaza.spawnPoint.x, portalPlaza.spawnPoint.y - 32, 'portal');
+    allyTeam.placeFormation(portalPlaza.spawnPoint.x, portalPlaza.spawnPoint.y - 32, 'portal', 1);
     hudAllowed = false;
     isModalPaused = false;
     syncHudVisibility();
 
-    dialogueUI.triggerDialogueByEvent('prologue_recruit', {
-      onClose: () => {
-        sceneManager.startBlackCaptionSequence(
-          1.5,
-          1.3,
-          0.9,
-          'Hầm ngục Hạng E — Chuyến đột kích thường lệ...',
-          () => {
-            currentScene = 'prologue_cave';
-            activeMap = prologueCave;
-            player.x = prologueCave.spawnPoint.x;
-            player.y = prologueCave.spawnPoint.y;
-            player.restoreFull();
-            camera.snapTo(player, activeMap.width, activeMap.height);
-            allyTeam.placeFormation(player.x, player.y - 40, 'follow_combat');
-            hudAllowed = true;
-            questManager.startQuest('quest_prologue_raid');
-            syncHudVisibility();
-          },
-          () => {
-            dialogueUI.triggerDialogueByEvent('prologue_cave_start');
-          }
-        );
-      },
+    sceneManager.startFadeIn(0.6, () => {
+      dialogueUI.triggerDialogueByEvent('prologue_gate_confirm', {
+        onClose: () => {
+          portalReadyToEnter = true;
+          portalEnterWrapEl?.classList.remove('hidden');
+        },
+      });
     });
   };
 
-  // Start at Scene 0A: Hunter Association Profile (HUD hidden)
+  const enterHunterProfile = () => {
+    sceneManager.startFadeOut(0.65, () => {
+      currentScene = 'profile';
+      allyTeam.setMode('hidden');
+      player.renderScale = 1;
+      allyTeam.renderScale = 1;
+      hudAllowed = false;
+      isModalPaused = true;
+      syncHudVisibility();
+      prologueUI.show({
+        onContinue: enterProloguePortal,
+        onSkip: enterDoubleDungeon,
+      });
+      sceneManager.startFadeIn(0.45);
+    });
+  };
+
+  const enterStreetPlaza = () => {
+    hud.setInteractPrompt(false);
+    sceneManager.startFadeOut(0.65, () => {
+      currentScene = 'street_plaza';
+      activeMap = streetPlaza;
+      vfx.clear();
+      streetPlaza.syncToViewport(canvas.width, canvas.height);
+      player.x = streetPlaza.spawnPoint.x;
+      player.y = streetPlaza.spawnPoint.y;
+      player.facing = 1;
+      player.renderScale = 1.85;
+      camera.snapTo(player, activeMap.width, activeMap.height);
+      allyTeam.placeFormation(streetPlaza.teamPoint.x, streetPlaza.teamPoint.y, 'portal', 1.85);
+      hudAllowed = false;
+      isModalPaused = false;
+      syncHudVisibility();
+
+      sceneManager.startFadeIn(0.65, () => {
+        dialogueUI.triggerDialogueByEvent('prologue_recruit', {
+          onClose: enterHunterProfile,
+        });
+      });
+    });
+  };
+
+  const enterFamilyHospital = () => {
+    currentScene = 'family_hospital';
+    activeMap = familyHospital;
+    vfx.clear();
+    allyTeam.setMode('hidden');
+    player.x = familyHospital.spawnPoint.x;
+    player.y = familyHospital.spawnPoint.y;
+    player.facing = 1;
+    player.restoreFull();
+    camera.snapTo(player, activeMap.width, activeMap.height);
+    hudAllowed = false;
+    isModalPaused = false;
+    syncHudVisibility();
+
+    sceneManager.startFadeIn(0.65, () => {
+      dialogueUI.triggerDialogueByEvent('prologue_family', {
+        onClose: () => {
+          dialogueUI.showNotification('Di chuyển ra cửa [RA PHỐ] và nhấn [E] hoặc [F] để ra ngoài.', 'important', 3500);
+        },
+      });
+    });
+  };
+
+  // Start at Scene 0: Character Selection (HUD hidden)
   hud.setSystemVisible(false);
   allyTeam.setMode('hidden');
-  prologueUI.show({
-    onContinue: enterProloguePortal,
+  charSelectUI.show({
+    onStart: enterFamilyHospital,
     onSkip: enterDoubleDungeon,
   });
 
@@ -360,6 +459,12 @@ async function init() {
       player.x = portalPlaza.spawnPoint.x;
       player.y = portalPlaza.spawnPoint.y;
       allyTeam.placeFormation(portalPlaza.spawnPoint.x, portalPlaza.spawnPoint.y - 32, 'portal');
+      camera.snapTo(player, activeMap.width, activeMap.height);
+    } else if (currentScene === 'street_plaza') {
+      streetPlaza.syncToViewport(canvas.width, canvas.height);
+      player.x = streetPlaza.spawnPoint.x;
+      player.y = streetPlaza.spawnPoint.y;
+      allyTeam.placeFormation(streetPlaza.teamPoint.x, streetPlaza.teamPoint.y, 'portal');
       camera.snapTo(player, activeMap.width, activeMap.height);
     }
   });
@@ -491,7 +596,16 @@ async function init() {
 
   function handlePanelHotkeys() {
     const toggleKey = input.consumePanelToggle();
-    if (!toggleKey || isModalPaused || sceneManager.isTransitioning() || currentScene === 'profile' || currentScene === 'portal_plaza') {
+    if (
+      !toggleKey ||
+      isModalPaused ||
+      sceneManager.isTransitioning() ||
+      currentScene === 'char_select' ||
+      currentScene === 'family_hospital' ||
+      currentScene === 'street_plaza' ||
+      currentScene === 'profile' ||
+      currentScene === 'portal_plaza'
+    ) {
       return;
     }
     if (toggleKey === 'KeyC') panels.toggle('status');
@@ -518,7 +632,7 @@ async function init() {
       hospitalCorridor.update(dt);
     }
 
-    if (!isModalPaused && !sceneManager.isTransitioning() && currentScene !== 'profile') {
+    if (!isModalPaused && !sceneManager.isTransitioning() && currentScene !== 'profile' && currentScene !== 'char_select') {
       if (panels.isOpen()) {
         if (panels.activePanel === 'training' && input.consumeDash()) {
           panels.advanceTrainingRep();
@@ -531,7 +645,11 @@ async function init() {
         }
         input.consumeInteract();
         input.consumeAttack();
-      } else if (currentScene !== 'portal_plaza' && !player.isExercising) {
+      } else if (currentScene === 'portal_plaza') {
+        if (portalReadyToEnter && input.consumeInteract()) {
+          enterPrologueCave();
+        }
+      } else if (currentScene !== 'street_plaza' && !player.isExercising) {
         player.update(dt, input, activeMap, camera);
 
         if (input.consumeUsePotion()) {
@@ -601,8 +719,26 @@ async function init() {
 
     camera.update(player, activeMap.width, activeMap.height, dt, dialogueUI.isOpen());
 
-    // Scene 0C: Prologue Cave progression
-    if (currentScene === 'prologue_cave') {
+    // Scene 1: Family Hospital Room progression
+    if (currentScene === 'family_hospital') {
+      const canTalk = !dialogueUI.isOpen() && !sceneManager.isTransitioning();
+      const nearExit = canTalk && familyHospital.isNearExitDoor(player.x, player.y);
+      const nearSister = canTalk && familyHospital.isNearSister(player.x, player.y);
+      if (nearExit) {
+        hud.setInteractPrompt(true, 'Nhấn [E] hoặc [F] để mở cửa bước ra phố');
+        if (input.consumeInteract()) {
+          enterStreetPlaza();
+        }
+      } else if (nearSister) {
+        hud.setInteractPrompt(true, 'Nhấn [E] hoặc [F] để nói chuyện với Sung Jin-Ah');
+        if (input.consumeInteract()) {
+          hud.setInteractPrompt(false);
+          dialogueUI.triggerDialogueById('dialogue_prologue_family_003');
+        }
+      } else {
+        hud.setInteractPrompt(false);
+      }
+    } else if (currentScene === 'prologue_cave') {
       if (prologueCave.allGoblinsCleared()) {
         questManager.completeObjective('obj_clear_prologue_goblins');
       }
@@ -644,6 +780,7 @@ async function init() {
       const preReqsDone =
         questManager.isObjectiveCompleted('obj_find_exit') &&
         questManager.isObjectiveCompleted('obj_observe_statues');
+      doubleDungeon.altarUnlocked = preReqsDone;
       const nearAltar =
         canInteract &&
         !questManager.isObjectiveCompleted('obj_inspect_altar') &&
@@ -674,12 +811,20 @@ async function init() {
           );
         }
       } else if (nearAltar) {
-        if (preReqsDone) {
-          hud.setInteractPrompt(true, 'Nhấn [F] hoặc [E] để kiểm tra phiến đá');
-          if (input.consumeInteract()) {
-            hud.setInteractPrompt(false);
+        hud.setInteractPrompt(
+          true,
+          preReqsDone ? 'Nhấn [F] hoặc [E] để kiểm tra phiến đá' : 'Nhấn [F] hoặc [E] để kiểm tra phiến đá (Đang khóa)'
+        );
+        if (input.consumeInteract()) {
+          hud.setInteractPrompt(false);
+          if (!preReqsDone) {
+            dialogueUI.triggerDialogueById('dialogue_double_dungeon_altar_locked');
+          } else {
             ddExploreTutDone = true;
             questManager.completeObjective('obj_inspect_altar');
+            allyTeam.setGatherTarget(doubleDungeon.altarCenter);
+            allyTeam.setMode('double_dungeon_gather');
+            dialogueUI.triggerDialogueById('dialogue_double_dungeon_call_team');
             dialogueUI.triggerDialogueById('dialogue_double_dungeon_003', {
               rules: THREE_RULES,
               onClose: () => {
@@ -689,8 +834,6 @@ async function init() {
               },
             });
           }
-        } else {
-          hud.setInteractPrompt(true, 'Hãy kiểm tra cửa đá phía sau và quan sát các bức tượng trước');
         }
       } else {
         hud.setInteractPrompt(false);
@@ -904,10 +1047,11 @@ async function init() {
     ctx.fillStyle = '#060911';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    if (currentScene !== 'profile') {
+    if (currentScene !== 'profile' && currentScene !== 'char_select') {
       const shake = sceneManager.getShakeOffset();
+      const streetDialogueOffsetY = currentScene === 'street_plaza' && dialogueUI.isOpen() ? -55 : 0;
       ctx.save();
-      ctx.translate(shake.x, shake.y);
+      ctx.translate(shake.x, shake.y + streetDialogueOffsetY);
 
       activeMap.renderFloor(ctx, camera, timeSec);
 

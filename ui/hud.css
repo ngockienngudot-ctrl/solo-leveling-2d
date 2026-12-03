@@ -416,12 +416,12 @@ body {
 /* Dialogue Box (Compact, anchored at bottom edge so characters stay visible above) */
 .dialogue-box {
   position: fixed;
-  bottom: 14px;
+  bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
   width: min(700px, calc(100vw - 40px));
   max-height: 240px;
-  padding: 10px 16px;
+  padding: 8px 16px;
   pointer-events: auto;
   cursor: pointer;
   z-index: 25;
@@ -1228,4 +1228,147 @@ kbd {
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 700;
+}
+
+/* Scene 0: Character Selection Screen */
+.charselect-card {
+  width: min(740px, calc(100vw - 36px));
+  padding: 26px 28px;
+}
+
+.charselect-header {
+  text-align: center;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.charselect-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.hunter-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 16px 12px;
+  border-radius: 6px;
+  background: rgba(10, 18, 36, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+}
+
+.hunter-slot.selected {
+  border-color: rgba(56, 189, 248, 0.85);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.28), inset 0 0 18px rgba(56, 189, 248, 0.12);
+  background: linear-gradient(170deg, rgba(14, 30, 62, 0.92), rgba(7, 14, 30, 0.95));
+}
+
+.hunter-slot.locked {
+  justify-content: center;
+  min-height: 210px;
+  opacity: 0.62;
+  background: rgba(6, 11, 22, 0.85);
+  border-style: dashed;
+}
+
+.hunter-rank-tag {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  color: #fecaca;
+  background: rgba(185, 28, 28, 0.35);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+}
+
+.hunter-sprite-frame {
+  width: 84px;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.18), rgba(6, 12, 24, 0.9));
+  border: 1px solid rgba(125, 211, 252, 0.3);
+}
+
+.hunter-pixel-sprite {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.hunter-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-bottom: 4px;
+}
+
+.hunter-role {
+  font-size: 11.5px;
+  color: #93c5fd;
+  margin-bottom: 10px;
+}
+
+.hunter-stats-mini {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.hunter-stats-mini span {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.hunter-lock-icon {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.hunter-lock-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  line-height: 1.45;
+}
+
+@media (max-width: 680px) {
+  .charselect-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.portal-enter-wrap {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  pointer-events: auto;
+}
+
+.portal-enter-btn {
+  padding: 10px 22px;
+  font-size: 13.5px;
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
 }

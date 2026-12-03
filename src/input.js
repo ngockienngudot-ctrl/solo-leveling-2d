@@ -8,6 +8,11 @@ export class InputHandler {
     this.mouseScreen = { x: canvas.width / 2, y: canvas.height / 2 };
     this.dashQueued = false;
     this.interactQueued = false;
+    this.attackQueued = false;
+    this.heavySlashQueued = false;
+    this.usePotionQueued = false;
+    this.skipRunningQueued = false;
+    this.panelToggleQueued = null;
 
     this._onKeyDown = (e) => {
       if (e.code === 'Space') {
@@ -17,6 +22,17 @@ export class InputHandler {
         }
       } else if ((e.code === 'KeyF' || e.code === 'KeyE') && !e.repeat) {
         this.interactQueued = true;
+      } else if (e.code === 'KeyQ' && !e.repeat) {
+        this.heavySlashQueued = true;
+      } else if ((e.code === 'Digit1' || e.code === 'Numpad1') && !e.repeat) {
+        this.usePotionQueued = true;
+      } else if (e.key === '?' && !e.repeat) {
+        this.skipRunningQueued = true;
+      } else if (
+        (e.code === 'KeyC' || e.code === 'KeyI' || e.code === 'KeyK' || e.code === 'Escape') &&
+        !e.repeat
+      ) {
+        this.panelToggleQueued = e.code;
       }
       this.keys.add(e.code);
     };
@@ -31,16 +47,28 @@ export class InputHandler {
       this.mouseScreen.y = e.clientY - rect.top;
     };
 
+    this._onMouseDown = (e) => {
+      if (e.button === 0) {
+        this.attackQueued = true;
+      }
+    };
+
     this._onBlur = () => {
       this.keys.clear();
       this.dashQueued = false;
       this.interactQueued = false;
+      this.attackQueued = false;
+      this.heavySlashQueued = false;
+      this.usePotionQueued = false;
+      this.skipRunningQueued = false;
+      this.panelToggleQueued = null;
     };
 
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
     window.addEventListener('blur', this._onBlur);
     this.canvas.addEventListener('mousemove', this._onMouseMove);
+    this.canvas.addEventListener('mousedown', this._onMouseDown);
   }
 
   /**
@@ -76,6 +104,44 @@ export class InputHandler {
       return true;
     }
     return false;
+  }
+
+  consumeAttack() {
+    if (this.attackQueued) {
+      this.attackQueued = false;
+      return true;
+    }
+    return false;
+  }
+
+  consumeHeavySlash() {
+    if (this.heavySlashQueued) {
+      this.heavySlashQueued = false;
+      return true;
+    }
+    return false;
+  }
+
+  consumeUsePotion() {
+    if (this.usePotionQueued) {
+      this.usePotionQueued = false;
+      return true;
+    }
+    return false;
+  }
+
+  consumeSkipRunning() {
+    if (this.skipRunningQueued) {
+      this.skipRunningQueued = false;
+      return true;
+    }
+    return false;
+  }
+
+  consumePanelToggle() {
+    const code = this.panelToggleQueued;
+    this.panelToggleQueued = null;
+    return code;
   }
 
   getMouseWorld(camera) {

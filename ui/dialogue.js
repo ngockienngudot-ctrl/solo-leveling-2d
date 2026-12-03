@@ -1,5 +1,5 @@
 /**
- * System Notification, Dialogue Box, Defeat Retry, and System Awakening UI
+ * System Notification, Strict FIFO Dialogue Queue, Defeat Retry, and System Awakening UI
  * synced with /data/quests.json.
  */
 export class DialogueSystem {
@@ -25,11 +25,14 @@ export class DialogueSystem {
     this.awakeningTextEl = document.getElementById('awakening-text');
     this.btnAcceptEl = document.getElementById('btn-accept-player');
 
-    this.queue = [];
+    this.batches = [];
+    this.currentQueue = [];
+    this.currentOnClose = null;
     this.active = false;
-    this.onQueueComplete = null;
+    this.onStateChange = null;
 
-    this.dialogueBoxEl.addEventListener('click', () => {
+    this.dialogueBoxEl.addEventListener('click', (e) => {
+      e.stopPropagation();
       this.advance();
     });
   }
@@ -50,6 +53,27 @@ export class DialogueSystem {
 
   isOpen() {
     return this.active;
+  }
+
+  clearQueue() {
+    this.batches = [];
+    this.currentQueue = [];
+    this.currentOnClose = null;
+    this.active = false;
+    this.dialogueBoxEl.classList.add('hidden');
+    this.rulesEl.classList.add('hidden');
+    this.rulesEl.innerHTML = '';
+    this.onStateChange?.(false);
+  }
+
+  clearNotification() {
+    if (this.notifTimer) {
+      clearTimeout(this.notifTimer);
+      this.notifTimer = null;
+    }
+    if (this.notifEl) {
+      this.notifEl.classList.add('hidden');
+    }
   }
 
   showNotificationById(messageId, durationMs = 3500) {
@@ -76,43 +100,61 @@ export class DialogueSystem {
   triggerDialogueById(dialogueId, options = {}) {
     const entry = this.dialogues.find((d) => d.id === dialogueId);
     if (!entry) return false;
-    this.enqueue([{ ...entry, rules: options.rules || null }], options.onClose);
+    this.enqueue([{ ...entry, rules: options.rules || null }], options.onClose || null);
     return true;
   }
 
   triggerDialogueByEvent(triggerName, options = {}) {
     const matches = this.dialogues.filter((d) => d.trigger === triggerName);
     if (matches.length === 0) return false;
-    this.enqueue(matches, options.onClose);
+    this.enqueue(matches, options.onClose || null);
     return true;
   }
 
   enqueue(entries, onClose = null) {
-    if (onClose) {
-      this.onQueueComplete = onClose;
+    if (!entries || entries.length === 0) return;
+    if (this.active) {
+      this.batches.push({ entries: [...entries], onClose });
+      return;
     }
-    this.queue.push(...entries);
-    if (!this.active) {
-      this.advance();
-    }
+    this.currentQueue = [...entries];
+    this.currentOnClose = onClose;
+    this.advance();
   }
 
   advance() {
-    if (this.queue.length === 0) {
-      this.active = false;
-      this.dialogueBoxEl.classList.add('hidden');
-      this.rulesEl.classList.add('hidden');
-      this.rulesEl.innerHTML = '';
-      if (this.onQueueComplete) {
-        const cb = this.onQueueComplete;
-        this.onQueueComplete = null;
-        cb();
+    if (this.currentQueue.length === 0) {
+      const finishedCb = this.currentOnClose;
+      this.currentOnClose = null;
+
+      if (finishedCb) {
+        finishedCb();
       }
-      return;
+
+      // If callback or pending batches queued another dialogue, run it next
+      if (this.currentQueue.length === 0 && this.batches.length > 0) {
+        const nextBatch = this.batches.shift();
+        this.currentQueue = nextBatch.entries;
+        this.currentOnClose = nextBatch.onClose;
+      }
+
+      if (this.currentQueue.length === 0) {
+        this.active = false;
+        this.dialogueBoxEl.classList.add('hidden');
+        this.rulesEl.classList.add('hidden');
+        this.rulesEl.innerHTML = '';
+        this.onStateChange?.(false);
+        return;
+      }
     }
 
-    const next = this.queue.shift();
+    const next = this.currentQueue.shift();
+    const wasActive = this.active;
     this.active = true;
+    if (!wasActive) {
+      this.onStateChange?.(true);
+    }
+
     const speakerName = this.speakers.get(next.speaker_id) || next.speaker_id;
     this.speakerEl.textContent = speakerName;
     this.textEl.textContent = next.text;

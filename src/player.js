@@ -15,30 +15,49 @@ export class Player {
     this.level = gameSettings?.starting_level ?? characterData?.starting_level ?? 1;
     this.exp = gameSettings?.starting_exp ?? 0;
     this.gold = gameSettings?.starting_gold ?? 0;
+    this.statPoints = 0;
+    this.statPointsPerLevel = gameSettings?.stat_points_per_level ?? 5;
 
     const expCfg = gameSettings?.exp_formula;
     this.expBase = expCfg?.base ?? 100;
     this.expIncreasePerLevel = expCfg?.increase_per_level ?? 50;
 
     const startStats = characterData?.starting_stats ?? {};
-    this.stats = {
+    this.baseStats = {
       str: startStats.str ?? 10,
       vit: startStats.vit ?? 10,
       agi: startStats.agi ?? 10,
       int: startStats.int ?? 10,
       per: startStats.per ?? 10,
     };
+    this.stats = { ...this.baseStats };
+
+    this.growth = characterData?.growth ?? {
+      hp_per_vit: 10,
+      mp_per_int: 5,
+      attack_per_str: 2,
+      defense_per_vit: 0.5,
+      critical_per_per: 0.002,
+    };
+    this.defaultCritChance = gameSettings?.combat?.default_critical_chance ?? 0.05;
 
     const derived = characterData?.derived_stats ?? {};
-    this.maxHp = derived.hp_base ?? 100;
-    this.hp = this.maxHp;
-    this.maxMp = derived.mp_base ?? 50;
-    this.mp = this.maxMp;
-    this.attack = derived.attack_base ?? 10;
-    this.defense = derived.defense_base ?? 2;
+    this.baseDerived = {
+      hp_base: derived.hp_base ?? 100,
+      mp_base: derived.mp_base ?? 50,
+      attack_base: derived.attack_base ?? 10,
+      defense_base: derived.defense_base ?? 2,
+      move_speed_base: derived.move_speed_base ?? 100,
+    };
 
-    const baseMoveStat = derived.move_speed_base ?? 100;
-    this.moveSpeed = baseMoveStat * 2.6; // px/s scaled for 2600x2600 arena
+    this.maxHp = this.baseDerived.hp_base;
+    this.hp = this.maxHp;
+    this.maxMp = this.baseDerived.mp_base;
+    this.mp = this.maxMp;
+    this.attack = this.baseDerived.attack_base;
+    this.defense = this.baseDerived.defense_base;
+    this.criticalChance = this.defaultCritChance;
+    this.moveSpeed = this.baseDerived.move_speed_base * 2.6; // px/s scaled for 2600x2600 arena
 
     // Dodge (skill_dodge) synced from /data/quests.json
     this.dashMpCost = dodgeSkillData?.mp_cost ?? 0;
@@ -50,9 +69,20 @@ export class Player {
     this.dashTimer = 0;
     this.dashDir = { x: 1, y: 0 };
 
+    // Heavy Slash (skill_heavy_slash) defaults synced with quests.json
+    this.heavySlashMpCost = 15;
+    this.heavySlashCooldownMax = 5.0;
+    this.heavySlashMultiplier = 2.5;
+    this.heavySlashUnlockLevel = 2;
+    this.heavySlashCooldown = 0;
+
     this.isMoving = false;
     this.walkTime = 0;
+    this.isExercising = false;
+    this.exerciseBob = 0;
     this.hitInvulnTimer = 0;
+    this.attackCooldown = 0;
+    this.slashTimer = 0;
     this.afterimages = [];
 
     // Load extracted pixel sprite
@@ -77,12 +107,145 @@ export class Player {
     return this.expBase + (this.level - 1) * this.expIncreasePerLevel;
   }
 
-  takeDamage(amount, minHp = 0) {
-    if (this.isInvulnerable || this.hp <= minHp) {
+  recalculateStats(equipBonuses = { attack: 0, defense: 0, critical: 0 }) {
+    const prevMaxHp = this.maxHp;
+    const prevMaxMp = this.maxMp;
+
+    const deltaVit = this.stats.vit - this.baseStats.vit;
+    const deltaInt = this.stats.int - this.baseStats.int;
+    const deltaStr = this.stats.str - this.baseStats.str;
+    const deltaAgi = this.stats.agi - this.baseStats.agi;
+    const deltaPer = this.stats.per - this.baseStats.per;
+
+    this.maxHp = Math.round(this.baseDerived.hp_base + deltaVit * (this.growth.hp_per_vit ?? 10));
+    this.maxMp = Math.round(this.baseDerived.mp_base + deltaInt * (this.growth.mp_per_int ?? 5));
+    this.attack = Math.round(
+      this.baseDerived.attack_base + deltaStr * (this.growth.attack_per_str ?? 2) + (equipBonuses.attack ?? 0)
+    );
+    this.defense = Number(
+      (
+        this.baseDerived.defense_base +
+        deltaVit * (this.growth.defense_per_vit ?? 0.5) +
+        (equipBonuses.defense ?? 0)
+      ).toFixed(1)
+    );
+    this.criticalChance = Number(
+      (
+        this.defaultCritChance +
+        deltaPer * (this.growth.critical_per_per ?? 0.002) +
+        (equipBonuses.critical ?? 0)
+      ).toFixed(4)
+    );
+    this.moveSpeed = (this.baseDerived.move_speed_base + deltaAgi * 0.5) * 2.6;
+
+    if (this.maxHp > prevMaxHp) {
+      this.hp += this.maxHp - prevMaxHp;
+    }
+    this.hp = Math.min(this.hp, this.maxHp);
+    if (this.maxMp > prevMaxMp) {
+      this.mp += this.maxMp - prevMaxMp;
+    }
+    this.mp = Math.min(this.mp, this.maxMp);
+  }
+
+  allocateStat(statKey, equipBonuses) {
+    if (this.statPoints <= 0 || !(statKey in this.stats)) return false;
+    this.statPoints -= 1;
+    this.stats[statKey] += 1;
+    this.recalculateStats(equipBonuses);
+    return true;
+  }
+
+  gainExp(amount, equipBonuses) {
+    this.exp += amount;
+    let levelsGained = 0;
+    while (this.exp >= this.getRequiredExp()) {
+      this.exp -= this.getRequiredExp();
+      this.level += 1;
+      this.statPoints += this.statPointsPerLevel;
+      levelsGained += 1;
+    }
+    if (levelsGained > 0) {
+      this.recalculateStats(equipBonuses);
+      this.restoreFull();
+    }
+    return {
+      leveledUp: levelsGained > 0,
+      levelsGained,
+      newLevel: this.level,
+    };
+  }
+
+  takeDamage(amount, minHp = 0, ignoreInvulnerability = false) {
+    if (!ignoreInvulnerability && (this.isInvulnerable || this.hp <= minHp)) {
       return false;
     }
     this.hp = Math.max(minHp, this.hp - amount);
     this.hitInvulnTimer = 0.85;
+    return true;
+  }
+
+  configureHeavySlash(skillData) {
+    if (!skillData) return;
+    this.heavySlashMpCost = skillData.mp_cost ?? 15;
+    this.heavySlashCooldownMax = skillData.cooldown ?? 5.0;
+    this.heavySlashMultiplier = skillData.damage_multiplier ?? 2.5;
+    this.heavySlashUnlockLevel = skillData.unlock_level ?? 2;
+  }
+
+  performHeavySlash(enemies = [], vfx = null) {
+    if (this.level < this.heavySlashUnlockLevel) return { status: 'locked' };
+    if (this.heavySlashCooldown > 0) return { status: 'cooldown' };
+    if (this.mp < this.heavySlashMpCost) return { status: 'no_mp' };
+
+    this.mp -= this.heavySlashMpCost;
+    this.heavySlashCooldown = this.heavySlashCooldownMax;
+    this.slashTimer = 0.28;
+
+    // Massive red-purple pixel slash arc
+    vfx?.spawnPixelSlash(this.x, this.y - 6, this.angle, '#f472b6', '#a855f7', 58);
+    vfx?.spawnPixelSlash(this.x, this.y - 6, this.angle, '#ef4444', '#fde047', 46);
+
+    const range = 120;
+    const dmg = Math.round(this.attack * this.heavySlashMultiplier);
+    let hits = 0;
+
+    for (const e of enemies) {
+      if (e.hp <= 0) continue;
+      const dx = e.x - this.x;
+      const dy = e.y - this.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= range + (e.radius || 14)) {
+        e.hp = Math.max(0, e.hp - dmg);
+        hits += 1;
+        if (dist > 0.01) {
+          e.x += (dx / dist) * 42;
+          e.y += (dy / dist) * 42;
+        }
+        vfx?.spawnPixelSparks(e.x, e.y - 10, '#f472b6', 12, 1.3);
+        vfx?.spawnFloatingText(e.x, e.y - 34, `-${dmg}`, '#f472b6');
+      }
+    }
+    return { status: 'ok', hits };
+  }
+
+  performWeakAttack(enemies = [], vfx = null) {
+    if (this.attackCooldown > 0) return false;
+    this.attackCooldown = 0.45;
+    this.slashTimer = 0.18;
+
+    vfx?.spawnPixelSlash(this.x, this.y - 6, this.angle, '#e2e8f0', '#94a3b8', 32);
+
+    const range = 62;
+    for (const e of enemies) {
+      if (e.hp <= 0) continue;
+      const dist = Math.hypot(e.x - this.x, e.y - this.y);
+      if (dist <= range) {
+        e.hp = Math.max(0, e.hp - 4); // Weak E-Rank damage
+        vfx?.spawnPixelSparks(e.x, e.y - 6, '#cbd5e1', 5);
+        vfx?.spawnFloatingText(e.x, e.y - 26, '-4', '#e2e8f0');
+      }
+    }
     return true;
   }
 
@@ -107,8 +270,17 @@ export class Player {
     if (this.dashCooldown > 0) {
       this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     }
+    if (this.heavySlashCooldown > 0) {
+      this.heavySlashCooldown = Math.max(0, this.heavySlashCooldown - dt);
+    }
     if (this.hitInvulnTimer > 0) {
       this.hitInvulnTimer = Math.max(0, this.hitInvulnTimer - dt);
+    }
+    if (this.attackCooldown > 0) {
+      this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    }
+    if (this.slashTimer > 0) {
+      this.slashTimer = Math.max(0, this.slashTimer - dt);
     }
 
     const move = input.getMoveVector();
@@ -157,10 +329,15 @@ export class Player {
       vy = move.y * this.moveSpeed;
     }
 
-    // Move & resolve circular arena + statue base collisions
+    // Move & resolve map + obstacle collisions, then enforce hard inner boundary clamping
     this.x += vx * dt;
     this.y += vy * dt;
     dungeon.resolveCollision(this);
+    if (typeof dungeon.getInnerBounds === 'function') {
+      const b = dungeon.getInnerBounds(this.radius);
+      this.x = Math.max(b.minX, Math.min(b.maxX, this.x));
+      this.y = Math.max(b.minY, Math.min(b.maxY, this.y));
+    }
 
     // Fade dash afterimages
     for (let i = this.afterimages.length - 1; i >= 0; i--) {
@@ -246,9 +423,13 @@ export class Player {
     ctx.fill();
     ctx.restore();
 
-    // Subtle walk bobbing offset (no 360 rotation)
-    const bobOffset =
-      this.isMoving && !this.isDashing ? Math.abs(Math.sin(this.walkTime * 11)) * -3.5 : 0;
+    // Subtle walk bobbing or exercise animation offset
+    let bobOffset = 0;
+    if (this.isExercising) {
+      bobOffset = -Math.abs(Math.sin(this.exerciseBob * 12)) * 7;
+    } else if (this.isMoving && !this.isDashing) {
+      bobOffset = Math.abs(Math.sin(this.walkTime * 11)) * -3.5;
+    }
 
     ctx.save();
     ctx.translate(sx, Math.round(sy - 8 + bobOffset));
@@ -270,6 +451,19 @@ export class Player {
     }
 
     ctx.restore();
+
+    if (this.slashTimer > 0) {
+      ctx.save();
+      ctx.translate(sx, sy - 4);
+      ctx.rotate(this.angle);
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, -0.75, 0.75);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.imageSmoothingEnabled = prevSmoothing;
   }
 }

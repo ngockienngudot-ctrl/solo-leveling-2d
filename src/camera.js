@@ -1,5 +1,6 @@
 /**
- * Smooth 2D follow camera clamped to the dungeon boundaries.
+ * Smooth 2D follow camera clamped to map boundaries, with gentle upward framing
+ * offset when Dialogue Box is open so characters stay clearly visible.
  */
 export class Camera {
   constructor(viewportWidth, viewportHeight) {
@@ -8,6 +9,7 @@ export class Camera {
     this.width = viewportWidth;
     this.height = viewportHeight;
     this.smoothSpeed = 8;
+    this.dialogueOffsetY = 0;
   }
 
   resize(viewportWidth, viewportHeight) {
@@ -21,10 +23,13 @@ export class Camera {
     this._clamp(mapWidth, mapHeight);
   }
 
-  update(target, mapWidth, mapHeight, dt) {
-    const desiredX = target.x - this.width / 2;
-    const desiredY = target.y - this.height / 2;
+  update(target, mapWidth, mapHeight, dt, isDialogueOpen = false) {
+    const desiredOffset = isDialogueOpen ? 64 : 0;
     const factor = 1 - Math.exp(-this.smoothSpeed * dt);
+    this.dialogueOffsetY += (desiredOffset - this.dialogueOffsetY) * factor;
+
+    const desiredX = target.x - this.width / 2;
+    const desiredY = target.y - this.height / 2 + this.dialogueOffsetY;
 
     this.x += (desiredX - this.x) * factor;
     this.y += (desiredY - this.y) * factor;

@@ -31,6 +31,12 @@ body {
   justify-content: space-between;
   align-items: flex-start;
   gap: 20px;
+  transition: opacity 0.6s ease;
+}
+
+.hud-hidden {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 /* System Hologram Panel */
@@ -331,15 +337,27 @@ body {
   color: #34d399;
 }
 
-/* System Notification Banner (Top Center) */
-.system-notification {
+/* Top-Center Vertical Stack (Penalty Timer + System Toast) */
+.top-center-stack {
   position: fixed;
-  top: 22px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
-  min-width: 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   max-width: min(520px, calc(100vw - 48px));
-  padding: 12px 18px;
+  pointer-events: none;
+  z-index: 25;
+}
+
+/* System Notification Banner (Top Center, below Penalty Timer if active) */
+.system-notification {
+  position: relative;
+  min-width: 300px;
+  max-width: min(500px, calc(100vw - 48px));
+  padding: 11px 18px;
   border-radius: 6px;
   background: rgba(7, 14, 29, 0.9);
   border: 1px solid rgba(56, 189, 248, 0.55);
@@ -348,7 +366,6 @@ body {
   text-align: center;
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
-  z-index: 20;
 }
 
 .notif-tag {
@@ -396,13 +413,15 @@ body {
   color: #fca5a5;
 }
 
-/* Dialogue Box (Bottom Center, cleanly above Boss Health Bar) */
+/* Dialogue Box (Compact, anchored at bottom edge so characters stay visible above) */
 .dialogue-box {
   position: fixed;
-  bottom: 148px;
+  bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(640px, calc(100vw - 48px));
+  width: min(700px, calc(100vw - 40px));
+  max-height: 240px;
+  padding: 10px 16px;
   pointer-events: auto;
   cursor: pointer;
   z-index: 25;
@@ -412,13 +431,13 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
-  padding-bottom: 6px;
+  margin-bottom: 5px;
+  padding-bottom: 4px;
   border-bottom: 1px solid rgba(56, 189, 248, 0.22);
 }
 
 .dialogue-speaker {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -426,14 +445,15 @@ body {
 }
 
 .dialogue-hint {
-  font-size: 11px;
+  font-size: 10.5px;
   color: #94a3b8;
 }
 
 .dialogue-text {
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.42;
   color: #f1f5f9;
+  word-break: break-word;
 }
 
 .hidden {
@@ -642,4 +662,570 @@ kbd {
   border-radius: 3px;
   padding: 1px 5px;
   margin-right: 2px;
+}
+
+/* System Menus: [C] Status, [I] Inventory, [K] Skills, Daily Training */
+.system-menu-modal {
+  width: min(500px, calc(100vw - 36px));
+  text-align: left;
+  padding: 18px 20px;
+}
+
+.menu-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.menu-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #7dd3fc;
+}
+
+.close-x {
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+  border-radius: 4px;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+}
+
+.status-meta-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  margin-bottom: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.points-banner {
+  background: rgba(14, 165, 233, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #7dd3fc;
+  margin-bottom: 10px;
+}
+
+.attr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.attr-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  background: rgba(15, 23, 42, 0.6);
+  border-radius: 4px;
+}
+
+.attr-code {
+  font-weight: 700;
+  color: #7dd3fc;
+  margin-right: 8px;
+}
+
+.attr-name {
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+
+.attr-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.attr-val {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.stat-plus-btn,
+.mini-btn {
+  padding: 3px 9px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e0f2fe;
+  background: rgba(14, 165, 233, 0.3);
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.stat-plus-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.derived-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(56, 189, 248, 0.2);
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.derived-grid div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.derived-grid strong {
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.inv-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.inv-tab {
+  flex: 1;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.inv-tab.active {
+  color: #f0f9ff;
+  background: rgba(14, 165, 233, 0.25);
+  border-color: #7dd3fc;
+}
+
+.inv-list,
+.skills-list,
+.training-exercises {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.inv-item,
+.skill-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 4px;
+}
+
+.inv-item.equipped {
+  border-color: rgba(52, 211, 153, 0.6);
+}
+
+.inv-item-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.inv-qty {
+  font-size: 11.5px;
+  color: #7dd3fc;
+  margin-left: 6px;
+}
+
+.inv-item-desc,
+.skill-desc {
+  font-size: 11.5px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.skill-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.skill-card.locked {
+  opacity: 0.62;
+}
+
+.skill-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.skill-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.skill-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 3px;
+}
+
+.badge-open {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.18);
+}
+
+.badge-lock {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.skill-meta {
+  font-size: 11px;
+  color: #7dd3fc;
+}
+
+.empty-note {
+  font-size: 12.5px;
+  color: #94a3b8;
+  text-align: center;
+  padding: 18px 0;
+}
+
+.training-row {
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.training-row.active {
+  border-color: #38bdf8;
+}
+
+.training-row.done {
+  border-color: rgba(52, 211, 153, 0.55);
+  opacity: 0.8;
+}
+
+.training-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+.training-btn {
+  width: 100%;
+  margin-top: 14px;
+}
+
+/* Scene 0A: Hunter Association Profile */
+.dossier-backdrop {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(12, 18, 34, 0.92), rgba(4, 7, 14, 0.98));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 20px;
+}
+
+.skip-prologue-btn {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.skip-prologue-btn:hover {
+  color: #ffffff;
+  border-color: #7dd3fc;
+}
+
+.dossier-card {
+  width: min(540px, 100%);
+  padding: 24px 26px;
+}
+
+.dossier-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.dossier-org {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #7dd3fc;
+  margin-bottom: 4px;
+}
+
+.dossier-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: 0.04em;
+}
+
+.rank-stamp {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: rgba(248, 113, 113, 0.9);
+  border: 2.5px solid rgba(239, 68, 68, 0.72);
+  padding: 4px 12px;
+  border-radius: 4px;
+  transform: rotate(-8deg);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.dossier-body {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.dossier-avatar-box {
+  width: 96px;
+  height: 112px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 6px;
+}
+
+.dossier-avatar {
+  height: 86px;
+  width: auto;
+  image-rendering: pixelated;
+}
+
+.dossier-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.dossier-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.16);
+  padding-bottom: 4px;
+}
+
+.dossier-row span {
+  color: #94a3b8;
+}
+
+.dossier-row strong {
+  color: #f8fafc;
+}
+
+.dossier-note {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.6);
+  border-left: 3px solid rgba(56, 189, 248, 0.55);
+  padding: 10px 12px;
+  border-radius: 4px;
+  margin-bottom: 18px;
+}
+
+.dossier-actions {
+  display: flex;
+  justify-content: center;
+}
+
+/* Quest Timer & Skill Hotbar */
+.quest-timer {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(56, 189, 248, 0.2);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+.quest-timer.urgent {
+  color: #f87171;
+}
+
+.skill-hotbar {
+  position: fixed;
+  right: 24px;
+  bottom: 20px;
+  display: flex;
+  gap: 10px;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+  z-index: 16;
+}
+
+.hotbar-slot {
+  position: relative;
+  width: 64px;
+  height: 68px;
+  background: linear-gradient(165deg, rgba(8, 16, 33, 0.88), rgba(5, 10, 21, 0.94));
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 12px rgba(56, 189, 248, 0.2);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.hotbar-slot.locked {
+  border-color: rgba(148, 163, 184, 0.35);
+  opacity: 0.72;
+}
+
+.slot-key {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+.slot-icon {
+  font-size: 20px;
+  line-height: 1;
+  margin-top: 4px;
+}
+
+.slot-name {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.slot-cost {
+  font-size: 9px;
+  color: #93c5fd;
+}
+
+.slot-cd-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 0%;
+  background: rgba(2, 6, 17, 0.76);
+  transition: height 0.08s linear;
+}
+
+.slot-cd-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fbbf24;
+  text-shadow: 0 1px 4px #000;
+}
+
+/* Penalty Timer Banner */
+.penalty-timer-banner {
+  position: relative;
+  min-width: 196px;
+  padding: 8px 18px;
+  border-color: rgba(239, 68, 68, 0.78);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), 0 0 24px rgba(239, 68, 68, 0.28);
+  text-align: center;
+  pointer-events: none;
+}
+
+.penalty-clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fecaca;
+}
+
+/* Compact Chapter 1 Tutorial Prompt */
+.tutorial-prompt {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100vw - 40px));
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: rgba(8, 16, 33, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), 0 0 16px rgba(56, 189, 248, 0.18);
+  backdrop-filter: blur(8px);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #e0f2fe;
+  text-align: center;
+  pointer-events: none;
+  z-index: 19;
+}
+
+.tutorial-prompt kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  margin: 0 2px;
+  border-radius: 4px;
+  background: rgba(14, 116, 184, 0.35);
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  color: #7dd3fc;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
 }

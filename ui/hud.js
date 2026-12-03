@@ -4,6 +4,8 @@
  */
 export class SystemHUD {
   constructor(openingQuest) {
+    this.hudOverlayEl = document.getElementById('hud-overlay');
+    this.controlsHintEl = document.querySelector('.controls-hint');
     this.levelEl = document.getElementById('hud-level');
     this.playerNameEl = document.getElementById('hud-player-name');
     this.hpTextEl = document.getElementById('hud-hp-text');
@@ -18,6 +20,16 @@ export class SystemHUD {
     this.questTitleEl = document.getElementById('hud-quest-title');
     this.questDescEl = document.getElementById('hud-quest-desc');
     this.questObjectivesEl = document.getElementById('hud-quest-objectives');
+    this.questTimerEl = document.getElementById('hud-quest-timer');
+
+    this.hotbarEl = document.getElementById('skill-hotbar');
+    this.slotDodgeCdEl = document.getElementById('hotbar-dodge-cd');
+    this.slotDodgeTxtEl = document.getElementById('hotbar-dodge-txt');
+    this.slotHeavyEl = document.getElementById('slot-heavy-slash');
+    this.slotHeavyCdEl = document.getElementById('hotbar-q-cd');
+    this.slotHeavyTxtEl = document.getElementById('hotbar-q-txt');
+    this.slotPotionEl = document.getElementById('slot-potion');
+    this.slotPotionQtyEl = document.getElementById('hotbar-potion-qty');
 
     this.bossContainerEl = document.getElementById('boss-bar-container');
     this.bossNameRankEl = document.getElementById('boss-name-rank');
@@ -25,6 +37,7 @@ export class SystemHUD {
     this.bossHpBarEl = document.getElementById('boss-hp-bar');
     this.bossHpTextEl = document.getElementById('boss-hp-text');
     this.interactPromptEl = document.getElementById('interact-prompt');
+    this.tutorialPromptEl = document.getElementById('tutorial-prompt');
 
     this.objectiveNodes = new Map();
     if (openingQuest) {
@@ -32,14 +45,70 @@ export class SystemHUD {
     }
   }
 
+  setSystemVisible(visible) {
+    if (this.hudOverlayEl) {
+      this.hudOverlayEl.classList.toggle('hud-hidden', !visible);
+    }
+    if (this.controlsHintEl) {
+      this.controlsHintEl.classList.toggle('hud-hidden', !visible);
+    }
+    if (this.hotbarEl) {
+      this.hotbarEl.classList.toggle('hud-hidden', !visible);
+    }
+    if (!visible && this.tutorialPromptEl) {
+      this.tutorialPromptEl.classList.add('hidden');
+    }
+  }
+
+  setQuestTimer(secondsLeft, isUrgent = false) {
+    if (!this.questTimerEl) return;
+    if (secondsLeft === null || secondsLeft === undefined) {
+      this.questTimerEl.classList.add('hidden');
+      return;
+    }
+    const s = Math.max(0, Math.ceil(secondsLeft));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    this.questTimerEl.textContent = `⏳ Thời gian còn lại: ${mm}:${ss}`;
+    this.questTimerEl.classList.toggle('urgent', isUrgent || s <= 60);
+    this.questTimerEl.classList.remove('hidden');
+  }
+
   setQuest(quest) {
     this.objectiveNodes.clear();
     this._renderOpeningQuest(quest);
   }
 
-  setInteractPrompt(visible) {
+  setInteractPrompt(visible, text = null) {
     if (!this.interactPromptEl) return;
+    if (text) {
+      this.interactPromptEl.textContent = text;
+    }
     this.interactPromptEl.classList.toggle('hidden', !visible);
+  }
+
+  setTutorialPrompt(visible, htmlText = '') {
+    if (!this.tutorialPromptEl) return;
+    if (visible && htmlText) {
+      if (this.tutorialPromptEl.innerHTML !== htmlText) {
+        this.tutorialPromptEl.innerHTML = htmlText;
+      }
+      this.tutorialPromptEl.classList.remove('hidden');
+    } else {
+      this.tutorialPromptEl.classList.add('hidden');
+    }
+  }
+
+  updatePotionSlot(qty) {
+    if (!this.slotPotionEl) return;
+    if (qty > 0) {
+      this.slotPotionEl.classList.remove('hidden');
+      if (this.slotPotionQtyEl) {
+        this.slotPotionQtyEl.textContent = `x${qty}`;
+      }
+    } else {
+      this.slotPotionEl.classList.add('hidden');
+    }
   }
 
   updateBoss(boss) {
@@ -83,6 +152,13 @@ export class SystemHUD {
     }
   }
 
+  updateObjectiveText(objectiveId, text) {
+    const node = this.objectiveNodes.get(objectiveId);
+    if (node) {
+      node.textContent = text;
+    }
+  }
+
   update(player) {
     if (this.playerNameEl.textContent !== player.name) {
       this.playerNameEl.textContent = player.name;
@@ -119,6 +195,30 @@ export class SystemHUD {
     } else {
       this.dashStatusEl.textContent = 'Sẵn sàng';
       this.dashStatusEl.className = 'dash-ready';
+    }
+
+    // Update Skill Hotbar slots
+    if (this.slotDodgeCdEl && this.slotDodgeTxtEl) {
+      const dRatio = player.dashCooldownMax > 0 ? player.dashCooldown / player.dashCooldownMax : 0;
+      this.slotDodgeCdEl.style.height = `${Math.max(0, Math.min(1, dRatio)) * 100}%`;
+      this.slotDodgeTxtEl.textContent = player.dashCooldown > 0 ? `${player.dashCooldown.toFixed(1)}s` : '';
+    }
+
+    if (this.slotHeavyEl && this.slotHeavyCdEl && this.slotHeavyTxtEl) {
+      const unlocked = player.level >= player.heavySlashUnlockLevel;
+      this.slotHeavyEl.classList.toggle('locked', !unlocked);
+      if (!unlocked) {
+        this.slotHeavyCdEl.style.height = '100%';
+        this.slotHeavyTxtEl.textContent = `LV.${player.heavySlashUnlockLevel}`;
+      } else {
+        const qRatio =
+          player.heavySlashCooldownMax > 0
+            ? player.heavySlashCooldown / player.heavySlashCooldownMax
+            : 0;
+        this.slotHeavyCdEl.style.height = `${Math.max(0, Math.min(1, qRatio)) * 100}%`;
+        this.slotHeavyTxtEl.textContent =
+          player.heavySlashCooldown > 0 ? `${player.heavySlashCooldown.toFixed(1)}s` : '';
+      }
     }
   }
 }

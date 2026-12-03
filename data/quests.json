@@ -532,6 +532,24 @@
       "trigger": "read_altar"
     },
     {
+      "id": "dialogue_double_dungeon_door_001",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Cánh cửa đá phía sau đã đóng sầm lại rồi! Không có cách nào mở từ bên trong...",
+      "trigger": "inspect_sealed_door"
+    },
+    {
+      "id": "dialogue_double_dungeon_statue_001",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Những bức tượng cầm vũ khí và nhạc cụ này... Ánh mắt của chúng cứ như đang dõi theo từng bước di chuyển của mình.",
+      "trigger": "observe_statue_1"
+    },
+    {
+      "id": "dialogue_double_dungeon_statue_002",
+      "speaker_id": "npc_hunter_fighter",
+      "text": "Lạnh sống lưng quá... Có cảm giác như chúng sắp cử động bất cứ lúc nào.",
+      "trigger": "observe_statue_2"
+    },
+    {
       "id": "dialogue_double_dungeon_004",
       "speaker_id": "char_sung_jinwoo",
       "text": "Mình không thể chết ở đây... Mình vẫn còn gia đình đang chờ.",
@@ -560,6 +578,78 @@
       "speaker_id": "char_sung_jinwoo",
       "text": "Mình có thể cảm nhận được... Cơ thể này đang mạnh lên.",
       "trigger": "first_level_up"
+    },
+    {
+      "id": "dialogue_hospital_wakeup_001",
+      "speaker_id": "npc_nurse",
+      "text": "Anh tỉnh rồi sao, anh Sung Jin-Woo? Anh đã bất tỉnh suốt 3 ngày liền sau vụ việc trong hầm ngục đó!",
+      "trigger": "hospital_wakeup"
+    },
+    {
+      "id": "dialogue_hospital_wakeup_002",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Bệnh viện...? Không phải mình đã chết trong ngôi đền đó rồi sao?",
+      "trigger": "hospital_wakeup"
+    },
+    {
+      "id": "dialogue_hospital_wakeup_003",
+      "speaker_id": "npc_nurse",
+      "text": "May mắn là đội cứu hộ tìm thấy anh kịp lúc. Anh cứ nghỉ ngơi thêm chút nhé, tôi ra ngoài báo bác sĩ ngay.",
+      "trigger": "hospital_wakeup"
+    },
+    {
+      "id": "dialogue_hospital_dizzy_001",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Khoan đã... Đầu mình... tự dưng choáng quá...",
+      "trigger": "hospital_dizzy"
+    },
+    {
+      "id": "dialogue_hospital_nurse_chat",
+      "speaker_id": "npc_nurse",
+      "text": "Sức khỏe của anh hồi phục nhanh thật đấy, anh Jin-Woo! Nhưng đừng vận động quá sức nhé.",
+      "trigger": "talk_nurse"
+    },
+    {
+      "id": "dialogue_hospital_doctor",
+      "speaker_id": "npc_doctor",
+      "text": "Cậu Sung Jin-Woo, hãy chú ý giữ sức. Việc cậu có thể tỉnh lại và hồi phục với tốc độ khó tin này là một phép màu thực sự...",
+      "trigger": "talk_doctor"
+    },
+    {
+      "id": "dialogue_prologue_recruit_001",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Này cậu Sung Jin-Woo! Đội tôi đang thiếu người bốc vác hành lý và đá ma thuật trong hầm ngục hạng E. Tiền công không cao đâu, cậu đi chứ?",
+      "trigger": "prologue_recruit"
+    },
+    {
+      "id": "dialogue_prologue_recruit_002",
+      "speaker_id": "npc_hunter_fighter",
+      "text": "Đội trưởng, cậu ta chỉ là Hunter hạng E yếu nhất thôi đấy. Mang theo lỡ gặp nguy hiểm thì sao?",
+      "trigger": "prologue_recruit"
+    },
+    {
+      "id": "dialogue_prologue_recruit_003",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Đừng nói thế chứ. Jin-Woo, cậu chỉ cần đi phía sau tụi tôi và cẩn thận là được nhé!",
+      "trigger": "prologue_recruit"
+    },
+    {
+      "id": "dialogue_prologue_recruit_004",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Vâng, tôi đồng ý. Chỉ cần có tiền lo viện phí cho mẹ và học phí cho em gái, việc gì tôi cũng làm.",
+      "trigger": "prologue_recruit"
+    },
+    {
+      "id": "dialogue_prologue_cave_001",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Vào hang rồi đấy. Jin-Woo, cậu cứ đi phía sau giữ hành lý, để tôi và tổ chiến đấu dọn đám Goblin phía trước!",
+      "trigger": "prologue_cave_start"
+    },
+    {
+      "id": "dialogue_prologue_gate_001",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Khoan đã... Phía cuối hang lại có thêm một cánh cửa đá khổng lồ! Không lẽ đây là Hầm Ngục Kép (Double Dungeon) trong truyền thuyết?! Cả nhóm, tiến vào xem thử!",
+      "trigger": "prologue_hidden_gate"
     }
   ],
 
@@ -572,15 +662,74 @@
       "description": "Người dẫn đầu nhóm Hunter trong nhiệm vụ Double Dungeon."
     },
     {
+      "id": "npc_hunter_fighter",
+      "name": "Hunter Fighter",
+      "name_vi": "Nữ Hunter Cận chiến",
+      "role": "story_npc",
+      "description": "Kiếm sĩ tóc vàng dũng cảm trong tổ đột kích hạng E."
+    },
+    {
+      "id": "npc_hunter_healer",
+      "name": "Hunter Healer",
+      "name_vi": "Nữ Hunter Hồi máu",
+      "role": "story_npc",
+      "description": "Healer tốt bụng luôn động viên và hỗ trợ Sung Jin-Woo."
+    },
+    {
       "id": "npc_system",
       "name": "System",
       "name_vi": "Hệ Thống",
       "role": "system",
       "description": "Giao diện bí ẩn chỉ người chơi có thể nhìn thấy."
+    },
+    {
+      "id": "npc_nurse",
+      "name": "Nurse",
+      "name_vi": "Y tá",
+      "role": "story_npc",
+      "description": "Y tá chăm sóc cho Sung Jin-Woo khi anh tỉnh dậy tại bệnh viện."
+    },
+    {
+      "id": "npc_doctor",
+      "name": "Doctor",
+      "name_vi": "Bác sĩ",
+      "role": "story_npc",
+      "description": "Bác sĩ phụ trách theo dõi quá trình hồi phục kỳ lạ của Sung Jin-Woo."
     }
   ],
 
   "quests": [
+    {
+      "id": "quest_prologue_raid",
+      "title": "E-Rank Raid",
+      "title_vi": "Chuyến đột kích hạng E",
+      "type": "main",
+      "chapter_id": "prologue",
+      "description": "Đi theo nhóm Hunter dọn quái hầm ngục thường và khám phá cánh cửa bí mật ở cuối hang.",
+      "requirements": [],
+      "objectives": [
+        {
+          "id": "obj_clear_prologue_goblins",
+          "type": "kill",
+          "target": "enemy_goblin_scout",
+          "count": 3,
+          "description": "Đi theo tổ chiến đấu dọn đám Goblin."
+        },
+        {
+          "id": "obj_enter_hidden_gate",
+          "type": "reach_location",
+          "target": "hidden_stone_gate",
+          "count": 1,
+          "description": "Tiến tới cánh cửa đá bí ẩn ở cuối hang."
+        }
+      ],
+      "rewards": {
+        "exp": 0,
+        "gold": 0,
+        "items": []
+      },
+      "next_quest": "quest_double_dungeon_enter"
+    },
     {
       "id": "quest_double_dungeon_enter",
       "title": "The Hidden Temple",
@@ -598,11 +747,25 @@
           "description": "Tiến vào đại sảnh."
         },
         {
+          "id": "obj_find_exit",
+          "type": "interact",
+          "target": "sealed_door",
+          "count": 1,
+          "description": "Thử tìm lối thoát ở cánh cửa đá phía sau."
+        },
+        {
+          "id": "obj_observe_statues",
+          "type": "interact",
+          "target": "sub_statues",
+          "count": 2,
+          "description": "Quan sát các bức tượng (0/2)."
+        },
+        {
           "id": "obj_inspect_altar",
           "type": "interact",
           "target": "altar",
           "count": 1,
-          "description": "Kiểm tra phiến đá."
+          "description": "Kiểm tra phiến đá trung tâm để tìm hiểu quy tắc."
         }
       ],
       "rewards": {

@@ -65,12 +65,47 @@
         <div id="hud-quest-title" class="quest-title">Đang tải...</div>
         <p id="hud-quest-desc" class="quest-desc"></p>
         <ul id="hud-quest-objectives" class="quest-objectives"></ul>
+        <div id="hud-quest-timer" class="quest-timer hidden"></div>
       </aside>
     </div>
 
-    <div id="system-notification" class="system-notification hidden" role="status" aria-live="polite">
-      <div class="notif-tag">[ THÔNG BÁO HỆ THỐNG ]</div>
-      <div id="system-notification-text" class="notif-text"></div>
+    <!-- Skill Hotbar (Bottom Right) -->
+    <div id="skill-hotbar" class="skill-hotbar hud-hidden" aria-label="Thanh kỹ năng">
+      <div class="hotbar-slot" id="slot-dodge">
+        <span class="slot-key">Space</span>
+        <span class="slot-icon">💨</span>
+        <span class="slot-name">Né</span>
+        <span class="slot-cost">0 MP</span>
+        <div class="slot-cd-overlay" id="hotbar-dodge-cd"></div>
+        <span class="slot-cd-text" id="hotbar-dodge-txt"></span>
+      </div>
+      <div class="hotbar-slot locked" id="slot-heavy-slash">
+        <span class="slot-key">Q</span>
+        <span class="slot-icon">⚔</span>
+        <span class="slot-name">Trảm Kích</span>
+        <span class="slot-cost">15 MP</span>
+        <div class="slot-cd-overlay" id="hotbar-q-cd"></div>
+        <span class="slot-cd-text" id="hotbar-q-txt">LV.2</span>
+      </div>
+      <div class="hotbar-slot hidden" id="slot-potion">
+        <span class="slot-key">1</span>
+        <span class="slot-icon">🧪</span>
+        <span class="slot-name">Bình máu</span>
+        <span class="slot-cost" id="hotbar-potion-qty">x1</span>
+      </div>
+    </div>
+
+    <div id="top-center-stack" class="top-center-stack">
+      <!-- Penalty Survival Clock (Top Center) -->
+      <div id="penalty-timer-banner" class="system-panel penalty-timer-banner hidden" aria-label="Đồng hồ sinh tồn">
+        <div class="danger-text modal-tag">[ HÌNH PHẠT — SINH TỒN ]</div>
+        <div id="penalty-clock-text" class="penalty-clock">02:00</div>
+      </div>
+
+      <div id="system-notification" class="system-notification hidden" role="status" aria-live="polite">
+        <div class="notif-tag">[ THÔNG BÁO HỆ THỐNG ]</div>
+        <div id="system-notification-text" class="notif-text"></div>
+      </div>
     </div>
 
     <div id="boss-bar-container" class="system-panel boss-bar-panel hidden" aria-label="Thanh máu Boss">
@@ -87,6 +122,8 @@
     <div id="interact-prompt" class="interact-prompt hidden">
       Nhấn <kbd>F</kbd> hoặc <kbd>E</kbd> để kiểm tra phiến đá
     </div>
+
+    <div id="tutorial-prompt" class="tutorial-prompt hidden" aria-live="polite"></div>
 
     <div id="dialogue-box" class="system-panel dialogue-box hidden" role="dialog" aria-label="Hội thoại">
       <div class="dialogue-header">
@@ -110,12 +147,108 @@
       <button id="btn-accept-player" type="button" class="system-btn">[ CHẤP NHẬN ]</button>
     </div>
 
+    <!-- Penalty Game Over Modal -->
+    <div id="penalty-gameover-modal" class="system-panel center-modal defeat-modal hidden" role="dialog" aria-label="Thất bại Hầm ngục phạt">
+      <div class="modal-tag danger-text">[ GAME OVER ]</div>
+      <h2 class="modal-title danger-text">BẠN ĐÃ BỊ SÂU SA MẠC NUỐT CHỬNG</h2>
+      <p class="modal-desc">Hãy né tránh khéo léo và dùng Trảm Kích [Q] để sống sót qua 2 phút!</p>
+      <button id="btn-penalty-retry" type="button" class="system-btn danger-btn">Thử lại hầm ngục phạt</button>
+    </div>
+
+    <!-- [C] Character Status Modal -->
+    <div id="panel-status" class="system-panel center-modal system-menu-modal hidden" role="dialog" aria-label="Bảng Nhân Vật">
+      <div class="menu-header">
+        <span class="menu-title">[ TRẠNG THÁI NHÂN VẬT ]</span>
+        <button type="button" class="close-x" data-close-panel>✕</button>
+      </div>
+      <div id="status-meta-row" class="status-meta-row"></div>
+      <div class="points-banner">
+        <span id="status-points-badge">Điểm cộng: 0</span>
+      </div>
+      <div id="status-attr-list" class="attr-list"></div>
+      <div id="status-derived-list" class="derived-grid"></div>
+    </div>
+
+    <!-- [I] Inventory Modal -->
+    <div id="panel-inventory" class="system-panel center-modal system-menu-modal hidden" role="dialog" aria-label="Túi Đồ">
+      <div class="menu-header">
+        <span class="menu-title">[ TÚI ĐỒ (INVENTORY) ]</span>
+        <button type="button" class="close-x" data-close-panel>✕</button>
+      </div>
+      <div class="inv-tabs">
+        <button type="button" class="inv-tab active" data-tab="equipment">Trang bị</button>
+        <button type="button" class="inv-tab" data-tab="consumables">Tiêu hao</button>
+        <button type="button" class="inv-tab" data-tab="materials">Nguyên liệu</button>
+      </div>
+      <div id="inventory-list" class="inv-list"></div>
+    </div>
+
+    <!-- [K] Skills Modal -->
+    <div id="panel-skills" class="system-panel center-modal system-menu-modal hidden" role="dialog" aria-label="Kỹ Năng">
+      <div class="menu-header">
+        <span class="menu-title">[ BẢNG KỸ NĂNG ]</span>
+        <button type="button" class="close-x" data-close-panel>✕</button>
+      </div>
+      <div id="skills-list" class="skills-list"></div>
+    </div>
+
+    <!-- Daily Training Mini-Challenge Modal -->
+    <div id="panel-training" class="system-panel center-modal system-menu-modal hidden" role="dialog" aria-label="Rèn luyện hằng ngày">
+      <div class="menu-header">
+        <span class="menu-title">[ NHIỆM VỤ RÈN LUYỆN HẰNG NGÀY ]</span>
+        <button type="button" class="close-x" data-close-panel>✕</button>
+      </div>
+      <p class="modal-desc">Bấm nút bên dưới hoặc nhấn <kbd>Space</kbd> liên tục để hoàn thành bài tập!</p>
+      <div id="training-exercises" class="training-exercises"></div>
+      <button id="btn-training-rep" type="button" class="system-btn training-btn">TẬP NGAY</button>
+    </div>
+
+    <!-- Scene 0A: Hunter Association Profile -->
+    <div id="hunter-profile-screen" class="dossier-backdrop hidden" role="dialog" aria-label="Hồ sơ Hiệp hội Thợ săn">
+      <button id="btn-prologue-skip" type="button" class="skip-prologue-btn">Bỏ qua Mở đầu</button>
+      <div class="system-panel dossier-card">
+        <div class="dossier-header">
+          <div>
+            <div class="dossier-org">HIỆP HỘI THỢ SĂN HÀN QUỐC</div>
+            <h1 class="dossier-title">HỒ SƠ HIỆP HỘI THỢ SĂN</h1>
+          </div>
+          <div class="rank-stamp">RANK E</div>
+        </div>
+
+        <div class="dossier-body">
+          <div class="dossier-avatar-box">
+            <img src="./assets/sprites/jinwoo.png" alt="Sung Jin-Woo" class="dossier-avatar" />
+          </div>
+          <div class="dossier-info">
+            <div class="dossier-row"><span>Họ tên:</span><strong>Sung Jin-Woo</strong></div>
+            <div class="dossier-row"><span>Xếp hạng:</span><strong class="danger-text">Hạng E (Cực thấp)</strong></div>
+            <div class="dossier-row"><span>Danh hiệu:</span><strong>Thợ săn yếu nhất nhân loại</strong></div>
+            <div class="dossier-row"><span>Chỉ số chiến đấu:</span><strong>STR 10 · VIT 10 · HP 100</strong></div>
+          </div>
+        </div>
+
+        <p class="dossier-note">
+          Ghi chú: Thường xuyên nhận các chuyến đột kích hạng thấp dù nhiều lần suýt mất mạng, nhằm trang trải viện phí cho mẹ đang hôn mê và học phí cho em gái Jin-Ah.
+        </p>
+
+        <div class="dossier-actions">
+          <button id="btn-prologue-continue" type="button" class="system-btn">[ TIẾP TỤC ]</button>
+        </div>
+      </div>
+    </div>
+
     <div class="controls-hint">
       <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Di chuyển</span>
       <span class="hint-sep">·</span>
-      <span><kbd>Chuột</kbd> Xoay hướng</span>
+      <span><kbd>Space</kbd> Né</span>
       <span class="hint-sep">·</span>
-      <span><kbd>Space</kbd> Né tránh</span>
+      <span><kbd>Q</kbd> Trảm Kích</span>
+      <span class="hint-sep">·</span>
+      <span><kbd>C</kbd> Chỉ số</span>
+      <span class="hint-sep">·</span>
+      <span><kbd>I</kbd> Túi đồ</span>
+      <span class="hint-sep">·</span>
+      <span><kbd>K</kbd> Kỹ năng</span>
     </div>
 
     <script type="module" src="./src/main.js"></script>

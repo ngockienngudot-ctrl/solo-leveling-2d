@@ -12,6 +12,7 @@ export class VFXManager {
     this.floatingTexts = [];
     this.debris = [];
     this.lightnings = [];
+    this.crescents = [];
   }
 
   clear() {
@@ -23,6 +24,7 @@ export class VFXManager {
     this.floatingTexts = [];
     this.debris = [];
     this.lightnings = [];
+    this.crescents = [];
   }
 
   spawnCeilingDebris(x, y, count = 6) {
@@ -169,6 +171,55 @@ export class VFXManager {
     this.spawnPixelSparks(x, y, secondary, 10, 1.1);
   }
 
+  spawnGravityDebris(x, y, colors = ['#78350f', '#b45309', '#f59e0b'], count = 14) {
+    for (let i = 0; i < count; i++) {
+      const life = 0.42 + Math.random() * 0.28;
+      this.particles.push({
+        kind: 'gravity_pixel',
+        x: x + (Math.random() - 0.5) * 34,
+        y: y + (Math.random() - 0.5) * 10,
+        vx: (Math.random() - 0.5) * 240,
+        vy: -(115 + Math.random() * 145),
+        gravity: 540,
+        groundY: y + (Math.random() * 18 - 4),
+        size: Math.random() > 0.45 ? 6 : 4,
+        color: colors[i % colors.length],
+        life,
+        maxLife: life,
+      });
+    }
+  }
+
+  spawnSandDustUp(x, y, count = 3) {
+    const dustColors = ['#fde68a', '#f59e0b', '#b45309'];
+    for (let i = 0; i < count; i++) {
+      const life = 0.35 + Math.random() * 0.2;
+      this.particles.push({
+        kind: 'square',
+        x: x + (Math.random() - 0.5) * 38,
+        y: y + (Math.random() - 0.5) * 14,
+        vx: (Math.random() - 0.5) * 24,
+        vy: -(42 + Math.random() * 48),
+        size: 4,
+        color: dustColors[i % dustColors.length],
+        life,
+        maxLife: life,
+      });
+    }
+  }
+
+  spawnGreatswordCrescent(x, y, angle, radius = 114, arcSpan = Math.PI * 0.65) {
+    this.crescents.push({
+      x,
+      y,
+      angle,
+      radius,
+      arcSpan,
+      life: 0.24,
+      maxLife: 0.24,
+    });
+  }
+
   spawnFloatingText(x, y, text, color = '#f8fafc') {
     this.floatingTexts.push({
       x: x + (Math.random() - 0.5) * 12,
@@ -187,6 +238,11 @@ export class VFXManager {
       if (this.slashes[i].life <= 0) this.slashes.splice(i, 1);
     }
 
+    for (let i = this.crescents.length - 1; i >= 0; i--) {
+      this.crescents[i].life -= dt;
+      if (this.crescents[i].life <= 0) this.crescents.splice(i, 1);
+    }
+
     for (let i = this.healRings.length - 1; i >= 0; i--) {
       this.healRings[i].life -= dt;
       if (this.healRings[i].life <= 0) this.healRings.splice(i, 1);
@@ -199,8 +255,16 @@ export class VFXManager {
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
+      if (p.gravity) {
+        p.vy += p.gravity * dt;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      if (p.groundY !== undefined && p.y > p.groundY && p.vy > 0) {
+        p.y = p.groundY;
+        p.vy *= -0.25;
+        p.vx *= 0.55;
+      }
       p.life -= dt;
       if (p.life <= 0) this.particles.splice(i, 1);
     }
@@ -307,6 +371,57 @@ export class VFXManager {
         const iy = Math.round((sy + Math.sin(a) * (sl.radius - 5)) / 3) * 3;
         ctx.fillStyle = sl.accent;
         ctx.fillRect(ix - 1, iy - 1, 3, 3);
+      }
+      ctx.restore();
+    }
+
+    // Sweeping Pixel Greatsword Crescent Waves
+    for (const cr of this.crescents) {
+      const sx = Math.round(cr.x - camera.x);
+      const sy = Math.round(cr.y - camera.y);
+      const progress = 1 - cr.life / cr.maxLife;
+      const alpha = Math.max(0, cr.life / cr.maxLife);
+      const head = -0.5 + Math.min(1, progress * 2.1);
+      const tail = Math.max(-0.5, head - 0.85);
+      const steps = 26;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      for (let i = 0; i <= steps; i++) {
+        const localT = i / steps;
+        const a = cr.angle + (tail + (head - tail) * localT) * cr.arcSpan;
+        const taper = Math.sin(localT * Math.PI);
+        const cosA = Math.cos(a);
+        const sinA = Math.sin(a);
+
+        // Outer jagged razor edge
+        const outerR = cr.radius + (i % 2 === 0 ? 4 : 0);
+        const ox = Math.round((sx + cosA * outerR) / 4) * 4;
+        const oy = Math.round((sy + sinA * outerR) / 4) * 4;
+        ctx.fillStyle = i % 2 === 0 ? '#f8fafc' : '#bae6fd';
+        ctx.fillRect(ox - 2, oy - 2, i % 3 === 0 ? 6 : 4, i % 3 === 0 ? 6 : 4);
+
+        // Mid crescent body
+        const midR1 = cr.radius - 6 - Math.round(taper * 8);
+        const mx1 = Math.round((sx + cosA * midR1) / 4) * 4;
+        const my1 = Math.round((sy + sinA * midR1) / 4) * 4;
+        ctx.fillStyle = i % 2 === 0 ? '#ef4444' : '#38bdf8';
+        ctx.fillRect(mx1 - 2, my1 - 2, 4, 4);
+
+        const midR2 = cr.radius - 12 - Math.round(taper * 6);
+        const mx2 = Math.round((sx + cosA * midR2) / 4) * 4;
+        const my2 = Math.round((sy + sinA * midR2) / 4) * 4;
+        ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#ef4444';
+        ctx.fillRect(mx2 - 2, my2 - 2, 4, 4);
+
+        // Inner dark-crimson trail
+        if (i % 2 === 0 && taper > 0.35) {
+          const innerR = cr.radius - 18;
+          const ix = Math.round((sx + cosA * innerR) / 4) * 4;
+          const iy = Math.round((sy + sinA * innerR) / 4) * 4;
+          ctx.fillStyle = '#991b1b';
+          ctx.fillRect(ix - 2, iy - 2, 4, 4);
+        }
       }
       ctx.restore();
     }

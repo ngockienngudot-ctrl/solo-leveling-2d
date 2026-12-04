@@ -7,12 +7,28 @@
 
 html,
 body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #0a0a0f;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: #f8fafc;
+}
+
+#game-container {
+  position: relative;
+  margin: auto;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #060911;
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  color: #f8fafc;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
 #game-canvas {
@@ -416,15 +432,19 @@ body {
 /* Dialogue Box (Compact, anchored at bottom edge so characters stay visible above) */
 .dialogue-box {
   position: fixed;
-  bottom: 10px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
   width: min(700px, calc(100vw - 40px));
-  max-height: 240px;
+  max-height: 85px;
   padding: 8px 16px;
   pointer-events: auto;
   cursor: pointer;
   z-index: 25;
+}
+
+.dialogue-box:has(.dialogue-rules:not(.hidden)) {
+  max-height: 220px;
 }
 
 .dialogue-header {
@@ -976,8 +996,36 @@ kbd {
 }
 
 .dossier-card {
+  position: relative;
+  overflow: visible;
   width: min(540px, 100%);
   padding: 24px 26px;
+}
+
+.dossier-scanline-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.dossier-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12%;
+  height: 22px;
+  background: linear-gradient(
+    to bottom,
+    rgba(56, 189, 248, 0),
+    rgba(125, 211, 252, 0.32) 65%,
+    rgba(186, 230, 253, 0.92) 92%,
+    rgba(56, 189, 248, 0)
+  );
+  box-shadow: 0 0 18px rgba(125, 211, 252, 0.65);
+  opacity: 0;
 }
 
 .dossier-header {
@@ -1005,15 +1053,32 @@ kbd {
 }
 
 .rank-stamp {
+  position: relative;
+  transform-origin: center;
+  z-index: 6;
   font-size: 16px;
   font-weight: 800;
   letter-spacing: 0.1em;
-  color: rgba(248, 113, 113, 0.9);
-  border: 2.5px solid rgba(239, 68, 68, 0.72);
+  color: rgba(248, 113, 113, 0.95);
+  border: 2.5px solid rgba(239, 68, 68, 0.85);
   padding: 4px 12px;
   border-radius: 4px;
   transform: rotate(-8deg);
-  background: rgba(239, 68, 68, 0.08);
+  background: rgba(239, 68, 68, 0.12);
+  box-shadow:
+    inset 0 0 0 1px rgba(248, 113, 113, 0.35),
+    0 0 14px rgba(239, 68, 68, 0.32);
+}
+
+.rank-stamp::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 6px;
+  border: 2px solid rgba(248, 113, 113, 0.8);
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.75);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .dossier-body {
@@ -1024,6 +1089,8 @@ kbd {
 }
 
 .dossier-avatar-box {
+  position: relative;
+  overflow: hidden;
   width: 96px;
   height: 112px;
   flex-shrink: 0;
@@ -1039,6 +1106,22 @@ kbd {
   height: 86px;
   width: auto;
   image-rendering: pixelated;
+}
+
+.dossier-avatar-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -15%;
+  height: 14px;
+  background: linear-gradient(
+    to bottom,
+    rgba(56, 189, 248, 0),
+    rgba(125, 211, 252, 0.85),
+    rgba(56, 189, 248, 0)
+  );
+  opacity: 0;
+  pointer-events: none;
 }
 
 .dossier-info {
@@ -1079,6 +1162,212 @@ kbd {
 .dossier-actions {
   display: flex;
   justify-content: center;
+}
+
+/* Hunter Association Profile Cinematic Reveal Sequence (~1.8s) */
+@keyframes dossierCardEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dossierCardShake {
+  0% {
+    transform: translate(0, 0);
+  }
+  18% {
+    transform: translate(-7px, 5px);
+  }
+  38% {
+    transform: translate(6px, -4px);
+  }
+  58% {
+    transform: translate(-4px, 3px);
+  }
+  78% {
+    transform: translate(3px, -2px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes dossierHoloScan {
+  0% {
+    top: -10%;
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    top: 106%;
+    opacity: 0;
+  }
+}
+
+@keyframes dossierAvatarReveal {
+  0% {
+    opacity: 0;
+    filter: brightness(2) contrast(1.3);
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1) contrast(1);
+    transform: scale(1);
+  }
+}
+
+@keyframes dossierAvatarScan {
+  0% {
+    top: -15%;
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  100% {
+    top: 112%;
+    opacity: 0;
+  }
+}
+
+@keyframes dossierRowReveal {
+  0% {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes rankStampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(3.2) rotate(-20deg);
+  }
+  18% {
+    opacity: 0.95;
+  }
+  82% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+}
+
+@keyframes rankStampFlash {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.95);
+  }
+  60% {
+    opacity: 0.6;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
+@keyframes dossierActionReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#hunter-profile-screen.dossier-animate .dossier-card {
+  animation:
+    dossierCardEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both,
+    dossierCardShake 0.25s ease-out 1.46s;
+}
+
+#hunter-profile-screen.dossier-animate .dossier-scanline {
+  animation: dossierHoloScan 0.48s linear 0.02s both;
+}
+
+#hunter-profile-screen.dossier-animate .dossier-avatar {
+  animation: dossierAvatarReveal 0.3s ease-out 0.4s both;
+}
+
+#hunter-profile-screen.dossier-animate .dossier-avatar-scan {
+  animation: dossierAvatarScan 0.36s linear 0.4s both;
+}
+
+#hunter-profile-screen.dossier-animate .dossier-row:nth-child(1) {
+  animation: dossierRowReveal 0.26s ease-out 0.48s both;
+}
+
+#hunter-profile-screen.dossier-animate .dossier-row:nth-child(2) {
+  animation: dossierRowReveal 0.26s ease-out 0.62s both;
+}
+
+#hunter-profile-screen.dossier-animate .dossier-row:nth-child(3) {
+  animation: dossierRowReveal 0.26s ease-out 0.76s both;
+}
+
+#hunter-profile-screen.dossier-animate .dossier-row:nth-child(4) {
+  animation: dossierRowReveal 0.26s ease-out 0.9s both;
+}
+
+#hunter-profile-screen.dossier-animate .dossier-note {
+  animation: dossierRowReveal 0.28s ease-out 1.02s both;
+}
+
+#hunter-profile-screen.dossier-animate .rank-stamp {
+  animation: rankStampSlam 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.05) 1.3s both;
+}
+
+#hunter-profile-screen.dossier-animate .rank-stamp::after {
+  animation: rankStampFlash 0.36s ease-out 1.46s both;
+}
+
+#hunter-profile-screen.dossier-animate .dossier-actions {
+  animation: dossierActionReveal 0.25s ease-out 1.65s both;
+}
+
+#hunter-profile-screen.dossier-instant * {
+  animation-delay: 0ms !important;
+  animation-duration: 0.01ms !important;
+}
+
+#hunter-profile-screen.dossier-instant .dossier-card {
+  animation: none !important;
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hunter-profile-screen.dossier-animate * {
+    animation-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+  }
+
+  #hunter-profile-screen.dossier-animate .dossier-card {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Quest Timer & Skill Hotbar */

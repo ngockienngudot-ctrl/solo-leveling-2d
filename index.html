@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="./ui/hud.css" />
   </head>
   <body>
+    <div id="game-container">
     <canvas id="game-canvas"></canvas>
 
     <div id="hud-overlay">
@@ -255,6 +256,9 @@
     <div id="hunter-profile-screen" class="dossier-backdrop hidden" role="dialog" aria-label="Hồ sơ Hiệp hội Thợ săn">
       <button id="btn-prologue-skip" type="button" class="skip-prologue-btn">Bỏ qua Mở đầu</button>
       <div class="system-panel dossier-card">
+        <div class="dossier-scanline-wrap" aria-hidden="true">
+          <div class="dossier-scanline"></div>
+        </div>
         <div class="dossier-header">
           <div>
             <div class="dossier-org">HIỆP HỘI THỢ SĂN HÀN QUỐC</div>
@@ -266,6 +270,7 @@
         <div class="dossier-body">
           <div class="dossier-avatar-box">
             <img src="./assets/sprites/jinwoo.png" alt="Sung Jin-Woo" class="dossier-avatar" />
+            <div class="dossier-avatar-scan" aria-hidden="true"></div>
           </div>
           <div class="dossier-info">
             <div class="dossier-row"><span>Họ tên:</span><strong>Sung Jin-Woo</strong></div>
@@ -297,6 +302,7 @@
       <span><kbd>I</kbd> Túi đồ</span>
       <span class="hint-sep">·</span>
       <span><kbd>K</kbd> Kỹ năng</span>
+    </div>
     </div>
 
     <script type="module" src="./src/main.js"></script>

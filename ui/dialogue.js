@@ -104,6 +104,10 @@ export class DialogueSystem {
     return true;
   }
 
+  showCustomDialogue(speakerName, text, onClose = null) {
+    this.enqueue([{ speaker_id: 'civilian', speakerName, text }], onClose);
+  }
+
   triggerDialogueByEvent(triggerName, options = {}) {
     const matches = this.dialogues.filter((d) => d.trigger === triggerName);
     if (matches.length === 0) return false;
@@ -155,7 +159,7 @@ export class DialogueSystem {
       this.onStateChange?.(true);
     }
 
-    const speakerName = this.speakers.get(next.speaker_id) || next.speaker_id;
+    const speakerName = next.speakerName || this.speakers.get(next.speaker_id) || next.speaker_id;
     this.speakerEl.textContent = speakerName;
     this.textEl.textContent = next.text;
 

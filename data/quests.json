@@ -544,6 +544,36 @@
       "trigger": "read_altar"
     },
     {
+      "id": "dialogue_double_dungeon_confused_001",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Nghĩa là sao chứ? Kính thờ... bức tượng khổng lồ kia à?",
+      "trigger": "altar_confused_1"
+    },
+    {
+      "id": "dialogue_double_dungeon_confused_002",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Chuyện quái gì đang xảy ra ở đây vậy?",
+      "trigger": "altar_confused_2"
+    },
+    {
+      "id": "dialogue_double_dungeon_door_slam",
+      "speaker_id": "npc_hunter_leader",
+      "text": "RẦM!! — Cánh cửa... nó tự đóng sập lại rồi!",
+      "trigger": "door_slam_intro"
+    },
+    {
+      "id": "dialogue_double_dungeon_statue_moves",
+      "speaker_id": "npc_hunter_fighter",
+      "text": "Nhìn kìa!! Bức tượng khổng lồ đang cười... và các bức tượng xung quanh đang sống dậy!!",
+      "trigger": "altar_statue_moves"
+    },
+    {
+      "id": "dialogue_double_dungeon_boss_stands",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Không thể nào... Bức tượng khổng lồ đó... nó vừa đứng dậy khỏi ngai!!",
+      "trigger": "boss_stands_up"
+    },
+    {
       "id": "dialogue_double_dungeon_door_001",
       "speaker_id": "char_sung_jinwoo",
       "text": "Cánh cửa đá phía sau đã đóng sầm lại rồi! Không có cách nào mở từ bên trong...",
@@ -838,16 +868,16 @@
         {
           "id": "obj_survive_beam",
           "type": "survive_event",
-          "target": "attack_light_beam",
+          "target": "statue_pursuit_1",
           "count": 1,
-          "description": "Sống sót trước tia sáng."
+          "description": "Sống sót trước đợt truy đuổi đầu tiên của tượng đá."
         },
         {
           "id": "obj_survive_statues",
           "type": "survive_event",
           "target": "statue_wave",
           "count": 1,
-          "description": "Sống sót trước đợt tấn công của tượng đá."
+          "description": "Né tránh các đòn chém nặng của tượng đá sống dậy."
         },
         {
           "id": "obj_reach_ending",

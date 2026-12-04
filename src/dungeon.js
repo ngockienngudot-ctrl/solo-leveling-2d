@@ -1,74 +1,143 @@
 /**
- * Double Dungeon 2.5D circular arena (2600x2600) using assets/maps/double_dungeon.jpg,
- * circular boundary + sealed carpet gate, 12 perimeter sub-statues, Statue of God monument,
- * and glowing 3-rules altar at (0.5*W, 0.20*H).
+ * Double Dungeon 2.5D grand hall (1500x2000) using assets/maps/double_dungeon_clean.png,
+ * oval walkable interior, animated open->closed south stone door, 8 perimeter temple statues,
+ * 2-phase giant Statue of God (calm -> smile), and central rune altar at (750, 1000).
  */
 export class Dungeon {
   constructor() {
-    this.width = 2600;
-    this.height = 2600;
-    this.centerX = this.width * 0.5;
-    this.centerY = this.height * 0.5;
-    this.arenaRadius = this.width * 0.465; // ~1209px
+    this.width = 1500;
+    this.height = 2000;
+    this.centerX = 750;
+    this.centerY = 1000;
+    this.arenaRx = 610;
+    this.arenaRy = 770;
+    this.arenaRadius = 680; // Reference span for telegraphs
 
     this.doorSealed = false;
     this.doorInspected = false;
     this.altarUnlocked = false;
+    this.bossSmiling = false;
+    this.bossDepartedThrone = false;
     this.statuesAwakened = false;
+    this.statuesShaking = false;
+    this.statuesDeparted = false;
 
-    // Key story coordinates
-    this.spawnPoint = { x: this.width * 0.5, y: this.height * 0.88 };
-    this.sealedDoorPos = { x: this.centerX, y: this.centerY + this.arenaRadius - 24 };
-    this.altarCenter = { x: this.width * 0.5, y: this.height * 0.2 };
-    this.statueOfGodPos = { x: this.width * 0.5, y: this.height * 0.1 };
-    this.statueBaseRadius = 64;
+    // Key story coordinates aligned to double_dungeon_clean.png (1500x2000)
+    this.spawnPoint = { x: 750, y: 1705 };
+    this.sealedDoorPos = { x: 750, y: 1875 };
+    this.doorColliderTopY = 1724;
+    this.altarCenter = { x: 750, y: 1000 };
+    this.statueOfGodPos = { x: 750, y: 405 };
+    this.statueBaseRadius = 96;
+    this.statueDrawHeight = 285; // ~6.2x Jin-Woo's 46px height
 
-    // Statue eye positions in world space (synced with sprite draw size)
-    this.statueDrawHeight = 256;
-    this.statueEyesOffset = { leftX: -32, rightX: 32, y: -118 };
+    // 8 symmetric sub-statues along the curved walls (clear of braziers, carpet & altar)
+    const coords = [
+      { x: 365, y: 515, role: null },
+      { x: 235, y: 865, role: 'weapon' },
+      { x: 245, y: 1155, role: null },
+      { x: 385, y: 1490, role: null },
+      { x: 1135, y: 515, role: null },
+      { x: 1265, y: 865, role: 'instrument' },
+      { x: 1255, y: 1155, role: null },
+      { x: 1115, y: 1490, role: null },
+    ];
+    this.subStatues = coords.map((pt, idx) => ({
+      id: `sub_statue_${idx}`,
+      x: pt.x,
+      y: pt.y,
+      baseRadius: 32,
+      drawHeight: 148, // ~3.22x Jin-Woo's 46px height
+      pedestalW: 94,
+      inspectable: pt.role !== null,
+      inspectRole: pt.role,
+      inspected: false,
+    }));
 
-    // 12 sub-statues placed on the 12 stone pedestals around the circular wall
-    const pedestalRadius = this.width * 0.415;
-    const anglesDeg = [-114, -139, -163, 162, 139, 116, -66, -41, -17, 18, 41, 64];
-    this.subStatues = anglesDeg.map((deg, idx) => {
-      const rad = (deg * Math.PI) / 180;
-      const inspectRole = idx === 3 ? 'weapon' : idx === 9 ? 'instrument' : null;
-      return {
-        id: `sub_statue_${idx}`,
-        x: this.centerX + Math.cos(rad) * pedestalRadius,
-        y: this.centerY + Math.sin(rad) * pedestalRadius,
-        baseRadius: 22,
-        drawHeight: 126,
-        inspectable: inspectRole !== null,
-        inspectRole,
-        inspected: false,
-      };
-    });
-
-    // Load map background & Statue of God pixel sprite
+    // Load clean grand hall, doors, 3-state Statue of God, and split sub-statues (?v=4 cache bust)
     this.mapImage = new Image();
     this.mapLoaded = false;
     this.mapImage.onload = () => {
       this.mapLoaded = true;
     };
-    this.mapImage.src = './assets/maps/double_dungeon.jpg';
+    this.mapImage.src = './assets/maps/double_dungeon_clean.png?v=4';
 
-    this.statueSprite = new Image();
-    this.statueLoaded = false;
-    this.statueSprite.onload = () => {
-      this.statueLoaded = true;
+    this.doorOpenSprite = new Image();
+    this.doorOpenLoaded = false;
+    this.doorOpenSprite.onload = () => {
+      this.doorOpenLoaded = true;
     };
-    this.statueSprite.src = './assets/sprites/statue_of_god.png';
+    this.doorOpenSprite.src = './assets/sprites/temple_door_open.png?v=4';
+
+    this.doorClosedSprite = new Image();
+    this.doorClosedLoaded = false;
+    this.doorClosedSprite.onload = () => {
+      this.doorClosedLoaded = true;
+    };
+    this.doorClosedSprite.src = './assets/sprites/double_dungeon_door.png?v=4';
+
+    this.statueCalmSprite = new Image();
+    this.statueCalmLoaded = false;
+    this.statueCalmSprite.onload = () => {
+      this.statueCalmLoaded = true;
+    };
+    this.statueCalmSprite.src = './assets/sprites/statue_of_god_calm.png?v=4';
+
+    this.statueSmileSprite = new Image();
+    this.statueSmileLoaded = false;
+    this.statueSmileSprite.onload = () => {
+      this.statueSmileLoaded = true;
+    };
+    this.statueSmileSprite.src = './assets/sprites/statue_of_god_smile.png?v=4';
+
+    this.statueStandingSprite = new Image();
+    this.statueStandingLoaded = false;
+    this.statueStandingSprite.onload = () => {
+      this.statueStandingLoaded = true;
+    };
+    this.statueStandingSprite.src = './assets/sprites/statue_of_god_standing.png?v=4';
+
+    this.subStatuePedestalSprite = new Image();
+    this.subStatuePedestalLoaded = false;
+    this.subStatuePedestalSprite.onload = () => {
+      this.subStatuePedestalLoaded = true;
+    };
+    this.subStatuePedestalSprite.src = './assets/sprites/temple_statue_pedestal.png?v=6';
+
+    this.subStatueBodySprite = new Image();
+    this.subStatueBodyLoaded = false;
+    this.subStatueBodySprite.onload = () => {
+      this.subStatueBodyLoaded = true;
+    };
+    this.subStatueBodySprite.src = './assets/sprites/temple_statue_body.png?v=6';
+
+    this.subStatueNoSwordSprite = new Image();
+    this.subStatueNoSwordLoaded = false;
+    this.subStatueNoSwordSprite.onload = () => {
+      this.subStatueNoSwordLoaded = true;
+    };
+    this.subStatueNoSwordSprite.src = './assets/sprites/temple_statue_body_nosword.png?v=6';
+
+    this.subStatueSwordSprite = new Image();
+    this.subStatueSwordLoaded = false;
+    this.subStatueSwordSprite.onload = () => {
+      this.subStatueSwordLoaded = true;
+    };
+    this.subStatueSwordSprite.src = './assets/sprites/temple_statue_sword.png?v=6';
 
     this.lightCanvas = document.createElement('canvas');
     this.lightCtx = this.lightCanvas.getContext('2d');
   }
 
   resetExploration() {
-    this.doorSealed = true;
+    this.doorSealed = false; // Starts OPEN during entrance walk-in!
     this.doorInspected = false;
     this.altarUnlocked = false;
+    this.bossSmiling = false;
+    this.bossDepartedThrone = false;
     this.statuesAwakened = false;
+    this.statuesShaking = false;
+    this.statuesDeparted = false;
     for (const st of this.subStatues) {
       st.inspected = false;
     }
@@ -83,13 +152,13 @@ export class Dungeon {
   }
 
   getZoneAt(_worldX, worldY) {
-    if (worldY < this.height * 0.72) return 'statue_hall';
+    if (worldY < 1450) return 'statue_hall';
     return 'entry_hall';
   }
 
-  isNearSealedDoor(worldX, worldY, maxDist = 140) {
+  isNearSealedDoor(worldX, worldY, maxDist = 118) {
     const dx = worldX - this.sealedDoorPos.x;
-    const dy = worldY - this.sealedDoorPos.y;
+    const dy = worldY - (this.doorColliderTopY - 24);
     return dx * dx + dy * dy <= maxDist * maxDist;
   }
 
@@ -113,61 +182,44 @@ export class Dungeon {
     return count;
   }
 
-  isNearAltar(worldX, worldY, maxDist = 115) {
+  isNearAltar(worldX, worldY, maxDist = 145) {
     const dx = worldX - this.altarCenter.x;
     const dy = worldY - this.altarCenter.y;
     return dx * dx + dy * dy <= maxDist * maxDist;
   }
 
-  getStatueEyePositions() {
-    const baseY = this.statueOfGodPos.y + 30;
-    return [
-      {
-        x: this.statueOfGodPos.x + this.statueEyesOffset.leftX,
-        y: baseY + this.statueEyesOffset.y,
-      },
-      {
-        x: this.statueOfGodPos.x + this.statueEyesOffset.rightX,
-        y: baseY + this.statueEyesOffset.y,
-      },
-    ];
-  }
-
   /**
-   * Resolve circular arena wall, bottom carpet corridor, and statue base hitboxes.
+   * Resolve oval arena wall, Statue of God throne dais, central Altar, and sub-statue pedestals.
    */
   resolveCollision(entity) {
     const r = entity.radius;
 
-    // 1. Circular outer wall with optional open purple-carpet entrance at 6 o'clock
-    const dx = entity.x - this.centerX;
-    const dy = entity.y - this.centerY;
-    const dist = Math.hypot(dx, dy);
-    const maxR = this.arenaRadius - r;
-
-    const inCarpetCorridor =
-      !this.doorSealed &&
-      dy > 0 &&
-      Math.abs(dx) <= 125 - r &&
-      entity.y <= this.height - 40 - r;
-
-    if (dist > maxR && !inCarpetCorridor) {
-      if (dist > 0.0001) {
-        entity.x = this.centerX + (dx / dist) * maxR;
-        entity.y = this.centerY + (dy / dist) * maxR;
-      }
+    // 1. Oval hall perimeter wall
+    const rx = this.arenaRx - r;
+    const ry = this.arenaRy - r;
+    const nx = (entity.x - this.centerX) / rx;
+    const ny = (entity.y - this.centerY) / ry;
+    const normSq = nx * nx + ny * ny;
+    if (normSq > 1) {
+      const inv = 1 / Math.sqrt(normSq);
+      entity.x = this.centerX + nx * inv * rx;
+      entity.y = this.centerY + ny * inv * ry;
     }
 
-    // Clamp inside world bounds
-    entity.x = Math.max(r, Math.min(this.width - r, entity.x));
-    entity.y = Math.max(r, Math.min(this.height - 40 - r, entity.y));
+    entity.x = Math.max(130 + r, Math.min(this.width - 130 - r, entity.x));
+    const maxDoorY = this.doorSealed ? this.doorColliderTopY - r : this.sealedDoorPos.y - 32 - r;
+    entity.y = Math.max(310 + r, Math.min(maxDoorY, entity.y));
 
-    // 2. Statue of God foot base collision
-    this._pushOutCircle(entity, this.statueOfGodPos.x, this.statueOfGodPos.y + 10, this.statueBaseRadius);
+    // 2. Statue of God throne dais collision
+    this._pushOutCircle(entity, this.statueOfGodPos.x, this.statueOfGodPos.y + 8, this.statueBaseRadius);
 
-    // 3. 12 Sub-statue foot base collisions
+    // 3. Central 3-Rules Altar pedestal collision
+    this._pushOutCircle(entity, this.altarCenter.x, this.altarCenter.y - 2, 36);
+
+    // 4. Sub-Statue pedestal collisions (heavy when statue is on pedestal, light when empty pedestal remains)
+    const pedRadius = this.statuesDeparted ? 22 : 32;
     for (const st of this.subStatues) {
-      this._pushOutCircle(entity, st.x, st.y, st.baseRadius);
+      this._pushOutCircle(entity, st.x, st.y, pedRadius);
     }
   }
 
@@ -187,7 +239,10 @@ export class Dungeon {
   }
 
   renderFloor(ctx, camera, time) {
-    if (this.mapLoaded) {
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+
+    if (this.mapLoaded && this.mapImage.naturalWidth > 0) {
       ctx.drawImage(
         this.mapImage,
         -Math.round(camera.x),
@@ -196,68 +251,73 @@ export class Dungeon {
         this.height
       );
     } else {
-      ctx.fillStyle = '#12161f';
+      ctx.fillStyle = '#0e131e';
       ctx.fillRect(0, 0, camera.width, camera.height);
     }
 
-    // Sealed stone door & glowing barrier across the 6 o'clock entrance
-    if (this.doorSealed) {
-      const gateX = Math.round(this.sealedDoorPos.x - camera.x);
-      const gateY = Math.round(this.sealedDoorPos.y - camera.y);
+    // South stone doorway aligned cleanly to the clean archway slot (open -> slams shut)
+    const gateX = Math.round(this.sealedDoorPos.x - camera.x);
+    const gateY = Math.round(this.sealedDoorPos.y - camera.y);
+    const doorSprite = this.doorSealed ? this.doorClosedSprite : this.doorOpenSprite;
+    const doorReady = this.doorSealed ? this.doorClosedLoaded : this.doorOpenLoaded;
+    const doorDrawW = 296;
+    const doorDrawH = 256;
+    if (doorReady && doorSprite.naturalHeight > 0) {
+      ctx.drawImage(
+        doorSprite,
+        Math.round(gateX - doorDrawW / 2),
+        Math.round(gateY - doorDrawH + 109),
+        doorDrawW,
+        doorDrawH
+      );
+    }
+
+    if (this.doorSealed && !this.doorInspected) {
       const pulse = 0.55 + Math.sin(time * 5) * 0.25;
       ctx.save();
-
-      // Heavy stone door slabs
-      ctx.fillStyle = '#1f2937';
-      ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 3;
-      ctx.fillRect(gateX - 116, gateY - 12, 114, 24);
-      ctx.strokeRect(gateX - 116, gateY - 12, 114, 24);
-      ctx.fillRect(gateX + 2, gateY - 12, 114, 24);
-      ctx.strokeRect(gateX + 2, gateY - 12, 114, 24);
-
-      if (!this.doorInspected) {
-        ctx.strokeStyle = `rgba(56, 189, 248, ${pulse})`;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.ellipse(gateX, gateY - 26, 62, 22, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      } else {
-        ctx.strokeStyle = `rgba(239, 68, 68, ${pulse})`;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(gateX - 125, gateY);
-        ctx.lineTo(gateX + 125, gateY);
-        ctx.stroke();
-      }
+      ctx.strokeStyle = `rgba(56, 189, 248, ${pulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(gateX, Math.round(this.doorColliderTopY - 24 - camera.y), 70, 22, 0, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
   }
 
   /**
-   * Returns Y-sortable renderables for Altar, Statue of God, and 12 Sub-Statues.
+   * Returns Y-sortable renderables for Altar, Statue of God, and static Sub-Statues.
    */
   getYSortRenderables(bossEyeGlow = 0) {
     const items = [];
 
-    // 3-Rules Altar at (0.5*W, 0.20*H)
+    // 3-Rules Altar at center rune circle (750, 1000)
     items.push({
-      baseY: this.altarCenter.y + 18,
+      baseY: this.altarCenter.y + 12,
       draw: (ctx, camera, time) => this._drawAltar(ctx, camera, time),
     });
 
-    // Giant Statue of God at 12 o'clock
-    items.push({
-      baseY: this.statueOfGodPos.y + 34,
-      draw: (ctx, camera, time) => this._drawStatueOfGod(ctx, camera, time, bossEyeGlow),
-    });
+    // Giant 2-Phase Statue of God on top dais (hidden once Boss stands up in Phase 3)
+    if (!this.bossDepartedThrone) {
+      items.push({
+        baseY: this.statueOfGodPos.y + 30,
+        draw: (ctx, camera, time) => this._drawStatueOfGod(ctx, camera, time, bossEyeGlow),
+      });
+    }
 
-    // 12 Perimeter Sub-Statues
+    // 8 Pedestals ALWAYS stay permanently on the floor; Statue bodies stand on them until Phase 2 departure
     for (const st of this.subStatues) {
       items.push({
-        baseY: st.y + 14,
-        draw: (ctx, camera, time) => this._drawSubStatue(ctx, st, camera, time),
+        baseY: st.y + 18,
+        draw: (ctx, camera, time) => this._drawSubStatuePedestal(ctx, st, camera, time),
       });
+      if (!this.statuesDeparted) {
+        items.push({
+          baseY: st.y + 19,
+          draw: (ctx, camera, time) => this._drawSubStatueBody(ctx, st, camera, time),
+        });
+      }
     }
 
     return items;
@@ -266,187 +326,169 @@ export class Dungeon {
   _drawAltar(ctx, camera, time) {
     const ax = Math.round(this.altarCenter.x - camera.x);
     const ay = Math.round(this.altarCenter.y - camera.y);
-    if (ax < -90 || ay < -90 || ax > camera.width + 90 || ay > camera.height + 90) {
+    if (ax < -120 || ay < -120 || ax > camera.width + 120 || ay > camera.height + 120) {
       return;
     }
 
     const pulse = 0.55 + Math.sin(time * 3.2) * 0.25;
     ctx.save();
-    // Bright glowing rune circle ONLY when prerequisites (door + 2 statues) are complete
     if (this.altarUnlocked) {
-      const aura = ctx.createRadialGradient(ax, ay, 8, ax, ay, 54);
-      aura.addColorStop(0, `rgba(56, 189, 248, ${0.42 * pulse})`);
+      const aura = ctx.createRadialGradient(ax, ay, 10, ax, ay, 72);
+      aura.addColorStop(0, `rgba(56, 189, 248, ${0.46 * pulse})`);
       aura.addColorStop(1, 'rgba(168, 85, 247, 0)');
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(ax, ay, 54, 0, Math.PI * 2);
+      ctx.arc(ax, ay, 72, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = `rgba(125, 211, 252, ${0.7 + Math.sin(time * 4) * 0.25})`;
+      ctx.strokeStyle = `rgba(125, 211, 252, ${0.72 + Math.sin(time * 4) * 0.24})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(ax, ay, 38 + Math.sin(time * 3.5) * 3, 0, Math.PI * 2);
+      ctx.arc(ax, ay, 52 + Math.sin(time * 3.5) * 3, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Stone tablet pedestal
-    ctx.fillStyle = '#1e2436';
-    ctx.strokeStyle = this.altarUnlocked ? '#93c5fd' : '#475569';
+    // Compact carved stone lectern at the center of the rune circle
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = this.altarUnlocked ? '#7dd3fc' : '#475569';
     ctx.lineWidth = 2;
-    ctx.fillRect(ax - 20, ay - 16, 40, 28);
-    ctx.strokeRect(ax - 20, ay - 16, 40, 28);
+    ctx.fillRect(ax - 18, ay - 22, 36, 30);
+    ctx.strokeRect(ax - 18, ay - 22, 36, 30);
 
-    // Inscription lines (dimmed when locked, bright cyan when unlocked)
     ctx.fillStyle = this.altarUnlocked
-      ? `rgba(125, 211, 252, ${pulse + 0.2})`
-      : 'rgba(148, 163, 184, 0.35)';
-    ctx.fillRect(ax - 12, ay - 9, 24, 3);
-    ctx.fillRect(ax - 10, ay - 2, 20, 3);
-    ctx.fillRect(ax - 12, ay + 5, 24, 3);
+      ? `rgba(125, 211, 252, ${pulse + 0.25})`
+      : 'rgba(148, 163, 184, 0.4)';
+    ctx.fillRect(ax - 11, ay - 15, 22, 3);
+    ctx.fillRect(ax - 9, ay - 9, 18, 3);
+    ctx.fillRect(ax - 11, ay - 3, 22, 3);
     ctx.restore();
   }
 
   _drawStatueOfGod(ctx, camera, time, bossEyeGlow) {
     const sx = Math.round(this.statueOfGodPos.x - camera.x);
-    const baseY = Math.round(this.statueOfGodPos.y + 30 - camera.y);
-    if (sx < -260 || baseY < -320 || sx > camera.width + 260 || baseY > camera.height + 260) {
+    const baseY = Math.round(this.statueOfGodPos.y - camera.y);
+    if (sx < -280 || baseY < -360 || sx > camera.width + 280 || baseY > camera.height + 280) {
       return;
     }
 
     const prevSmooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
 
-    // Large floor shadow beneath throne
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
     ctx.beginPath();
-    ctx.ellipse(sx, baseY + 12, 118, 38, 0, 0, Math.PI * 2);
+    ctx.ellipse(sx, baseY + 12, 92, 26, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Pixel-art stone throne / pedestal
-    ctx.fillStyle = '#1d2436';
-    ctx.strokeStyle = '#4b5b7c';
-    ctx.lineWidth = 3;
-    ctx.fillRect(sx - 92, baseY - 38, 184, 50);
-    ctx.strokeRect(sx - 92, baseY - 38, 184, 50);
-    ctx.fillStyle = '#2b354d';
-    ctx.fillRect(sx - 76, baseY - 52, 152, 16);
+    const useSmile = this.bossSmiling && this.statueSmileLoaded && this.statueSmileSprite.naturalHeight > 0;
+    const sprite = useSmile ? this.statueSmileSprite : this.statueCalmSprite;
+    const loaded = useSmile ? this.statueSmileLoaded : this.statueCalmLoaded;
 
-    // Draw Statue of God pixel sprite
-    if (this.statueLoaded && this.statueSprite.naturalHeight > 0) {
-      const aspect = this.statueSprite.naturalWidth / this.statueSprite.naturalHeight;
+    if (loaded && sprite.naturalHeight > 0) {
+      const aspect = sprite.naturalWidth / sprite.naturalHeight;
       const drawH = this.statueDrawHeight;
       const drawW = Math.round(drawH * aspect);
       ctx.drawImage(
-        this.statueSprite,
+        sprite,
         Math.round(sx - drawW / 2),
-        Math.round(baseY - 24 - drawH),
+        Math.round(baseY - drawH + 14),
         drawW,
         drawH
       );
     }
 
-    // Glowing red eyes effect (intensifies when charging/firing Light Beam)
-    const baseGlow = 0.45 + Math.sin(time * 3) * 0.15;
-    const glowIntensity = Math.min(1, baseGlow + bossEyeGlow * 0.75);
-    const eyeRadius = 7 + bossEyeGlow * 10;
-
-    for (const eyeOffset of [this.statueEyesOffset.leftX, this.statueEyesOffset.rightX]) {
-      const ex = sx + eyeOffset;
-      const ey = baseY + this.statueEyesOffset.y;
-      const grad = ctx.createRadialGradient(ex, ey, 2, ex, ey, eyeRadius * 2.2);
-      grad.addColorStop(0, `rgba(255, 80, 80, ${glowIntensity})`);
-      grad.addColorStop(0.5, `rgba(239, 68, 68, ${glowIntensity * 0.65})`);
-      grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(ex, ey, eyeRadius * 2.2, 0, Math.PI * 2);
-      ctx.fill();
+    // Subtle crimson aura glow around Statue of God eyes in Phase 2
+    if (this.bossSmiling || bossEyeGlow > 0.1) {
+      const glow = Math.min(1, 0.55 + Math.sin(time * 5) * 0.2 + bossEyeGlow * 0.35);
+      for (const exOff of [-9, 9]) {
+        const ex = sx + exOff;
+        const ey = baseY - this.statueDrawHeight + 52;
+        const grad = ctx.createRadialGradient(ex, ey, 1, ex, ey, 14);
+        grad.addColorStop(0, `rgba(255, 60, 60, ${glow})`);
+        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 14, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.imageSmoothingEnabled = prevSmooth;
   }
 
-  _drawSubStatue(ctx, st, camera, time) {
+  _drawSubStatuePedestal(ctx, st, camera, time) {
     const sx = Math.round(st.x - camera.x);
     const sy = Math.round(st.y - camera.y);
-    if (sx < -100 || sy < -160 || sx > camera.width + 100 || sy > camera.height + 160) {
+    if (sx < -140 || sy < -160 || sx > camera.width + 140 || sy > camera.height + 160) {
       return;
     }
 
-    // Shadow cast inward toward center of the hall
-    const toCenterAngle = Math.atan2(this.centerY - st.y, this.centerX - st.x);
-    const shX = sx + Math.cos(toCenterAngle) * 26;
-    const shY = sy + Math.sin(toCenterAngle) * 18;
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
-    ctx.beginPath();
-    ctx.ellipse(shX, shY + 6, 28, 14, toCenterAngle, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 2.5D standing stone guardian body (height ~126px, ~2.7x Jin-Woo)
-    const h = st.drawHeight;
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
     ctx.save();
     ctx.translate(sx, sy);
 
-    // Subtle glowing inspection ring for key story statues before Boss awakens
+    // Dark elliptical shadow beneath pedestal
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 48, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     if (st.inspectable && !st.inspected && !this.statuesAwakened) {
       const ringPulse = 0.45 + Math.sin(time * 4 + st.x) * 0.25;
       ctx.strokeStyle = `rgba(56, 189, 248, ${ringPulse})`;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.ellipse(0, 4, 42, 18, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 10, 56, 22, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Stone pedestal base
-    ctx.fillStyle = '#252d3d';
-    ctx.strokeStyle = this.statuesAwakened ? '#ef4444' : '#556687';
-    ctx.lineWidth = 2;
-    ctx.fillRect(-24, -14, 48, 22);
-    ctx.strokeRect(-24, -14, 48, 22);
-
-    // Armored torso / cloak
-    ctx.fillStyle = '#333e54';
-    ctx.fillRect(-20, -h * 0.72, 40, h * 0.62);
-    ctx.strokeRect(-20, -h * 0.72, 40, h * 0.62);
-
-    // Shoulder pauldrons
-    ctx.fillStyle = '#414f6b';
-    ctx.fillRect(-26, -h * 0.74, 52, 18);
-    ctx.strokeRect(-26, -h * 0.74, 52, 18);
-
-    // Helm / head
-    ctx.fillStyle = '#3b4761';
-    ctx.fillRect(-14, -h * 0.94, 28, 26);
-    ctx.strokeRect(-14, -h * 0.94, 28, 26);
-
-    // Distinct held prop (greatsword vs musical instrument)
-    if (st.inspectRole === 'weapon') {
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(22, -h * 0.78, 6, 72);
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(16, -h * 0.26, 18, 5);
-    } else if (st.inspectRole === 'instrument') {
-      ctx.fillStyle = '#a16207';
-      ctx.fillRect(-30, -h * 0.72, 14, 28);
-      ctx.strokeStyle = '#fde68a';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-26, -h * 0.70);
-      ctx.lineTo(-26, -h * 0.50);
-      ctx.moveTo(-21, -h * 0.70);
-      ctx.lineTo(-21, -h * 0.50);
-      ctx.stroke();
-    }
-
-    // Glowing eyes when Phase 2 awakens
-    if (this.statuesAwakened) {
-      const pulse = 0.7 + Math.sin(time * 9 + st.x) * 0.3;
-      ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
-      ctx.fillRect(-8, -h * 0.85, 5, 4);
-      ctx.fillRect(3, -h * 0.85, 5, 4);
+    if (this.subStatuePedestalLoaded && this.subStatuePedestalSprite.naturalWidth > 0) {
+      const pedW = st.pedestalW || 94;
+      const pedH = Math.round(
+        pedW * (this.subStatuePedestalSprite.naturalHeight / this.subStatuePedestalSprite.naturalWidth)
+      );
+      ctx.drawImage(this.subStatuePedestalSprite, Math.round(-pedW / 2), Math.round(-pedH * 0.45), pedW, pedH);
     }
 
     ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  _drawSubStatueBody(ctx, st, camera, time) {
+    const sx = Math.round(st.x - camera.x);
+    const sy = Math.round(st.y - camera.y);
+    if (sx < -140 || sy < -220 || sx > camera.width + 140 || sy > camera.height + 220) {
+      return;
+    }
+
+    const shakeX = this.statuesShaking ? Math.sin(time * 48 + st.x) * 3 : 0;
+    const drawH = st.drawHeight;
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+
+    ctx.save();
+    ctx.translate(Math.round(sx + shakeX), sy);
+
+    if (this.subStatueBodyLoaded && this.subStatueBodySprite.naturalHeight > 0) {
+      const aspect = this.subStatueBodySprite.naturalWidth / this.subStatueBodySprite.naturalHeight;
+      const drawW = Math.round(drawH * aspect);
+      const mirrorX = st.x > this.centerX ? -1 : 1;
+      ctx.save();
+      ctx.scale(mirrorX, 1);
+      // Standing flush on top of the octagonal pedestal deck
+      ctx.drawImage(this.subStatueBodySprite, Math.round(-drawW / 2), Math.round(-drawH - 2), drawW, drawH);
+      ctx.restore();
+    }
+
+    if (this.statuesAwakened) {
+      const pulse = 0.75 + Math.sin(time * 10 + st.x) * 0.25;
+      ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
+      ctx.fillRect(-7, -drawH + 22, 5, 4);
+      ctx.fillRect(2, -drawH + 22, 5, 4);
+    }
+
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
   }
 
   /**
@@ -834,6 +876,117 @@ export class HospitalRoomMap {
  * notice boards, closed patient doors, Doctor NPC (doctor.png), Nurse patrolling,
  * Room return door at top-left, and Double Glass Doors to Yard at bottom-right.
  */
+const civilianSpriteCache = new Map();
+
+function getCivilianSprite(variant) {
+  if (civilianSpriteCache.has(variant)) {
+    return civilianSpriteCache.get(variant);
+  }
+  const entry = { img: new Image(), loaded: false };
+  entry.img.onload = () => {
+    entry.loaded = true;
+  };
+  entry.img.src = `./assets/sprites/civ_${variant}.png`;
+  civilianSpriteCache.set(variant, entry);
+  return entry;
+}
+
+class CivilianNPC {
+  constructor({ variant, name, x, y, bounds, speed = 32, line = '...' }) {
+    this.variant = variant;
+    this.name = name;
+    this.x = x;
+    this.y = y;
+    this.radius = 12;
+    this.bounds = bounds; // { minX, maxX, minY, maxY }
+    this.speed = speed;
+    this.line = line;
+    this.drawHeight = 46;
+    this.facing = Math.random() > 0.5 ? 1 : -1;
+    this.isMoving = false;
+    this.walkTime = Math.random() * 5;
+    this.waitTimer = 0.8 + Math.random() * 2.0;
+    this.targetX = x;
+    this.targetY = y;
+    this.spriteEntry = getCivilianSprite(variant);
+  }
+
+  update(dt, colliders = null) {
+    if (this.waitTimer > 0) {
+      this.waitTimer -= dt;
+      this.isMoving = false;
+      if (this.waitTimer <= 0) {
+        const b = this.bounds;
+        this.targetX = b.minX + Math.random() * Math.max(10, b.maxX - b.minX);
+        this.targetY = b.minY + Math.random() * Math.max(10, b.maxY - b.minY);
+        this.isMoving = true;
+      }
+      return;
+    }
+
+    const dx = this.targetX - this.x;
+    const dy = this.targetY - this.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= 6) {
+      this.isMoving = false;
+      this.waitTimer = 1.5 + Math.random() * 2.0;
+      return;
+    }
+
+    const prevX = this.x;
+    const prevY = this.y;
+    const step = Math.min(dist, this.speed * dt);
+    this.x += (dx / dist) * step;
+    if (colliders) {
+      resolveBoxObstacles(this, this.bounds, colliders);
+    }
+    this.y += (dy / dist) * step;
+    if (colliders) {
+      resolveBoxObstacles(this, this.bounds, colliders);
+    }
+    if (Math.hypot(this.x - prevX, this.y - prevY) < 0.08) {
+      this.isMoving = false;
+      this.waitTimer = 1.0 + Math.random() * 1.5;
+      return;
+    }
+    if (Math.abs(dx) > 0.4) {
+      this.facing = dx >= 0 ? 1 : -1;
+    }
+    this.isMoving = true;
+    this.walkTime += dt;
+  }
+
+  draw(ctx, camera) {
+    const sx = Math.round(this.x - camera.x);
+    const sy = Math.round(this.y - camera.y);
+    if (sx < -60 || sy < -80 || sx > camera.width + 60 || sy > camera.height + 60) {
+      return;
+    }
+
+    const prev = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    const bob = this.isMoving ? Math.abs(Math.sin(this.walkTime * 9)) * -2.5 : 0;
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 12, 12, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (this.spriteEntry.loaded && this.spriteEntry.img.naturalHeight > 0) {
+      const aspect = this.spriteEntry.img.naturalWidth / this.spriteEntry.img.naturalHeight;
+      const drawH = this.drawHeight;
+      const drawW = Math.round(drawH * aspect);
+      ctx.save();
+      ctx.translate(sx, Math.round(sy - 8 + bob));
+      ctx.scale(this.facing, 1);
+      ctx.drawImage(this.spriteEntry.img, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+    }
+
+    ctx.imageSmoothingEnabled = prev;
+  }
+}
+
 export class HospitalCorridorMap {
   constructor() {
     this.width = 1400;
@@ -870,6 +1023,45 @@ export class HospitalCorridorMap {
       { x: 860, y: 156, w: 96, h: 28 },  // Waiting bench 2
       { x: 1260, y: 110, w: 44, h: 44 }, // Corner plant
     ];
+
+    this.civilians = [
+      new CivilianNPC({
+        variant: 3,
+        name: 'Bệnh nhân nội trú',
+        x: 320,
+        y: 255,
+        bounds: { minX: 180, maxX: 560, minY: 220, maxY: 390 },
+        speed: 28,
+        line: 'Cảm giác đi dạo dọc hành lang thế này dễ chịu hơn nằm một chỗ nhiều.',
+      }),
+      new CivilianNPC({
+        variant: 2,
+        name: 'Người nhà bệnh nhân',
+        x: 520,
+        y: 210,
+        bounds: { minX: 360, maxX: 600, minY: 200, maxY: 330 },
+        speed: 30,
+        line: 'Bác sĩ bảo kết quả kiểm tra sáng nay ổn rồi, mừng quá.',
+      }),
+      new CivilianNPC({
+        variant: 5,
+        name: 'Khách thăm bệnh',
+        x: 920,
+        y: 245,
+        bounds: { minX: 790, maxX: 1140, minY: 205, maxY: 395 },
+        speed: 34,
+        line: 'Cậu thanh niên phòng bên hồi phục nhanh thật đấy.',
+      }),
+      new CivilianNPC({
+        variant: 8,
+        name: 'Bệnh nhân cao tuổi',
+        x: 1080,
+        y: 345,
+        bounds: { minX: 880, maxX: 1260, minY: 270, maxY: 410 },
+        speed: 24,
+        line: 'Trời ngoài sân hôm nay nắng đẹp, ra ngoài hít thở chút đi cháu.',
+      }),
+    ];
   }
 
   getInnerBounds(r) {
@@ -897,6 +1089,18 @@ export class HospitalCorridorMap {
       n.x = n.minX;
       n.dir = 1;
     }
+    for (const civ of this.civilians) {
+      civ.update(dt, this.obstacles);
+    }
+  }
+
+  getNearbyCivilian(x, y, maxDist = 66) {
+    for (const civ of this.civilians) {
+      if (Math.hypot(x - civ.x, y - civ.y) <= maxDist) {
+        return civ;
+      }
+    }
+    return null;
   }
 
   isNearDoctor(x, y) {
@@ -1027,6 +1231,10 @@ export class HospitalCorridorMap {
         baseY: this.doctor.y + 12,
         draw: (ctx, camera) => drawDoctorSprite(ctx, camera, this.doctor, this.doctorSprite, this.doctorLoaded),
       },
+      ...this.civilians.map((civ) => ({
+        baseY: civ.y + 12,
+        draw: (ctx, camera) => civ.draw(ctx, camera),
+      })),
     ];
   }
 
@@ -1034,87 +1242,145 @@ export class HospitalCorridorMap {
 }
 
 /**
- * Hospital Map 3: HOSPITAL_YARD (1600 x 1000 px)
- * Enclosed 2.5D pointed iron fence courtyard with lush pixel grass, wildflowers,
- * weathered gray pavers, winding red-clay running track (4 corner checkpoints),
- * Corridor return door at top center, and Chapter 3 Iron Gate at bottom center.
+ * Hospital Map 3: HOSPITAL_YARD (1600 x 900 px)
+ * Uses assets/maps/hospital_yard.png directly with aligned top glass doors,
+ * bottom Chapter 3 iron gate, 4 running checkpoints on the red track,
+ * inner fence boundary clamping, and strolling civilian NPCs.
  */
 export class HospitalYardMap {
   constructor() {
     this.width = 1600;
-    this.height = 1000;
-    this.wallSide = 64;
-    this.wallTop = 84;
-    this.wallBottom = 64;
+    this.height = 900;
 
-    this.fromCorridorSpawn = { x: 800, y: 138 };
-    this.corridorDoor = { x: 800, y: 84, w: 120, h: 24 };
-    this.exitDoor = { x: 800, y: 936, w: 140, h: 40 };
+    this.fromCorridorSpawn = { x: 800, y: 185 };
+    this.corridorDoor = { x: 800, y: 142, w: 120, h: 30 };
+    this.exitDoor = { x: 800, y: 832, w: 130, h: 36 };
+
+    this.bgImage = new Image();
+    this.bgLoaded = false;
+    this.bgImage.onload = () => {
+      this.bgLoaded = true;
+    };
+    this.bgImage.src = './assets/maps/hospital_yard.png';
 
     this.checkpoints = [
-      { id: 0, x: 240, y: 240, label: 'Mốc 1' },
-      { id: 1, x: 1360, y: 245, label: 'Mốc 2' },
-      { id: 2, x: 1350, y: 785, label: 'Mốc 3' },
-      { id: 3, x: 250, y: 780, label: 'Mốc 4' },
+      { id: 0, x: 290, y: 265, label: 'Mốc 1' },
+      { id: 1, x: 1310, y: 265, label: 'Mốc 2' },
+      { id: 2, x: 1310, y: 765, label: 'Mốc 3' },
+      { id: 3, x: 290, y: 765, label: 'Mốc 4' },
     ];
     this.activeCheckpoint = 0;
 
-    this.trackPoints = [
-      { x: 240, y: 240 },
-      { x: 540, y: 205 },
-      { x: 800, y: 245 },
-      { x: 1080, y: 205 },
-      { x: 1360, y: 245 },
-      { x: 1410, y: 515 },
-      { x: 1350, y: 785 },
-      { x: 1080, y: 815 },
-      { x: 800, y: 775 },
-      { x: 520, y: 815 },
-      { x: 250, y: 780 },
-      { x: 190, y: 510 },
+    // Hard hitboxes matching trees, benches, and flowerbeds in hospital_yard.png (1600x900)
+    // Leaves the red-clay running track and central walkway (x = 742..858) completely unobstructed
+    this.colliders = [
+      { x: 495, y: 270, w: 62, h: 52 },  // Upper-left tree trunk
+      { x: 350, y: 555, w: 66, h: 56 },  // Lower-left tree trunk
+      { x: 555, y: 315, w: 145, h: 105 }, // Upper-left flowerbed
+      { x: 625, y: 465, w: 94, h: 36 },  // Mid-left stone bench
+      { x: 710, y: 345, w: 32, h: 74 },  // Left walkway bench 1
+      { x: 710, y: 565, w: 32, h: 74 },  // Left walkway bench 2
+      { x: 1030, y: 295, w: 64, h: 54 }, // Upper-right tree trunk
+      { x: 1205, y: 355, w: 54, h: 52 }, // Right pine trunk
+      { x: 1185, y: 585, w: 64, h: 56 }, // Lower-right tree trunk
+      { x: 895, y: 315, w: 128, h: 98 }, // Upper-right flowerbed
+      { x: 878, y: 465, w: 94, h: 36 },  // Mid-right stone bench
+      { x: 856, y: 345, w: 32, h: 74 },  // Right walkway bench 1
+      { x: 856, y: 565, w: 32, h: 74 },  // Right walkway bench 2
+      { x: 895, y: 565, w: 255, h: 120 }, // Lower-right fenced flowerbed
+      { x: 920, y: 138, w: 84, h: 32 },  // Top-right bench beside wall
     ];
 
-    this.obstacles = [
-      { x: 430, y: 450, w: 48, h: 48 }, // Tree 1 trunk
-      { x: 1120, y: 450, w: 48, h: 48 }, // Tree 2 trunk
-      { x: 620, y: 485, w: 96, h: 28 }, // Stone bench 1
-      { x: 880, y: 485, w: 96, h: 28 }, // Stone bench 2
-      { x: 630, y: 878, w: 76, h: 52 }, // Guard booth beside Iron Gate
+    this.civilians = [
+      new CivilianNPC({
+        variant: 1,
+        name: 'Người nhà bệnh nhân',
+        x: 740,
+        y: 360,
+        bounds: { minX: 730, maxX: 870, minY: 250, maxY: 680 },
+        speed: 30,
+        line: 'Khuôn viên bệnh viện này thoáng mát thật.',
+      }),
+      new CivilianNPC({
+        variant: 2,
+        name: 'Cô gái đi dạo',
+        x: 680,
+        y: 520,
+        bounds: { minX: 620, maxX: 760, minY: 440, maxY: 640 },
+        speed: 28,
+        line: 'Mấy luống hoa ở đây nở rộ đẹp quá nhỉ!',
+      }),
+      new CivilianNPC({
+        variant: 3,
+        name: 'Bệnh nhân tập đi',
+        x: 360,
+        y: 235,
+        bounds: { minX: 250, maxX: 640, minY: 205, maxY: 310 },
+        speed: 34,
+        line: 'Cậu chạy nhanh thật đấy! Nhớ giữ sức nhé!',
+      }),
+      new CivilianNPC({
+        variant: 4,
+        name: 'Nhân viên y tế',
+        x: 880,
+        y: 410,
+        bounds: { minX: 820, maxX: 1020, minY: 240, maxY: 560 },
+        speed: 32,
+        line: 'Nhớ uống đủ nước sau khi tập luyện đấy nhé.',
+      }),
+      new CivilianNPC({
+        variant: 6,
+        name: 'Nữ sinh thăm bệnh',
+        x: 1180,
+        y: 740,
+        bounds: { minX: 920, maxX: 1340, minY: 710, maxY: 790 },
+        speed: 36,
+        line: 'Đường chạy đất đỏ quanh sân nhìn chuyên nghiệp ghê.',
+      }),
+      new CivilianNPC({
+        variant: 8,
+        name: 'Ông lão hóng mát',
+        x: 920,
+        y: 525,
+        bounds: { minX: 840, maxX: 990, minY: 465, maxY: 615 },
+        speed: 24,
+        line: 'Ngồi ghế đá hóng gió một lát thấy khỏe hẳn ra.',
+      }),
     ];
-
-    this.trees = [
-      { x: 454, y: 462 },
-      { x: 1144, y: 462 },
-      { x: 130, y: 170 },
-      { x: 1470, y: 170 },
-      { x: 130, y: 860 },
-      { x: 1470, y: 860 },
-    ];
-
-    this.wildflowers = Array.from({ length: 48 }, (_, i) => ({
-      x: 96 + ((i * 197) % 1400),
-      y: 120 + ((i * 131) % 780),
-      color: i % 3 === 0 ? '#fde047' : i % 3 === 1 ? '#ffffff' : '#f472b6',
-    }));
   }
 
   getInnerBounds(r) {
     return {
-      minX: this.wallSide + r,
-      maxX: this.width - this.wallSide - r,
-      minY: this.wallTop + r,
-      maxY: this.height - this.wallBottom - r,
+      minX: 95 + r,
+      maxX: 1505 - r,
+      minY: 142 + r,
+      maxY: 828 - r,
     };
   }
 
   resolveCollision(entity) {
-    resolveBoxObstacles(entity, this.getInnerBounds(entity.radius), this.obstacles);
+    resolveBoxObstacles(entity, this.getInnerBounds(entity.radius), this.colliders);
+  }
+
+  update(dt) {
+    for (const civ of this.civilians) {
+      civ.update(dt, this.colliders);
+    }
+  }
+
+  getNearbyCivilian(x, y, maxDist = 66) {
+    for (const civ of this.civilians) {
+      if (Math.hypot(x - civ.x, y - civ.y) <= maxDist) {
+        return civ;
+      }
+    }
+    return null;
   }
 
   checkRunningCheckpoint(x, y) {
     const cp = this.checkpoints[this.activeCheckpoint];
     if (!cp) return false;
-    if (Math.hypot(x - cp.x, y - cp.y) <= 68) {
+    if (Math.hypot(x - cp.x, y - cp.y) <= 74) {
       this.activeCheckpoint = (this.activeCheckpoint + 1) % this.checkpoints.length;
       return this.activeCheckpoint === 0;
     }
@@ -1122,7 +1388,7 @@ export class HospitalYardMap {
   }
 
   isNearCorridorDoor(x, y) {
-    return Math.hypot(x - this.corridorDoor.x, y - this.corridorDoor.y) <= 62;
+    return Math.hypot(x - this.corridorDoor.x, y - this.corridorDoor.y) <= 72;
   }
 
   isNearExitDoor(x, y) {
@@ -1132,178 +1398,45 @@ export class HospitalYardMap {
   renderFloor(ctx, camera, time) {
     const ox = -Math.round(camera.x);
     const oy = -Math.round(camera.y);
-    ctx.save();
-    ctx.translate(ox, oy);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
 
-    // Rich textured grass
-    ctx.fillStyle = '#267347';
-    ctx.fillRect(0, 0, this.width, this.height);
-    for (let y = 0; y < this.height; y += 32) {
-      for (let x = 0; x < this.width; x += 32) {
-        const h = (x * 19 + y * 29) % 6;
-        ctx.fillStyle = h === 0 ? '#2f855a' : h === 1 ? '#226640' : '#2a7b50';
-        ctx.fillRect(x, y, 32, 32);
-        if (h === 2 || h === 4) {
-          ctx.fillStyle = '#38a169';
-          ctx.fillRect(x + 6, y + 10, 4, 6);
-          ctx.fillRect(x + 18, y + 20, 4, 6);
-        }
-      }
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#226640';
+      ctx.fillRect(ox, oy, this.width, this.height);
     }
 
-    // Weathered gray stone walkway connecting Corridor Door <-> Chapter 3 Gate
-    for (let y = this.wallTop; y < this.height - this.wallBottom; y += 32) {
-      for (let x = 752; x < 848; x += 32) {
-        const crack = ((x + y) / 32) % 2 === 0;
-        ctx.fillStyle = crack ? '#7c8798' : '#6b7788';
-        ctx.fillRect(x, y, 32, 32);
-        ctx.fillStyle = 'rgba(255,255,255,0.14)';
-        ctx.fillRect(x + 2, y + 2, 28, 3);
-        ctx.strokeStyle = 'rgba(15,23,42,0.28)';
-        ctx.strokeRect(x + 0.5, y + 0.5, 31, 31);
-      }
-    }
-
-    for (const fl of this.wildflowers) {
-      ctx.fillStyle = fl.color;
-      ctx.fillRect(fl.x, fl.y, 4, 4);
-      ctx.fillStyle = '#14532d';
-      ctx.fillRect(fl.x - 2, fl.y + 4, 8, 3);
-    }
-
-    // Winding Red-Clay Running Track
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    const traceTrack = () => {
-      ctx.beginPath();
-      this.trackPoints.forEach((pt, idx) => {
-        if (idx === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      });
-      ctx.closePath();
-    };
-    traceTrack();
-    ctx.strokeStyle = '#1e5e3a';
-    ctx.lineWidth = 68;
-    ctx.stroke();
-
-    traceTrack();
-    ctx.strokeStyle = '#b4532a';
-    ctx.lineWidth = 54;
-    ctx.stroke();
-
-    traceTrack();
-    ctx.strokeStyle = 'rgba(254, 243, 199, 0.52)';
-    ctx.setLineDash([12, 14]);
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    // Active checkpoint beacon
+    // Subtle glowing running checkpoint beacon on the red track
     const cp = this.checkpoints[this.activeCheckpoint];
     if (cp) {
       const pulse = 0.55 + Math.sin(time * 5) * 0.3;
-      ctx.fillStyle = `rgba(56, 189, 248, ${pulse * 0.35})`;
+      const cx = ox + cp.x;
+      const cy = oy + cp.y;
+      ctx.save();
+      ctx.fillStyle = `rgba(56, 189, 248, ${pulse * 0.32})`;
       ctx.beginPath();
-      ctx.arc(cp.x, cp.y, 40, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 38, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 3;
       ctx.stroke();
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 11px Segoe UI, sans-serif';
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('CHẠY TỚI ĐÂY', cp.x, cp.y + 4);
+      ctx.fillText('CHẠY TỚI ĐÂY', cx, cy + 4);
+      ctx.restore();
     }
 
-    // North Hospital Facade + Return Door to Corridor
-    ctx.fillStyle = '#cbd9d3';
-    ctx.fillRect(0, 0, this.width, this.wallTop);
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(0, this.wallTop - 10, this.width, 10);
-    const cd = this.corridorDoor;
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(cd.x - cd.w / 2, cd.y - 42, cd.w, 42);
-    ctx.fillStyle = '#7dd3fc';
-    ctx.fillRect(cd.x - cd.w / 2 + 6, cd.y - 36, cd.w / 2 - 10, 32);
-    ctx.fillRect(cd.x + 4, cd.y - 36, cd.w / 2 - 10, 32);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 10px Segoe UI, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('VÀO HÀNH LANG', cd.x, cd.y - 16);
-
-    // 2.5D Pointed Iron Fence on West, East, South edges
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(this.wallSide - 12, this.wallTop, 12, this.height - this.wallTop - this.wallBottom + 12);
-    ctx.fillRect(this.width - this.wallSide, this.wallTop, 12, this.height - this.wallTop - this.wallBottom + 12);
-    ctx.fillRect(this.wallSide - 12, this.height - this.wallBottom, this.width - (this.wallSide - 12) * 2, 12);
-
-    for (let x = this.wallSide; x <= this.width - this.wallSide; x += 22) {
-      if (Math.abs(x - this.exitDoor.x) <= this.exitDoor.w * 0.5) continue;
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(x - 2, this.height - this.wallBottom - 22, 4, 22);
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(x - 1, this.height - this.wallBottom - 26, 2, 5);
-    }
-
-    // Guard Booth
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(630, 878, 76, 52);
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(626, 870, 84, 12);
-    ctx.fillStyle = '#bae6fd';
-    ctx.fillRect(644, 890, 48, 20);
-
-    // Chapter 3 Iron Gate
-    const ed = this.exitDoor;
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(ed.x - ed.w / 2, ed.y, ed.w, ed.h);
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(ed.x - ed.w / 2, ed.y, ed.w, ed.h);
-    ctx.fillStyle = '#e0f2fe';
-    ctx.font = 'bold 11px Segoe UI, sans-serif';
-    ctx.fillText('CỬA RA CHƯƠNG 3', ed.x, ed.y + 24);
-
-    // Stone benches
-    for (const bx of [620, 880]) {
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(bx, 485, 96, 28);
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(bx + 3, 488, 90, 8);
-    }
-
-    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
   }
 
   getYSortRenderables() {
-    const items = [];
-    for (const tr of this.trees) {
-      items.push({
-        baseY: tr.y + 24,
-        draw: (ctx, camera) => {
-          const sx = Math.round(tr.x - camera.x);
-          const sy = Math.round(tr.y - camera.y);
-          ctx.fillStyle = 'rgba(15,23,42,0.22)';
-          ctx.beginPath();
-          ctx.ellipse(sx, sy + 20, 28, 12, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#78350f';
-          ctx.fillRect(sx - 10, sy - 10, 20, 30);
-          ctx.fillStyle = '#15803d';
-          ctx.beginPath();
-          ctx.arc(sx, sy - 26, 32, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#22c55e';
-          ctx.beginPath();
-          ctx.arc(sx - 6, sy - 32, 22, 0, Math.PI * 2);
-          ctx.fill();
-        },
-      });
-    }
-    return items;
+    return this.civilians.map((civ) => ({
+      baseY: civ.y + 12,
+      draw: (ctx, camera) => civ.draw(ctx, camera),
+    }));
   }
 
   renderLighting(_ctx, _camera, _player) {}
@@ -2000,11 +2133,11 @@ export class StreetPlazaMap {
   syncToViewport(viewportW, viewportH) {
     this.width = viewportW;
     this.height = viewportH;
-    // Place characters in upper-middle sidewalk/road (~62% height), well above bottom dialogue
-    this.spawnPoint.x = Math.round(viewportW * 0.28);
-    this.spawnPoint.y = Math.round(viewportH * 0.62);
+    // Place characters clearly on sidewalk (~64% height), well above bottom 85px dialogue
+    this.spawnPoint.x = Math.round(viewportW * 0.25);
+    this.spawnPoint.y = Math.round(viewportH * 0.64);
     this.teamPoint.x = Math.round(viewportW * 0.54);
-    this.teamPoint.y = Math.round(viewportH * 0.62);
+    this.teamPoint.y = Math.round(viewportH * 0.64);
   }
 
   resolveCollision(entity) {
@@ -2026,12 +2159,12 @@ export class StreetPlazaMap {
     if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
       const imgW = this.bgImage.naturalWidth;
       const imgH = this.bgImage.naturalHeight;
-      const scale = Math.max(vw / imgW, (vh * 0.74) / imgH);
+      // Slight zoom toward sidewalk/lower street so 2.75x characters match ~1/2 lamp height
+      const scale = Math.max(vw / imgW, vh / imgH) * 1.18;
       const dw = Math.ceil(imgW * scale);
       const dh = Math.ceil(imgH * scale);
       const dx = Math.round((vw - dw) / 2);
-      // Align sidewalk/upper road around ~64% of viewport height
-      const dy = Math.round(vh * 0.66 - dh * 0.90);
+      const dy = Math.round(vh * 0.69 - dh * 0.90);
       ctx.drawImage(this.bgImage, dx, dy, dw, dh);
 
       const bgBottom = dy + dh;
@@ -2041,36 +2174,36 @@ export class StreetPlazaMap {
         // Divider dashes
         ctx.fillStyle = '#94a3b8';
         for (let rx = 24; rx < vw; rx += 76) {
-          ctx.fillRect(rx, Math.round(vh * 0.72), 42, 5);
+          ctx.fillRect(rx, Math.round(vh * 0.75), 42, 5);
         }
       }
     }
 
-    // Pixel cargo van / truck parked on the upper road beside the team
-    const truckX = Math.round(vw * 0.78);
-    const truckY = Math.round(vh * 0.61);
+    // Pixel cargo van / truck scaled to match 2.75x characters on upper road beside team
+    const truckX = Math.round(vw * 0.80);
+    const truckY = Math.round(vh * 0.65);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
-    ctx.fillRect(truckX - 96, truckY + 14, 192, 18);
+    ctx.fillRect(truckX - 118, truckY + 18, 236, 22);
     // Cargo box
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(truckX - 88, truckY - 64, 126, 76);
+    ctx.fillRect(truckX - 110, truckY - 92, 152, 108);
     ctx.strokeStyle = '#334155';
     ctx.lineWidth = 3;
-    ctx.strokeRect(truckX - 88, truckY - 64, 126, 76);
+    ctx.strokeRect(truckX - 110, truckY - 92, 152, 108);
     // Cab
     ctx.fillStyle = '#2563eb';
-    ctx.fillRect(truckX + 38, truckY - 44, 54, 56);
-    ctx.strokeRect(truckX + 38, truckY - 44, 54, 56);
+    ctx.fillRect(truckX + 42, truckY - 62, 66, 78);
+    ctx.strokeRect(truckX + 42, truckY - 62, 66, 78);
     // Cab window
     ctx.fillStyle = '#bae6fd';
-    ctx.fillRect(truckX + 50, truckY - 34, 34, 22);
+    ctx.fillRect(truckX + 56, truckY - 48, 40, 28);
     // Wheels
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(truckX - 64, truckY + 6, 26, 20);
-    ctx.fillRect(truckX + 48, truckY + 6, 26, 20);
+    ctx.fillRect(truckX - 80, truckY + 8, 32, 24);
+    ctx.fillRect(truckX + 54, truckY + 8, 32, 24);
     ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(truckX - 58, truckY + 11, 14, 10);
-    ctx.fillRect(truckX + 54, truckY + 11, 14, 10);
+    ctx.fillRect(truckX - 72, truckY + 14, 16, 12);
+    ctx.fillRect(truckX + 62, truckY + 14, 16, 12);
 
     ctx.imageSmoothingEnabled = prevSmooth;
   }

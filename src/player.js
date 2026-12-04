@@ -6,6 +6,8 @@ export class Player {
   constructor(x, y, characterData, dodgeSkillData, gameSettings) {
     this.x = x;
     this.y = y;
+    this.vx = 0;
+    this.vy = 0;
     this.radius = 14;
     this.angle = 0;
     this.facing = 1; // 1 = right, -1 = left
@@ -312,7 +314,7 @@ export class Player {
       }
     }
 
-    // Compute velocity
+    // Compute velocity (with optional terrain slow such as desert quicksand)
     let vx = 0;
     let vy = 0;
     if (this.isDashing) {
@@ -326,12 +328,19 @@ export class Player {
         alpha: 0.55,
       });
     } else {
-      vx = move.x * this.moveSpeed;
-      vy = move.y * this.moveSpeed;
+      const speedMul =
+        typeof dungeon.getSpeedMultiplier === 'function'
+          ? dungeon.getSpeedMultiplier(this.x, this.y)
+          : 1;
+      vx = move.x * this.moveSpeed * speedMul;
+      vy = move.y * this.moveSpeed * speedMul;
     }
+    this.vx = vx;
+    this.vy = vy;
 
-    // Move & resolve map + obstacle collisions, then enforce hard inner boundary clamping
+    // Axis-separated movement & sliding collision + hard inner boundary clamping
     this.x += vx * dt;
+    dungeon.resolveCollision(this);
     this.y += vy * dt;
     dungeon.resolveCollision(this);
     if (typeof dungeon.getInnerBounds === 'function') {

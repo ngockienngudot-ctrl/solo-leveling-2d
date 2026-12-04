@@ -40,12 +40,13 @@ async function loadGameData() {
 }
 
 async function init() {
+  const gameContainer = document.getElementById('game-container');
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
 
   const resizeCanvas = () => {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    canvas.width = gameContainer?.clientWidth || window.innerWidth;
+    canvas.height = gameContainer?.clientHeight || window.innerHeight;
   };
   resizeCanvas();
 
@@ -148,6 +149,36 @@ async function init() {
   let ddPotionTutShown = false;
   let ddPotionTutDone = false;
   let ddPrevHp = 100;
+  let ddIntroStage = 'idle'; // 'idle' | 'entering'
+  let ddIntroTimer = 0;
+  let altarCutsceneStage = 'idle'; // 'idle' | 'gathering'
+  let altarGatherTimer = 0;
+  let altarEyeFlare = 0;
+
+  const playSoundTone = (type, startFreq, endFreq, durSec, peakGain = 0.09) => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const actx = new AudioCtx();
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(startFreq, actx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), actx.currentTime + durSec);
+      gain.gain.setValueAtTime(peakGain, actx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + durSec + 0.03);
+      osc.connect(gain);
+      gain.connect(actx.destination);
+      osc.start();
+      osc.stop(actx.currentTime + durSec + 0.04);
+    } catch {
+      // Ignore audio autoplay blocks cleanly
+    }
+  };
+
+  const playAlertChime = () => playSoundTone('sawtooth', 660, 320, 0.25, 0.09);
+  const playDoorSlamSound = () => playSoundTone('triangle', 120, 38, 0.42, 0.22);
+  const playAwakeningRoar = () => playSoundTone('sawtooth', 165, 58, 0.72, 0.14);
 
   const dailyExercises = [
     { id: 'obj_pushups', label: 'Chống đẩy', count: 0, target: 100 },
@@ -192,6 +223,8 @@ async function init() {
         player.x = penaltyMap.spawnPoint.x;
         player.y = penaltyMap.spawnPoint.y;
         player.restoreFull();
+        hud.setInteractPrompt(false);
+        hud.setTutorialPrompt(false);
         camera.snapTo(player, activeMap.width, activeMap.height);
       },
       () => {
@@ -292,6 +325,9 @@ async function init() {
     ddDodgeTutDone = false;
     ddPotionTutShown = false;
     ddPotionTutDone = false;
+    altarCutsceneStage = 'idle';
+    altarGatherTimer = 0;
+    altarEyeFlare = 0;
 
     if ((inventory.items.get('item_small_health_potion') || 0) < 1) {
       inventory.addItem('item_small_health_potion', 1);
@@ -299,17 +335,18 @@ async function init() {
 
     player.x = doubleDungeon.spawnPoint.x;
     player.y = doubleDungeon.spawnPoint.y;
+    player.facing = 1;
     player.renderScale = 1;
     player.restoreFull();
     ddPrevHp = player.hp;
+    ddIntroStage = 'entering';
+    ddIntroTimer = 0.95;
     camera.snapTo(player, activeMap.width, activeMap.height);
-    allyTeam.placeFormation(player.x, player.y, 'double_dungeon_wander', 1);
+    allyTeam.placeFormation(player.x, player.y + 10, 'double_dungeon_enter', 1);
     hudAllowed = true;
     isModalPaused = false;
     questManager.startQuest('quest_double_dungeon_enter');
     syncHudVisibility();
-    sceneManager.triggerShake(8, 0.35);
-    dialogueUI.showNotification('RẦM! Cánh cửa đá phía sau vừa đóng sầm lại!', 'warning', 3200);
   };
 
   let portalReadyToEnter = false;
@@ -405,9 +442,9 @@ async function init() {
       player.x = streetPlaza.spawnPoint.x;
       player.y = streetPlaza.spawnPoint.y;
       player.facing = 1;
-      player.renderScale = 1.85;
+      player.renderScale = 2.75;
       camera.snapTo(player, activeMap.width, activeMap.height);
-      allyTeam.placeFormation(streetPlaza.teamPoint.x, streetPlaza.teamPoint.y, 'portal', 1.85);
+      allyTeam.placeFormation(streetPlaza.teamPoint.x, streetPlaza.teamPoint.y, 'portal', 2.75);
       hudAllowed = false;
       isModalPaused = false;
       syncHudVisibility();
@@ -464,7 +501,8 @@ async function init() {
       streetPlaza.syncToViewport(canvas.width, canvas.height);
       player.x = streetPlaza.spawnPoint.x;
       player.y = streetPlaza.spawnPoint.y;
-      allyTeam.placeFormation(streetPlaza.teamPoint.x, streetPlaza.teamPoint.y, 'portal');
+      player.renderScale = 2.75;
+      allyTeam.placeFormation(streetPlaza.teamPoint.x, streetPlaza.teamPoint.y, 'portal', 2.75);
       camera.snapTo(player, activeMap.width, activeMap.height);
     }
   });
@@ -521,7 +559,7 @@ async function init() {
       syncHudVisibility();
       dialogueUI.showDefeatModal(() => {
         player.restoreFull();
-        boss.start();
+        boss.start(allyTeam, vfx);
         isModalPaused = false;
         syncHudVisibility();
       });
@@ -536,8 +574,8 @@ async function init() {
       }
       if (Math.random() < 0.35) {
         vfx.spawnPixelLightning(
-          doubleDungeon.centerX + (Math.random() - 0.5) * 480,
-          doubleDungeon.centerY - 420,
+          doubleDungeon.statueOfGodPos.x + (Math.random() - 0.5) * 320,
+          doubleDungeon.statueOfGodPos.y - 40,
           p.x + (Math.random() - 0.5) * 220,
           p.y + (Math.random() - 0.5) * 160,
           '#fca5a5'
@@ -578,6 +616,25 @@ async function init() {
     },
     onFirstBeamImpact: () => {
       allyTeam.triggerBeamCollapse(vfx);
+    },
+    onGuardianStep: () => {
+      sceneManager.triggerShake(2.5, 0.08);
+    },
+    onGuardianSlashImpact: (ix, iy) => {
+      sceneManager.triggerShake(7.5, 0.22);
+      vfx.spawnGravityDebris(ix, iy, ['#94a3b8', '#cbd5e1', '#f8fafc', '#ef4444'], 12);
+      vfx.spawnPixelSparks(ix, iy, '#fca5a5', 10, 1.2);
+    },
+    onBossStep: () => {
+      sceneManager.triggerShake(11, 0.24);
+    },
+    onBossStandUp: (bx, by) => {
+      sceneManager.triggerShake(22, 0.75);
+      sceneManager.triggerFlash(0.5, '239, 68, 68');
+      playAwakeningRoar();
+      vfx.spawnPixelSparks(bx - 36, by, '#64748b', 18, 1.25);
+      vfx.spawnPixelSparks(bx + 36, by, '#0f172a', 18, 1.25);
+      dialogueUI.triggerDialogueById('dialogue_double_dungeon_boss_stands');
     },
     onScriptedNearDeath: () => {
       questManager.completeObjective('obj_reach_ending');
@@ -630,6 +687,8 @@ async function init() {
       hospitalRoom.update(dt);
     } else if (currentScene === 'hospital_corridor') {
       hospitalCorridor.update(dt);
+    } else if (currentScene === 'hospital_yard') {
+      hospitalYard.update(dt);
     }
 
     if (!isModalPaused && !sceneManager.isTransitioning() && currentScene !== 'profile' && currentScene !== 'char_select') {
@@ -645,6 +704,63 @@ async function init() {
         }
         input.consumeInteract();
         input.consumeAttack();
+      } else if (currentScene === 'double_dungeon' && ddIntroStage === 'entering') {
+        ddIntroTimer -= dt;
+        player.y -= 150 * dt;
+        player.isMoving = true;
+        player.walkTime += dt;
+        input.consumeInteract();
+        input.consumeAttack();
+        input.consumeDash();
+        allyTeam.update(dt, player, [], null, vfx);
+        if (ddIntroTimer <= 0) {
+          ddIntroStage = 'idle';
+          player.isMoving = false;
+          doubleDungeon.sealHallDoor();
+          sceneManager.triggerShake(18, 0.45);
+          playDoorSlamSound();
+          vfx.spawnPixelSparks(doubleDungeon.sealedDoorPos.x - 48, doubleDungeon.doorColliderTopY - 8, '#94a3b8', 14, 1.15);
+          vfx.spawnPixelSparks(doubleDungeon.sealedDoorPos.x + 48, doubleDungeon.doorColliderTopY - 8, '#94a3b8', 14, 1.15);
+          dialogueUI.triggerDialogueById('dialogue_double_dungeon_door_slam', {
+            onClose: () => {
+              allyTeam.setMode('double_dungeon_wander');
+            },
+          });
+        }
+      } else if (currentScene === 'double_dungeon' && altarCutsceneStage === 'gathering') {
+        altarGatherTimer += dt;
+        player.isMoving = false;
+        input.consumeInteract();
+        input.consumeAttack();
+        input.consumeDash();
+        allyTeam.update(dt, player, [], null, vfx);
+        if (allyTeam.haveAllGathered() || altarGatherTimer >= 4.5) {
+          altarCutsceneStage = 'idle';
+          dialogueUI.triggerDialogueById('dialogue_double_dungeon_003', { rules: THREE_RULES });
+          dialogueUI.triggerDialogueById('dialogue_double_dungeon_confused_001');
+          dialogueUI.triggerDialogueById('dialogue_double_dungeon_confused_002', {
+            onClose: () => {
+              doubleDungeon.bossSmiling = true;
+              doubleDungeon.statuesAwakened = true;
+              doubleDungeon.statuesShaking = true;
+              for (const st of doubleDungeon.subStatues) {
+                vfx.spawnPixelSparks(st.x, st.y, '#94a3b8', 10, 1.0);
+              }
+              allyTeam.showAlertExclamation('fighter', 3.4);
+              sceneManager.triggerFlash(0.65, '239, 68, 68');
+              sceneManager.triggerShake(14, 0.55);
+              altarEyeFlare = 1;
+              playAwakeningRoar();
+              dialogueUI.triggerDialogueById('dialogue_double_dungeon_statue_moves', {
+                onClose: () => {
+                  altarEyeFlare = 0;
+                  questManager.completeActiveQuest(true); // -> quest_double_dungeon_survive
+                  boss.start(allyTeam, vfx);
+                },
+              });
+            },
+          });
+        }
       } else if (currentScene === 'portal_plaza') {
         if (portalReadyToEnter && input.consumeInteract()) {
           enterPrologueCave();
@@ -667,7 +783,7 @@ async function init() {
             currentScene === 'prologue_cave'
               ? prologueCave.enemies
               : currentScene === 'desert_penalty'
-                ? penaltyMap.enemies
+                ? penaltyMap.getTargetableEnemies()
                 : [];
           const hsRes = player.performHeavySlash(targetList, vfx);
           if (hsRes.status === 'no_mp') {
@@ -683,9 +799,16 @@ async function init() {
           allyTeam.update(dt, player, prologueCave.enemies, null, vfx);
         } else if (currentScene === 'desert_penalty') {
           if (input.consumeAttack()) {
-            player.performWeakAttack(penaltyMap.enemies, vfx);
+            player.performWeakAttack(penaltyMap.getTargetableEnemies(), vfx);
           }
-          penaltyMap.update(dt, player, vfx);
+          penaltyMap.update(dt, player, vfx, () => {
+            sceneManager.triggerShake(10, 0.5);
+            dialogueUI.showNotification(
+              '[CẢNH BÁO] Cơn thịnh nộ bão cát! Sâu Sa Mạc tăng tốc!',
+              'danger',
+              3800
+            );
+          });
           if (penaltyClockEl) {
             const s = Math.ceil(penaltyMap.survivalTimeLeft);
             const mm = String(Math.floor(s / 60)).padStart(2, '0');
@@ -705,13 +828,13 @@ async function init() {
             player,
             [],
             {
-              x: doubleDungeon.centerX,
-              y: doubleDungeon.centerY + doubleDungeon.arenaRadius - 30,
+              x: doubleDungeon.sealedDoorPos.x,
+              y: doubleDungeon.sealedDoorPos.y - 45,
             },
             vfx
           );
           if (boss.active) {
-            boss.update(dt, player, bossCallbacks);
+            boss.update(dt, player, bossCallbacks, allyTeam, vfx);
           }
         }
       }
@@ -768,7 +891,12 @@ async function init() {
       }
 
       const inspectingQuest = questManager.getActiveQuestId() === 'quest_double_dungeon_enter';
-      const canInteract = inspectingQuest && !dialogueUI.isOpen() && !panels.isOpen();
+      const canInteract =
+        inspectingQuest &&
+        ddIntroStage === 'idle' &&
+        altarCutsceneStage === 'idle' &&
+        !dialogueUI.isOpen() &&
+        !panels.isOpen();
       const canInspectDoor =
         canInteract &&
         !questManager.isObjectiveCompleted('obj_find_exit') &&
@@ -822,15 +950,12 @@ async function init() {
           } else {
             ddExploreTutDone = true;
             questManager.completeObjective('obj_inspect_altar');
-            allyTeam.setGatherTarget(doubleDungeon.altarCenter);
-            allyTeam.setMode('double_dungeon_gather');
-            dialogueUI.triggerDialogueById('dialogue_double_dungeon_call_team');
-            dialogueUI.triggerDialogueById('dialogue_double_dungeon_003', {
-              rules: THREE_RULES,
+            dialogueUI.triggerDialogueById('dialogue_double_dungeon_call_team', {
               onClose: () => {
-                questManager.completeActiveQuest(true); // -> quest_double_dungeon_survive
-                allyTeam.setMode('flee');
-                boss.start();
+                altarCutsceneStage = 'gathering';
+                altarGatherTimer = 0;
+                allyTeam.setGatherTarget(doubleDungeon.altarCenter);
+                allyTeam.setMode('double_dungeon_gather');
               },
             });
           }
@@ -950,7 +1075,9 @@ async function init() {
           finishDailyTraining();
         }
 
-        if (currentScene === 'hospital_room') {
+        if (sceneManager.isTransitioning() || penaltyTriggered) {
+          hud.setInteractPrompt(false);
+        } else if (currentScene === 'hospital_room') {
           const nearTraining =
             isDailyActive &&
             !strengthDone &&
@@ -994,6 +1121,10 @@ async function init() {
             !dialogueUI.isOpen() && !panels.isOpen() && hospitalCorridor.isNearRoomDoor(player.x, player.y);
           const nearYardDoor =
             !dialogueUI.isOpen() && !panels.isOpen() && hospitalCorridor.isNearYardDoor(player.x, player.y);
+          const nearCivCorridor =
+            !dialogueUI.isOpen() && !panels.isOpen()
+              ? hospitalCorridor.getNearbyCivilian(player.x, player.y)
+              : null;
 
           if (nearDoctor) {
             hud.setInteractPrompt(true, 'Nhấn [F] hoặc [E] để nói chuyện với Bác sĩ');
@@ -1012,6 +1143,13 @@ async function init() {
             if (input.consumeInteract()) {
               transitionHospitalSubmap('hospital_yard', hospitalYard, hospitalYard.fromCorridorSpawn);
             }
+          } else if (nearCivCorridor) {
+            hud.setInteractPrompt(true, `Nhấn [F] hoặc [E] để nói chuyện với ${nearCivCorridor.name}`);
+            if (input.consumeInteract()) {
+              hud.setInteractPrompt(false);
+              nearCivCorridor.facing = player.x >= nearCivCorridor.x ? 1 : -1;
+              dialogueUI.showCustomDialogue(nearCivCorridor.name, nearCivCorridor.line);
+            }
           } else {
             hud.setInteractPrompt(false);
           }
@@ -1024,6 +1162,10 @@ async function init() {
             !dialogueUI.isOpen() &&
             !panels.isOpen() &&
             hospitalYard.isNearExitDoor(player.x, player.y);
+          const nearCivYard =
+            !dialogueUI.isOpen() && !panels.isOpen()
+              ? hospitalYard.getNearbyCivilian(player.x, player.y)
+              : null;
 
           if (nearCorridorDoor) {
             hud.setInteractPrompt(true, 'Nhấn [F] hoặc [E] để vào Hành lang');
@@ -1036,11 +1178,23 @@ async function init() {
               chapter3PromptShown = true;
               dialogueUI.showNotification('Chương 3: Hang động Goblin sẽ mở ở chặng tiếp theo!', 'important', 4000);
             }
+          } else if (nearCivYard) {
+            hud.setInteractPrompt(true, `Nhấn [F] hoặc [E] để nói chuyện với ${nearCivYard.name}`);
+            if (input.consumeInteract()) {
+              hud.setInteractPrompt(false);
+              nearCivYard.facing = player.x >= nearCivYard.x ? 1 : -1;
+              dialogueUI.showCustomDialogue(nearCivYard.name, nearCivYard.line);
+            }
           } else {
             hud.setInteractPrompt(false);
           }
         }
       }
+    } else if (currentScene === 'desert_penalty') {
+      hud.setInteractPrompt(false);
+      hud.setTutorialPrompt(false);
+    } else {
+      hud.setInteractPrompt(false);
     }
 
     // Render world
@@ -1049,9 +1203,8 @@ async function init() {
 
     if (currentScene !== 'profile' && currentScene !== 'char_select') {
       const shake = sceneManager.getShakeOffset();
-      const streetDialogueOffsetY = currentScene === 'street_plaza' && dialogueUI.isOpen() ? -55 : 0;
       ctx.save();
-      ctx.translate(shake.x, shake.y + streetDialogueOffsetY);
+      ctx.translate(shake.x, shake.y);
 
       activeMap.renderFloor(ctx, camera, timeSec);
 
@@ -1060,7 +1213,10 @@ async function init() {
       }
 
       const renderables = [
-        ...activeMap.getYSortRenderables(currentScene === 'double_dungeon' ? boss.getEyeGlow() : 0),
+        ...activeMap.getYSortRenderables(
+          currentScene === 'double_dungeon' ? Math.max(boss.getEyeGlow(), altarEyeFlare) : 0
+        ),
+        ...(currentScene === 'double_dungeon' && boss.active ? boss.getYSortRenderables() : []),
         ...allyTeam.getYSortRenderables(),
         { baseY: player.y + 12, draw: (c, cam) => player.render(c, cam) },
       ];

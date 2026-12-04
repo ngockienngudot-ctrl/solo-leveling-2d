@@ -1,6 +1,6 @@
 /**
- * Smooth 2D follow camera clamped to map boundaries, with gentle upward framing
- * offset when Dialogue Box is open so characters stay clearly visible.
+ * Smooth 2D follow camera clamped to map boundaries and centered when
+ * the active map is smaller than the viewport.
  */
 export class Camera {
   constructor(viewportWidth, viewportHeight) {
@@ -9,7 +9,6 @@ export class Camera {
     this.width = viewportWidth;
     this.height = viewportHeight;
     this.smoothSpeed = 8;
-    this.dialogueOffsetY = 0;
   }
 
   resize(viewportWidth, viewportHeight) {
@@ -23,13 +22,10 @@ export class Camera {
     this._clamp(mapWidth, mapHeight);
   }
 
-  update(target, mapWidth, mapHeight, dt, isDialogueOpen = false) {
-    const desiredOffset = isDialogueOpen ? 64 : 0;
+  update(target, mapWidth, mapHeight, dt, _isDialogueOpen = false) {
     const factor = 1 - Math.exp(-this.smoothSpeed * dt);
-    this.dialogueOffsetY += (desiredOffset - this.dialogueOffsetY) * factor;
-
     const desiredX = target.x - this.width / 2;
-    const desiredY = target.y - this.height / 2 + this.dialogueOffsetY;
+    const desiredY = target.y - this.height / 2;
 
     this.x += (desiredX - this.x) * factor;
     this.y += (desiredY - this.y) * factor;
@@ -37,9 +33,16 @@ export class Camera {
   }
 
   _clamp(mapWidth, mapHeight) {
-    const maxX = Math.max(0, mapWidth - this.width);
-    const maxY = Math.max(0, mapHeight - this.height);
-    this.x = Math.max(0, Math.min(this.x, maxX));
-    this.y = Math.max(0, Math.min(this.y, maxY));
+    if (mapWidth < this.width) {
+      this.x = -(this.width - mapWidth) / 2;
+    } else {
+      this.x = Math.max(0, Math.min(this.x, mapWidth - this.width));
+    }
+
+    if (mapHeight < this.height) {
+      this.y = -(this.height - mapHeight) / 2;
+    } else {
+      this.y = Math.max(0, Math.min(this.y, mapHeight - this.height));
+    }
   }
 }

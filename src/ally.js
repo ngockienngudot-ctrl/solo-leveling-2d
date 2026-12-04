@@ -33,6 +33,7 @@ export class AllyTeam {
       panicLine,
       bubbleText: '',
       bubbleTimer: 0,
+      alertExclamationTimer: 0,
       speed: role === 'fighter' ? 255 : 235,
       attackCooldown: 0,
       lungeX: 0,
@@ -60,9 +61,17 @@ export class AllyTeam {
     this.mode = mode;
     this.renderScale = scale;
     this.burstParticles = [];
+    const compactX = mode === 'portal' && scale > 1.5 ? 1.15 : scale;
+    const compactY = mode === 'portal' ? (scale > 1.5 ? 0.22 : 0.35 * scale) : scale;
     for (const a of this.allies) {
-      a.x = anchorX + a.offsetX * scale;
-      a.y = anchorY + a.offsetY * (mode === 'portal' ? 0.35 * scale : scale);
+      a.x = anchorX + a.offsetX * compactX;
+      if (mode === 'double_dungeon_enter') {
+        // Keep all 3 allies (especially Healer) tightly behind Jin-Woo so they clear the closing door by >100px
+        const entryY = a.role === 'healer' ? 22 : -8;
+        a.y = anchorY + entryY;
+      } else {
+        a.y = anchorY + a.offsetY * compactY;
+      }
       a.hp = a.maxHp;
       a.facing = a.offsetX >= 0 ? -1 : 1;
       a.isMoving = false;
@@ -75,6 +84,7 @@ export class AllyTeam {
       a.fleeTimer = 0;
       a.bubbleText = '';
       a.bubbleTimer = 0;
+      a.alertExclamationTimer = 0;
       a.lungeTimer = 0;
       a.attackCooldown = 0.35;
     }
@@ -82,6 +92,26 @@ export class AllyTeam {
 
   setGatherTarget(target) {
     this.gatherTarget = target ? { x: target.x, y: target.y } : null;
+  }
+
+  haveAllGathered() {
+    if (!this.gatherTarget) return false;
+    for (const a of this.allies) {
+      const tx = this.gatherTarget.x + a.offsetX * 1.15;
+      const ty = this.gatherTarget.y + 44 + Math.abs(a.offsetY) * 0.35;
+      if (Math.hypot(tx - a.x, ty - a.y) > 24) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  showAlertExclamation(role = 'fighter', duration = 3.0) {
+    for (const a of this.allies) {
+      if (a.role === role) {
+        a.alertExclamationTimer = duration;
+      }
+    }
   }
 
   setMode(mode) {
@@ -95,18 +125,23 @@ export class AllyTeam {
     }
   }
 
+  strikeAllyDown(ally, vfx = null) {
+    if (!ally || ally.fallen) return;
+    ally.fallen = true;
+    ally.isMoving = false;
+    ally.bubbleText = '';
+    ally.bubbleTimer = 0;
+    ally.alertExclamationTimer = 0;
+    if (vfx) {
+      vfx.spawnPixelSparks(ally.x, ally.y - 8, '#dc2626', 14, 1.15);
+      vfx.spawnPixelSparks(ally.x, ally.y - 8, '#fca5a5', 8, 0.85);
+    }
+  }
+
   triggerBeamCollapse(vfx = null) {
     if (this.mode !== 'flee') return;
     for (const a of this.allies) {
-      if (a.fallen || a.fled) continue;
-      a.fallen = true;
-      a.isMoving = false;
-      a.bubbleText = '';
-      a.bubbleTimer = 0;
-      if (vfx) {
-        vfx.spawnPixelSparks(a.x, a.y - 8, '#dc2626', 14, 1.1);
-        vfx.spawnPixelSparks(a.x, a.y - 8, '#fca5a5', 8, 0.8);
-      }
+      this.strikeAllyDown(a, vfx);
     }
   }
 
@@ -117,12 +152,23 @@ export class AllyTeam {
 
     for (const a of this.allies) {
       if (a.bubbleTimer > 0) a.bubbleTimer = Math.max(0, a.bubbleTimer - dt);
+      if (a.alertExclamationTimer > 0) a.alertExclamationTimer = Math.max(0, a.alertExclamationTimer - dt);
       if (a.lungeTimer > 0) a.lungeTimer = Math.max(0, a.lungeTimer - dt);
     }
 
+    if (this.mode === 'double_dungeon_enter') {
+      for (const a of this.allies) {
+        a.y -= 150 * dt;
+        a.facing = a.offsetX <= 0 ? 1 : -1;
+        a.isMoving = true;
+        a.walkTime += dt;
+      }
+      return;
+    }
+
     if (this.mode === 'double_dungeon_wander') {
-      const centerX = 1300;
-      const centerY = 1300;
+      const centerX = 750;
+      const centerY = 1000;
       for (const a of this.allies) {
         if (a.wanderWait > 0) {
           a.wanderWait -= dt;
@@ -134,11 +180,10 @@ export class AllyTeam {
           a.isMoving = false;
           a.wanderWait = 1.2 + Math.random() * 1.8;
           const ang = Math.random() * Math.PI * 2;
-          const rad = 220 + Math.random() * 520;
-          a.wanderX = centerX + Math.cos(ang) * rad;
-          a.wanderY = Math.max(580, Math.min(2220, centerY + Math.sin(ang) * rad));
+          a.wanderX = centerX + Math.cos(ang) * (160 + Math.random() * 300);
+          a.wanderY = Math.max(520, Math.min(1580, centerY + Math.sin(ang) * (180 + Math.random() * 340)));
         } else {
-          this._moveToward(a, a.wanderX, a.wanderY, 135, dt);
+          this._moveToward(a, a.wanderX, a.wanderY, 130, dt);
         }
       }
       this._applySoftSeparation(player, []);
@@ -181,20 +226,21 @@ export class AllyTeam {
 
     if (this.mode === 'flee' && fleeTarget) {
       for (const a of this.allies) {
-        if (a.fled || a.fallen) continue;
+        if (a.fallen) continue;
         a.fleeTimer += dt;
-        if (a.fleeTimer < 0.55) {
+        if (a.fleeTimer < 0.35) {
           a.isMoving = false;
           continue;
         }
-        const tx = fleeTarget.x + a.offsetX * 1.4;
-        const ty = fleeTarget.y;
+        const tx = fleeTarget.x + a.offsetX * 1.25;
+        const ty = Math.min(1665, fleeTarget.y);
         const dist = Math.hypot(tx - a.x, ty - a.y);
-        if (dist < 28) {
-          a.fled = true;
+        if (dist < 22) {
+          // Trapped against the sealed stone door — shake & wait for pursuing statues
           a.isMoving = false;
+          a.facing = a.offsetX >= 0 ? -1 : 1;
         } else {
-          this._moveToward(a, tx, ty, a.speed * 1.25, dt);
+          this._moveToward(a, tx, ty, a.speed * 1.28, dt);
         }
       }
       return;
@@ -429,7 +475,30 @@ export class AllyTeam {
       ctx.restore();
     }
 
-    if (a.bubbleTimer > 0 && a.bubbleText) {
+    if (a.alertExclamationTimer > 0) {
+      ctx.save();
+      const bobAlert = Math.sin(a.alertExclamationTimer * 18) * 2;
+      const boxW = 30;
+      const boxH = 26;
+      const bx = Math.round(sx - boxW / 2);
+      const by = Math.round(sy - a.drawHeight * scale - 36 + bobAlert);
+
+      ctx.shadowColor = 'rgba(239, 68, 68, 0.9)';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = '#dc2626';
+      ctx.strokeStyle = '#fecaca';
+      ctx.lineWidth = 2;
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fef2f2';
+      ctx.font = '900 16px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!!', sx, by + boxH / 2 + 1);
+      ctx.restore();
+    } else if (a.bubbleTimer > 0 && a.bubbleText) {
       ctx.save();
       ctx.font = '600 11px "Segoe UI", sans-serif';
       const padX = 8;

@@ -86,6 +86,10 @@ export class Player {
     this.attackCooldown = 0;
     this.slashTimer = 0;
     this.afterimages = [];
+    this.emote = null;
+    this.startledTimer = 0;
+    this.startledDuration = 0.42;
+    this.startledStepDx = 0;
 
     // Load extracted pixel sprite
     this.sprite = new Image();
@@ -258,6 +262,47 @@ export class Player {
     this.hitInvulnTimer = 0;
     this.dashCooldown = 0;
     this.dashTimer = 0;
+  }
+
+  setEmote(text, style = 'startled', duration = 3.0) {
+    this.emote = { text, style, timer: duration, age: 0 };
+  }
+
+  clearEmote() {
+    this.emote = null;
+  }
+
+  triggerStartledHop(stepBackDx = -16) {
+    this.startledDuration = 0.42;
+    this.startledTimer = 0.42;
+    this.startledStepDx = stepBackDx;
+  }
+
+  updateVisualEffects(dt, activeMap = null) {
+    if (this.emote) {
+      this.emote.age += dt;
+      this.emote.timer -= dt;
+      if (this.emote.timer <= 0) {
+        this.emote = null;
+      }
+    }
+
+    if (this.startledTimer > 0) {
+      const prevElapsed = this.startledDuration - this.startledTimer;
+      this.startledTimer = Math.max(0, this.startledTimer - dt);
+      const elapsed = this.startledDuration - this.startledTimer;
+      if (prevElapsed < 0.26 && this.startledStepDx !== 0) {
+        const stepFrac = Math.min(elapsed, 0.26) - prevElapsed;
+        this.x += (this.startledStepDx / 0.26) * stepFrac;
+        if (typeof activeMap?.resolveCollision === 'function') {
+          activeMap.resolveCollision(this);
+        }
+        if (typeof activeMap?.getInnerBounds === 'function') {
+          const b = activeMap.getInnerBounds(this.radius);
+          this.x = Math.max(b.minX, Math.min(b.maxX, this.x));
+        }
+      }
+    }
   }
 
   update(dt, input, dungeon, camera) {
@@ -434,9 +479,12 @@ export class Player {
     ctx.fill();
     ctx.restore();
 
-    // Subtle walk bobbing or exercise animation offset
+    // Subtle walk bobbing or exercise / startled animation offset
     let bobOffset = 0;
-    if (this.isExercising) {
+    if (this.startledTimer > 0) {
+      const sp = 1 - this.startledTimer / this.startledDuration;
+      bobOffset -= Math.sin(sp * Math.PI) * 14;
+    } else if (this.isExercising) {
       bobOffset = -Math.abs(Math.sin(this.exerciseBob * 12)) * 7;
     } else if (this.isMoving && !this.isDashing) {
       bobOffset = Math.abs(Math.sin(this.walkTime * 11)) * -3.5;
@@ -472,6 +520,45 @@ export class Player {
       ctx.beginPath();
       ctx.arc(0, 0, 32, -0.75, 0.75);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Crisp pixel-art speech/reaction bubble ("!!" / "??") above Jin-Woo
+    if (this.emote) {
+      const popT = Math.min(1, this.emote.age / 0.18);
+      const popOffset = popT < 1 ? (1 - popT) * 10 : Math.sin(this.emote.age * 6) * 2;
+      const bx = sx;
+      const by = Math.round(sy - drawH * 0.5 - 30 + bobOffset + popOffset);
+      const isStartled = this.emote.style === 'startled';
+      const borderCol = isStartled ? '#ef4444' : '#38bdf8';
+      const cornerCol = isStartled ? '#facc15' : '#bae6fd';
+      const textCol = isStartled ? '#fde047' : '#7dd3fc';
+      const shadowCol = isStartled ? '#ef4444' : '#0f172a';
+
+      ctx.save();
+      // 34x22 box
+      ctx.fillStyle = borderCol;
+      ctx.fillRect(bx - 17, by - 11, 34, 22);
+      ctx.fillStyle = '#070e1d';
+      ctx.fillRect(bx - 15, by - 9, 30, 18);
+      // Inner pixel corner highlights
+      ctx.fillStyle = cornerCol;
+      ctx.fillRect(bx - 15, by - 9, 3, 2);
+      ctx.fillRect(bx + 12, by - 9, 3, 2);
+      // Downward pixel pointer
+      ctx.fillStyle = borderCol;
+      ctx.fillRect(bx - 4, by + 11, 8, 2);
+      ctx.fillRect(bx - 2, by + 13, 4, 2);
+      ctx.fillStyle = '#070e1d';
+      ctx.fillRect(bx - 2, by + 11, 4, 2);
+
+      ctx.font = '900 14px "Consolas", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = shadowCol;
+      ctx.fillText(this.emote.text, bx + 1, by + 1);
+      ctx.fillStyle = textCol;
+      ctx.fillText(this.emote.text, bx, by);
       ctx.restore();
     }
 

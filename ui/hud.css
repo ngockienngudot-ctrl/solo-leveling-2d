@@ -429,6 +429,59 @@ body {
   color: #fca5a5;
 }
 
+@keyframes dailyWarningPulse {
+  0%,
+  100% {
+    border-color: rgba(239, 68, 68, 0.58);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.58), 0 0 14px rgba(239, 68, 68, 0.22);
+  }
+  50% {
+    border-color: rgba(248, 113, 113, 0.95);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.62), 0 0 24px rgba(239, 68, 68, 0.5);
+  }
+}
+
+@keyframes dailyWarningPulseFast {
+  0%,
+  100% {
+    border-color: rgba(220, 38, 38, 0.72);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 0 18px rgba(220, 38, 38, 0.35);
+  }
+  50% {
+    border-color: rgba(254, 202, 202, 0.98);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7), 0 0 32px rgba(239, 68, 68, 0.72);
+  }
+}
+
+.daily-warning-banner {
+  border-color: rgba(239, 68, 68, 0.72);
+  animation: dailyWarningPulse 1.3s ease-in-out infinite;
+}
+
+.daily-warning-banner .notif-tag {
+  color: #fca5a5;
+}
+
+.daily-warning-banner .notif-text {
+  font-variant-numeric: tabular-nums;
+  color: #fecaca;
+}
+
+.daily-warning-banner.urgent-fast {
+  animation: dailyWarningPulseFast 0.55s ease-in-out infinite;
+}
+
+.daily-warning-banner.urgent-fast .notif-text {
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daily-warning-banner,
+  .daily-warning-banner.urgent-fast {
+    animation: none;
+  }
+}
+
 /* Dialogue Box (Compact, anchored at bottom edge so characters stay visible above) */
 .dialogue-box {
   position: fixed;

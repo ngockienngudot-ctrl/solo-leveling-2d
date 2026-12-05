@@ -103,9 +103,29 @@ async function init() {
 
   let isModalPaused = true;
   let hudAllowed = false;
+  let hospitalReactionLock = false;
+  let penaltyIntroLock = false;
+
+  try {
+    localStorage.removeItem('sl_has_seen_penalty_intro');
+  } catch {
+    // Ignore storage restrictions cleanly
+  }
+
+  const gameState = {
+    hasSeenPenaltyIntro: false,
+  };
+
+  const markPenaltyIntroSeen = () => {
+    gameState.hasSeenPenaltyIntro = true;
+  };
 
   const syncHudVisibility = () => {
-    const visible = hudAllowed && !dialogueUI.isOpen() && !isModalPaused && !sceneManager.isTransitioning();
+    const visible =
+      hudAllowed &&
+      (!dialogueUI.isOpen() || hospitalReactionLock) &&
+      !isModalPaused &&
+      !sceneManager.isTransitioning();
     hud.setSystemVisible(visible);
   };
 
@@ -127,6 +147,7 @@ async function init() {
       }
 
       const lvlRes = player.gainExp(rewards.exp ?? 0, inventory.getEquipmentBonuses());
+      hud.setDailyWarning(null);
       dialogueUI.showNotificationById('system_quest_complete', 4000);
 
       questManager.completeActiveQuest(false);
@@ -189,19 +210,23 @@ async function init() {
   let dailyRunningKm = 0;
   let dailyCompleted = false;
   let dailyTimeLeft = 300; // 5-minute countdown
-  let dailyOneMinWarned = false;
   let penaltyTriggered = false;
 
   const startPenaltyQuest = () => {
     if (penaltyTriggered) return;
     penaltyTriggered = true;
+    hospitalReactionLock = false;
+    penaltyIntroLock = false;
     player.isExercising = false;
+    player.clearEmote();
+    sceneManager.clearDelayedEvents();
     panels.closeAll();
     dialogueUI.clearQueue();
     dialogueUI.clearNotification();
     hud.setInteractPrompt(false);
     hud.setTutorialPrompt(false);
     hud.setQuestTimer(null);
+    hud.setDailyWarning(null);
     penaltyBannerEl?.classList.add('hidden');
     hudAllowed = false;
     syncHudVisibility();
@@ -225,24 +250,59 @@ async function init() {
         player.restoreFull();
         hud.setInteractPrompt(false);
         hud.setTutorialPrompt(false);
+        hud.setDailyWarning(null);
         camera.snapTo(player, activeMap.width, activeMap.height);
       },
       () => {
         isModalPaused = false;
         hudAllowed = true;
+        if (penaltyClockEl) penaltyClockEl.textContent = '02:00';
         penaltyBannerEl?.classList.remove('hidden');
-        syncHudVisibility();
-        dialogueUI.showNotification(
-          '[Bạn đã không hoàn thành nhiệm vụ.] Sinh tồn 2 phút trong Hầm Ngục Sa Mạc!',
-          'danger',
-          4000
-        );
+
+        if (!gameState.hasSeenPenaltyIntro) {
+          penaltyIntroLock = true;
+          penaltyMap.startIntroShowcase(player, vfx);
+          player.setEmote('!!', 'startled', 99);
+          player.triggerStartledHop(-12);
+          playAlertChime();
+          syncHudVisibility();
+
+          dialogueUI.triggerDialogueById('dialogue_penalty_intro_001', {
+            onClose: () => {
+              sceneManager.triggerShake(10, 0.45);
+              playAwakeningRoar();
+              dialogueUI.triggerDialogueById('dialogue_penalty_intro_002', {
+                onClose: () => {
+                  markPenaltyIntroSeen();
+                  player.clearEmote();
+                  penaltyIntroLock = false;
+                  penaltyMap.endIntroShowcase();
+                  syncHudVisibility();
+                  dialogueUI.showNotification(
+                    '[Bạn đã không hoàn thành nhiệm vụ.] Sinh tồn 2 phút trong Hầm Ngục Sa Mạc!',
+                    'danger',
+                    4000
+                  );
+                },
+              });
+            },
+          });
+        } else {
+          penaltyIntroLock = false;
+          syncHudVisibility();
+          dialogueUI.showNotification(
+            '[Bạn đã không hoàn thành nhiệm vụ.] Sinh tồn 2 phút trong Hầm Ngục Sa Mạc!',
+            'danger',
+            4000
+          );
+        }
       }
     );
   };
 
   const finishPenaltySuccess = () => {
     penaltyBannerEl?.classList.add('hidden');
+    hud.setDailyWarning(null);
     sceneManager.startFadeOut(0.9, () => {
       currentScene = 'hospital_room';
       activeMap = hospitalRoom;
@@ -252,7 +312,6 @@ async function init() {
       player.restoreFull();
       camera.snapTo(player, activeMap.width, activeMap.height);
       dailyTimeLeft = 300;
-      dailyOneMinWarned = false;
       penaltyTriggered = false;
       sceneManager.startFadeIn(0.9, () => {
         dialogueUI.showNotification('Bạn đã sống sót qua Hầm Ngục Phạt!', 'success', 4000);
@@ -303,6 +362,7 @@ async function init() {
     }
 
     const lvlRes = player.gainExp(rewards.exp ?? 0, inventory.getEquipmentBonuses());
+    hud.setDailyWarning(null);
     dialogueUI.showNotificationById('system_quest_complete', 4000);
 
     questManager.completeActiveQuest(false);
@@ -484,8 +544,14 @@ async function init() {
   hud.setSystemVisible(false);
   allyTeam.setMode('hidden');
   charSelectUI.show({
-    onStart: enterFamilyHospital,
-    onSkip: enterDoubleDungeon,
+    onStart: () => {
+      gameState.hasSeenPenaltyIntro = false;
+      enterFamilyHospital();
+    },
+    onSkip: () => {
+      gameState.hasSeenPenaltyIntro = false;
+      enterDoubleDungeon();
+    },
   });
 
   window.addEventListener('resize', () => {
@@ -535,9 +601,33 @@ async function init() {
               sceneManager.startDizzy(2.0, () => {
                 sceneManager.triggerFlash(0.8, '56, 189, 248');
                 hudAllowed = true;
+                hospitalReactionLock = true;
                 questManager.completeActiveQuest(true); // -> quest_daily_training
-                dialogueUI.triggerDialogueById('dialogue_system_001');
                 syncHudVisibility();
+                dialogueUI.triggerDialogueById('dialogue_system_001', {
+                  onClose: () => {
+                    // Beat 1: Startled ("!!" + hop/recoil)
+                    player.setEmote('!!', 'startled', 99);
+                    player.triggerStartledHop(-16);
+                    playAlertChime();
+                    sceneManager.triggerShake(4, 0.22);
+                    dialogueUI.triggerDialogueById('dialogue_hospital_system_startled', {
+                      onClose: () => {
+                        // Beat 2: Confused ("??" + brief thinking pause)
+                        player.setEmote('??', 'confused', 99);
+                        sceneManager.scheduleDelay(0.45, () => {
+                          dialogueUI.triggerDialogueById('dialogue_hospital_system_confused', {
+                            onClose: () => {
+                              player.setEmote('??', 'confused', 0.85);
+                              hospitalReactionLock = false;
+                              syncHudVisibility();
+                            },
+                          });
+                        });
+                      },
+                    });
+                  },
+                });
               });
             },
           });
@@ -681,7 +771,13 @@ async function init() {
 
     sceneManager.update(dt);
     vfx.update(dt);
+    player.updateVisualEffects(dt, activeMap);
     handlePanelHotkeys();
+
+    if (currentScene === 'desert_penalty' && penaltyIntroLock) {
+      penaltyMap.update(dt, player, vfx);
+      if (penaltyClockEl) penaltyClockEl.textContent = '02:00';
+    }
 
     if (currentScene === 'hospital_room') {
       hospitalRoom.update(dt);
@@ -704,6 +800,10 @@ async function init() {
         }
         input.consumeInteract();
         input.consumeAttack();
+      } else if (hospitalReactionLock || penaltyIntroLock) {
+        input.consumeInteract();
+        input.consumeAttack();
+        input.consumeDash();
       } else if (currentScene === 'double_dungeon' && ddIntroStage === 'entering') {
         ddIntroTimer -= dt;
         player.y -= 150 * dt;
@@ -1008,13 +1108,10 @@ async function init() {
         questManager.getActiveQuestId() === 'quest_daily_training' && !dailyCompleted;
       const strengthDone = dailyStrengthIdx >= dailyExercises.length;
 
-      if (isDailyActive && !penaltyTriggered) {
+      if (isDailyActive && !penaltyTriggered && !hospitalReactionLock && !sceneManager.isTransitioning()) {
         dailyTimeLeft = Math.max(0, dailyTimeLeft - dt);
         hud.setQuestTimer(dailyTimeLeft, dailyTimeLeft <= 60);
-        if (!dailyOneMinWarned && dailyTimeLeft <= 60) {
-          dailyOneMinWarned = true;
-          dialogueUI.showNotification('Cảnh báo: Chỉ còn 1 phút để hoàn thành Nhiệm vụ hằng ngày!', 'warning', 3500);
-        }
+        hud.setDailyWarning(dailyTimeLeft <= 60 ? dailyTimeLeft : null);
         if (input.consumeSkipRunning() && dailyRunningKm < 10) {
           dailyRunningKm = 10;
           questManager.completeObjective('obj_running');
@@ -1026,6 +1123,7 @@ async function init() {
         }
       } else {
         hud.setQuestTimer(null);
+        hud.setDailyWarning(null);
       }
 
       if (isDailyActive && player.isExercising && currentScene === 'hospital_room') {
@@ -1193,8 +1291,10 @@ async function init() {
     } else if (currentScene === 'desert_penalty') {
       hud.setInteractPrompt(false);
       hud.setTutorialPrompt(false);
+      hud.setDailyWarning(null);
     } else {
       hud.setInteractPrompt(false);
+      hud.setDailyWarning(null);
     }
 
     // Render world

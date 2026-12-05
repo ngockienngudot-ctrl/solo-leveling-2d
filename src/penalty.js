@@ -82,6 +82,7 @@ export class DesertPenaltyMap {
     this.targetWormCount = 5;
     this.survivalTimeLeft = 120;
     this.furyActive = false;
+    this.introShowcaseActive = false;
 
     // Fast diagonal sandstorm pixel particles
     this.sandParticles = Array.from({ length: 120 }, () => ({
@@ -103,6 +104,65 @@ export class DesertPenaltyMap {
     this.targetWormCount = 5;
     this.survivalTimeLeft = 120;
     this.furyActive = false;
+    this.introShowcaseActive = false;
+  }
+
+  startIntroShowcase(player, vfx) {
+    this.introShowcaseActive = true;
+    this.survivalTimeLeft = 120;
+    this.enemies = [];
+    this.projectiles = [];
+
+    const spots = [
+      { x: player.x - 235, y: player.y - 95, facing: 1, timer: 0.45, role: 'ambush' },
+      { x: player.x + 245, y: player.y - 75, facing: -1, timer: 0.78, role: 'spitter' },
+    ];
+    for (let i = 0; i < spots.length; i++) {
+      const sp = spots[i];
+      const wx = Math.max(150, Math.min(this.width - 150, sp.x));
+      const wy = Math.max(150, Math.min(this.height - 150, sp.y));
+      this.enemies.push({
+        x: wx,
+        y: wy,
+        hp: 90,
+        prevHp: 90,
+        maxHp: 90,
+        radius: 34,
+        facing: sp.facing,
+        role: sp.role,
+        state: 'TELEGRAPH',
+        stateTimer: sp.timer,
+        stateMaxTimer: sp.timer,
+        targetX: player.x,
+        targetY: player.y,
+        trailCd: 0.08,
+        eruptHitApplied: true,
+        surfaceAtkFired: false,
+        emergeProgress: 0,
+        dustCd: 0.04,
+        lungeTimer: 0,
+        lungeX: 0,
+        lungeY: 0,
+        hitFlash: 0,
+        swayTime: i * 1.3,
+        isShowcase: true,
+      });
+      vfx?.spawnSandDustUp(wx, wy, 3);
+    }
+  }
+
+  endIntroShowcase() {
+    this.introShowcaseActive = false;
+    for (const w of this.enemies) {
+      w.isShowcase = false;
+      if (w.state === 'INTRO_ROAR') {
+        w.state = 'SURFACE_ATTACK';
+        w.stateMaxTimer = 1.6;
+        w.stateTimer = 1.6;
+        w.surfaceAtkFired = false;
+        w.emergeProgress = 1;
+      }
+    }
   }
 
   getInnerBounds(r) {
@@ -244,6 +304,55 @@ export class DesertPenaltyMap {
   }
 
   update(dt, player, vfx, onFuryStart = null) {
+    if (this.introShowcaseActive) {
+      this.survivalTimeLeft = 120;
+      for (const p of this.sandParticles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.x < -12) p.x += 1420;
+        if (p.y > 920) p.y -= 920;
+      }
+      for (const w of this.enemies) {
+        if (w.state === 'TELEGRAPH') {
+          w.stateTimer -= dt;
+          w.dustCd -= dt;
+          if (w.dustCd <= 0) {
+            w.dustCd = 0.06;
+            vfx?.spawnSandDustUp(w.x, w.y, 3);
+          }
+          if (Math.abs(player.x - w.x) > 4) {
+            w.facing = player.x >= w.x ? 1 : -1;
+          }
+          if (w.stateTimer <= 0) {
+            w.state = 'ERUPT';
+            w.stateMaxTimer = 0.35;
+            w.stateTimer = 0.35;
+            w.emergeProgress = 0;
+            vfx?.spawnGravityDebris(
+              w.x,
+              w.y,
+              ['#5c2d16', '#92400e', '#d97706', '#fde68a'],
+              18
+            );
+          }
+        } else if (w.state === 'ERUPT') {
+          w.stateTimer -= dt;
+          const p = Math.min(1, 1 - w.stateTimer / w.stateMaxTimer);
+          w.emergeProgress = 1 - Math.pow(1 - p, 3);
+          if (w.stateTimer <= 0) {
+            w.state = 'INTRO_ROAR';
+            w.emergeProgress = 1;
+          }
+        } else if (w.state === 'INTRO_ROAR') {
+          w.swayTime += dt;
+          if (Math.abs(player.x - w.x) > 4) {
+            w.facing = player.x >= w.x ? 1 : -1;
+          }
+        }
+      }
+      return;
+    }
+
     this.survivalTimeLeft = Math.max(0, this.survivalTimeLeft - dt);
 
     // Final minute: Sandstorm Fury
@@ -762,7 +871,10 @@ export class DesertPenaltyMap {
           const sx = Math.round(w.x + lx - camera.x);
           const sy = Math.round(w.y + ly - camera.y);
           const footY = Math.round(sy + 10);
-          const swayX = w.state === 'SURFACE_ATTACK' ? Math.sin(w.swayTime * 6.5) * 4 : 0;
+          const swayX =
+            w.state === 'SURFACE_ATTACK' || w.state === 'INTRO_ROAR'
+              ? Math.sin(w.swayTime * 6.5) * 4
+              : 0;
           const prevSmooth = ctx.imageSmoothingEnabled;
           ctx.imageSmoothingEnabled = false;
 

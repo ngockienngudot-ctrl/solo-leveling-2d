@@ -646,6 +646,30 @@
       "trigger": "hospital_dizzy"
     },
     {
+      "id": "dialogue_hospital_system_startled",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Cái quái gì thế này?! Bảng thông báo lơ lửng giữa không trung... Mình bị ảo giác sau khi chết hụt sao?!",
+      "trigger": "hospital_system_startled"
+    },
+    {
+      "id": "dialogue_hospital_system_confused",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Khoan đã... Mọi người xung quanh không nhìn thấy nó à? 'Nhiệm vụ hàng ngày' và... 'Hình phạt' nếu không hoàn thành? Chuyện gì đang xảy ra với cơ thể mình vậy...",
+      "trigger": "hospital_system_confused"
+    },
+    {
+      "id": "dialogue_penalty_intro_001",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Cái gì đây?! Mình vừa ở bệnh viện mà... Đây là sa mạc nào thế này?!",
+      "trigger": "penalty_first_intro_1"
+    },
+    {
+      "id": "dialogue_penalty_intro_002",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Con quái vật khổng lồ gì kia?! Không xong rồi... Phải chạy mau nếu muốn sống sót!!",
+      "trigger": "penalty_first_intro_2"
+    },
+    {
       "id": "dialogue_hospital_nurse_chat",
       "speaker_id": "npc_nurse",
       "text": "Sức khỏe của anh hồi phục nhanh thật đấy, anh Jin-Woo! Nhưng đừng vận động quá sức nhé.",

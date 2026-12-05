@@ -38,6 +38,8 @@ export class SystemHUD {
     this.bossHpTextEl = document.getElementById('boss-hp-text');
     this.interactPromptEl = document.getElementById('interact-prompt');
     this.tutorialPromptEl = document.getElementById('tutorial-prompt');
+    this.dailyWarningEl = document.getElementById('daily-warning-banner');
+    this.dailyWarningTextEl = document.getElementById('daily-warning-text');
 
     this.objectiveNodes = new Map();
     if (openingQuest) {
@@ -97,6 +99,24 @@ export class SystemHUD {
     } else {
       this.tutorialPromptEl.classList.add('hidden');
     }
+  }
+
+  setDailyWarning(secondsLeft) {
+    if (!this.dailyWarningEl || !this.dailyWarningTextEl) return;
+    if (secondsLeft === null || secondsLeft === undefined || secondsLeft > 60) {
+      this.dailyWarningEl.classList.add('hidden');
+      this.dailyWarningEl.classList.remove('urgent-fast');
+      return;
+    }
+    const s = Math.max(0, Math.ceil(secondsLeft));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    const text = `Cảnh báo: Chỉ còn ${mm}:${ss} để hoàn thành Nhiệm vụ hàng ngày!`;
+    if (this.dailyWarningTextEl.textContent !== text) {
+      this.dailyWarningTextEl.textContent = text;
+    }
+    this.dailyWarningEl.classList.toggle('urgent-fast', s < 15);
+    this.dailyWarningEl.classList.remove('hidden');
   }
 
   updatePotionSlot(qty) {

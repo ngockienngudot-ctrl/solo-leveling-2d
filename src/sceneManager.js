@@ -21,6 +21,15 @@ export class SceneManager {
     this.dizzyDuration = 0;
     this.onDizzyComplete = null;
     this.redTintAlpha = 0;
+    this.pendingEvents = [];
+  }
+
+  scheduleDelay(seconds, callback) {
+    this.pendingEvents.push({ timer: Math.max(0, seconds), callback });
+  }
+
+  clearDelayedEvents() {
+    this.pendingEvents = [];
   }
 
   setRedTint(alpha) {
@@ -115,6 +124,15 @@ export class SceneManager {
         const cb = this.onDizzyComplete;
         this.onDizzyComplete = null;
         cb();
+      }
+    }
+
+    for (let i = this.pendingEvents.length - 1; i >= 0; i--) {
+      this.pendingEvents[i].timer -= dt;
+      if (this.pendingEvents[i].timer <= 0) {
+        const cb = this.pendingEvents[i].callback;
+        this.pendingEvents.splice(i, 1);
+        cb?.();
       }
     }
 

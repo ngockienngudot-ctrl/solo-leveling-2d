@@ -9,11 +9,18 @@ import {
   HospitalYardMap,
   PortalPlazaMap,
   PrologueCaveMap,
+  HapjeongSubwayMap,
+  DroppedItem,
 } from './dungeon.js';
 import { Player } from './player.js';
 import { QuestManager } from './questManager.js';
-import { StatueOfGodBoss } from './boss.js';
-import { SceneManager } from './sceneManager.js';
+import { StatueOfGodBoss, KasakaBoss } from './boss.js';
+import { createHapjeongEnemies } from './enemy.js';
+import {
+  SceneManager,
+  unlockChapterProgress,
+  unlockAllChaptersTemp,
+} from './sceneManager.js';
 import { InventoryManager } from './inventory.js';
 import { AllyTeam } from './ally.js';
 import { VFXManager } from './vfx.js';
@@ -56,6 +63,7 @@ async function init() {
   const dodgeSkillData = gameData.skills?.find((s) => s.id === 'skill_dodge');
   const heavySlashData = gameData.skills?.find((s) => s.id === 'skill_heavy_slash');
   const statueBossData = gameData.bosses?.find((b) => b.id === 'boss_statue_of_god');
+  const kasakaBossData = gameData.bosses?.find((b) => b.id === 'boss_kasaka');
 
   const familyHospital = new FamilyHospitalRoomMap();
   const streetPlaza = new StreetPlazaMap();
@@ -66,6 +74,9 @@ async function init() {
   const hospitalCorridor = new HospitalCorridorMap();
   const hospitalYard = new HospitalYardMap();
   const penaltyMap = new DesertPenaltyMap();
+  const hapjeongZone1 = new HapjeongSubwayMap('zone1');
+  const hapjeongZone2 = new HapjeongSubwayMap('zone2');
+  const hapjeongZone3 = new HapjeongSubwayMap('zone3');
 
   const penaltyBannerEl = document.getElementById('penalty-timer-banner');
   const penaltyClockEl = document.getElementById('penalty-clock-text');
@@ -140,31 +151,135 @@ async function init() {
     onAllTrainingDone: () => {
       const dailyQuest = gameData.quests?.find((q) => q.id === 'quest_daily_training');
       const rewards = dailyQuest?.rewards || { exp: 100, gold: 50, items: [] };
-
       player.gold += rewards.gold ?? 0;
       for (const rewardItem of rewards.items || []) {
         inventory.addItem(rewardItem.item_id, rewardItem.quantity ?? 1);
       }
+      grantDailyRewardChest({ fromPenalty: false });
+    },
+    onOpenChest: () => {
+      if ((inventory.items.get('item_random_gift_box') || 0) <= 0) return;
+      inventory.removeItem('item_random_gift_box', 1);
+      inventory.addItem('item_hapjeong_key', 1);
+      playLootPickupSound();
+      sceneManager.triggerFlash(0.45, '56, 189, 248');
+      vfx.spawnPixelSparks(player.x, player.y - 14, '#38bdf8', 18, 1.25);
 
-      const lvlRes = player.gainExp(rewards.exp ?? 0, inventory.getEquipmentBonuses());
-      hud.setDailyWarning(null);
-      dialogueUI.showNotificationById('system_quest_complete', 4000);
-
-      questManager.completeActiveQuest(false);
-      questManager.startQuest('quest_goblin_cave');
-
+      const lvlRes = player.gainExp(50, inventory.getEquipmentBonuses());
       if (lvlRes.leveledUp) {
-        dialogueUI.triggerDialogueById('dialogue_system_002');
-        dialogueUI.triggerDialogueById('dialogue_goblin_001');
+        vfx.spawnLevelUpPillar(player.x, player.y);
+      }
+
+      panels.selectedItemId = 'item_hapjeong_key';
+      panels.renderInventory();
+      if (panels.activePanel === 'status') panels.renderStatus();
+      dialogueUI.showNotification(
+        lvlRes.leveledUp
+          ? `Nhận được: +50 EXP (LEVEL UP! LV.${lvlRes.newLevel}) & Chìa Khóa Hầm Ngục Tức Thời (Hạng E)!`
+          : 'Nhận được: +50 EXP & Chìa Khóa Hầm Ngục Tức Thời (Hạng E)!',
+        'success',
+        4800,
+        './assets/sprites/dungeon_key.png?v=9'
+      );
+    },
+    onUseDungeonKey: () => {
+      if ((inventory.items.get('item_hapjeong_key') || 0) <= 0) return;
+      inventory.removeItem('item_hapjeong_key', 1);
+      panels.closeAll();
+      hud.setInventoryAlert(false);
+
+      chapter3KeyGranted = true;
+      chapter3PortalOpen = true;
+      hospitalYard.portalActive = true;
+      playLootPickupSound();
+      grantChapter3Unlock();
+
+      if (currentScene === 'hospital_yard') {
+        sceneManager.triggerFlash(0.65, '56, 189, 248');
+        sceneManager.triggerShake(9, 0.35);
+        vfx.spawnPixelSparks(hospitalYard.exitDoor.x, hospitalYard.exitDoor.y - 34, '#38bdf8', 22, 1.3);
+        dialogueUI.showNotification(
+          '[ CHÌA KHÓA ĐÃ KÍCH HOẠT ] Cánh cổng không gian xanh vừa xuất hiện trước Cổng sắt Sân Bệnh Viện!',
+          'success',
+          4800,
+          './assets/sprites/dungeon_key.png?v=9'
+        );
+      } else {
+        sceneManager.triggerFlash(0.35, '56, 189, 248');
+        dialogueUI.showNotification(
+          '[ CHÌA KHÓA ĐÃ KÍCH HOẠT ] Cánh cổng không gian vừa xuất hiện ngoài Cổng Sân Bệnh Viện! Hãy ra ngoài kiểm tra.',
+          'success',
+          4800,
+          './assets/sprites/dungeon_key.png?v=9'
+        );
       }
     },
   });
 
   const boss = new StatueOfGodBoss(statueBossData, doubleDungeon);
+  const kasakaBoss = new KasakaBoss(kasakaBossData, hapjeongZone3);
 
   let statueHallReached = false;
   let hiddenGateTriggered = false;
-  let chapter3PromptShown = false;
+  let chapter3Eligible = false;
+  let chapter3KeyGranted = false;
+  let chapter3PortalOpen = false;
+  let hapjeongEnemies = { zone1: [], zone2: [] };
+  let hapjeongZone1Cleared = false;
+  let hapjeongAlphaDefeated = false;
+  let hapjeongBossIntroPlayed = false;
+  let droppedItems = [];
+  let debugHitboxMode = false;
+  let hitStopTimer = 0;
+  let playerWaterSplashCd = 0;
+
+  const grantChapter3Unlock = () => {
+    const res = unlockChapterProgress(3);
+    if (res.unlocked) {
+      playAlertChime();
+      dialogueUI.showNotification('[ Đã mở khóa Chương 3 ]', 'success', 4200);
+    }
+  };
+
+  const grantDailyRewardChest = ({ fromPenalty = false } = {}) => {
+    dailyCompleted = true;
+    chapter3Eligible = true;
+    player.isExercising = false;
+    hud.setQuestTimer(null);
+    hud.setDailyWarning(null);
+
+    inventory.addItem('item_random_gift_box', 1);
+    hud.setInventoryAlert(true);
+    playAlertChime();
+
+    if (questManager.getActiveQuestId() === 'quest_daily_training') {
+      questManager.completeActiveQuest(false);
+    }
+    questManager.startQuest('quest_hapjeong_station');
+
+    dialogueUI.showNotification(
+      fromPenalty
+        ? '[ SỐNG SÓT HẦM NGỤC PHẠT ] Bạn đã nhận được: Rương Quà Ngẫu Nhiên (Đã chuyển vào Kho đồ [I])'
+        : '[ HOÀN THÀNH NHIỆM VỤ HÀNG NGÀY ] Bạn đã nhận được: Rương Quà Ngẫu Nhiên (Đã chuyển vào Kho đồ [I])',
+      'success',
+      5400,
+      './assets/sprites/system_chest.png?v=9'
+    );
+  };
+
+  const awardPlayerExp = (amount) => {
+    if (amount <= 0) return;
+    const lvlRes = player.gainExp(amount, inventory.getEquipmentBonuses());
+    if (lvlRes.leveledUp) {
+      vfx.spawnLevelUpPillar(player.x, player.y);
+      playAlertChime();
+      dialogueUI.showNotification(
+        `[LEVEL UP! LV.${lvlRes.newLevel}] Hồi đầy 100% HP/MP · +5 Điểm Chỉ Số (Nhấn C)`,
+        'success',
+        4000
+      );
+    }
+  };
   let ddExploreTutDone = false;
   let ddDodgeTutDone = false;
   let ddPotionTutShown = false;
@@ -200,6 +315,10 @@ async function init() {
   const playAlertChime = () => playSoundTone('sawtooth', 660, 320, 0.25, 0.09);
   const playDoorSlamSound = () => playSoundTone('triangle', 120, 38, 0.42, 0.22);
   const playAwakeningRoar = () => playSoundTone('sawtooth', 165, 58, 0.72, 0.14);
+  const playLootPickupSound = () => {
+    playSoundTone('triangle', 587, 880, 0.12, 0.11);
+    setTimeout(() => playSoundTone('sine', 880, 1175, 0.18, 0.11), 90);
+  };
 
   const dailyExercises = [
     { id: 'obj_pushups', label: 'Chống đẩy', count: 0, target: 100 },
@@ -227,6 +346,7 @@ async function init() {
     hud.setTutorialPrompt(false);
     hud.setQuestTimer(null);
     hud.setDailyWarning(null);
+    hud.setInventoryAlert(false);
     penaltyBannerEl?.classList.add('hidden');
     hudAllowed = false;
     syncHudVisibility();
@@ -314,8 +434,52 @@ async function init() {
       dailyTimeLeft = 300;
       penaltyTriggered = false;
       sceneManager.startFadeIn(0.9, () => {
-        dialogueUI.showNotification('Bạn đã sống sót qua Hầm Ngục Phạt!', 'success', 4000);
+        grantDailyRewardChest({ fromPenalty: true });
       });
+    });
+  };
+
+  const enterHapjeongZone = (nextScene, mapObj, customSpawn = null, onEntered = null) => {
+    if (sceneManager.isTransitioning()) return;
+    hud.setInteractPrompt(false);
+    sceneManager.startFadeOut(0.45, () => {
+      currentScene = nextScene;
+      activeMap = mapObj;
+      vfx.clear();
+      const sp = customSpawn || mapObj.spawnPoint;
+      player.x = sp.x;
+      player.y = sp.y;
+      player.facing = 1;
+      player.renderScale = 1;
+      if (nextScene === 'hapjeong_zone1' && hapjeongEnemies.zone1.length === 0) {
+        hapjeongEnemies.zone1 = createHapjeongEnemies('zone1', hapjeongZone1);
+      } else if (nextScene === 'hapjeong_zone2' && hapjeongEnemies.zone2.length === 0) {
+        hapjeongEnemies.zone2 = createHapjeongEnemies('zone2', hapjeongZone2);
+      } else if (nextScene === 'hapjeong_boss_room' && !kasakaBoss.defeated) {
+        kasakaBoss.start();
+      }
+      camera.snapTo(player, activeMap.width, activeMap.height);
+      sceneManager.startFadeIn(0.45, () => {
+        onEntered?.();
+      });
+    });
+  };
+
+  const triggerHapjeongDefeat = () => {
+    isModalPaused = true;
+    syncHudVisibility();
+    dialogueUI.showDefeatModal(() => {
+      player.restoreFull();
+      vfx.clear();
+      const sp = activeMap.spawnPoint;
+      player.x = sp.x;
+      player.y = sp.y;
+      if (currentScene === 'hapjeong_boss_room' && !kasakaBoss.defeated) {
+        droppedItems = [];
+        kasakaBoss.start();
+      }
+      isModalPaused = false;
+      syncHudVisibility();
     });
   };
 
@@ -349,10 +513,6 @@ async function init() {
 
   const finishDailyTraining = () => {
     if (dailyCompleted) return;
-    dailyCompleted = true;
-    player.isExercising = false;
-    hud.setQuestTimer(null);
-
     const dailyQuest = gameData.quests?.find((q) => q.id === 'quest_daily_training');
     const rewards = dailyQuest?.rewards || { exp: 100, gold: 50, items: [] };
 
@@ -360,18 +520,7 @@ async function init() {
     for (const rewardItem of rewards.items || []) {
       inventory.addItem(rewardItem.item_id, rewardItem.quantity ?? 1);
     }
-
-    const lvlRes = player.gainExp(rewards.exp ?? 0, inventory.getEquipmentBonuses());
-    hud.setDailyWarning(null);
-    dialogueUI.showNotificationById('system_quest_complete', 4000);
-
-    questManager.completeActiveQuest(false);
-    questManager.startQuest('quest_goblin_cave');
-
-    if (lvlRes.leveledUp) {
-      dialogueUI.triggerDialogueById('dialogue_system_002');
-      dialogueUI.triggerDialogueById('dialogue_goblin_001');
-    }
+    grantDailyRewardChest({ fromPenalty: false });
   };
 
   const enterDoubleDungeon = () => {
@@ -540,17 +689,233 @@ async function init() {
     });
   };
 
+  const resetSessionState = (
+    starterItems = jinWooData?.initial_equipment || [],
+    equipIds = jinWooData?.initial_equipment || []
+  ) => {
+    gameState.hasSeenPenaltyIntro = false;
+    hospitalReactionLock = false;
+    penaltyIntroLock = false;
+    dailyCompleted = false;
+    dailyTimeLeft = 300;
+    penaltyTriggered = false;
+    dailyStrengthIdx = 0;
+    dailyRunningKm = 0;
+    for (const ex of dailyExercises) {
+      ex.count = 0;
+    }
+
+    statueHallReached = false;
+    hiddenGateTriggered = false;
+    chapter3Eligible = false;
+    chapter3KeyGranted = false;
+    chapter3PortalOpen = false;
+    hospitalYard.portalActive = false;
+    hapjeongEnemies = { zone1: [], zone2: [] };
+    hapjeongZone1Cleared = false;
+    hapjeongAlphaDefeated = false;
+    hapjeongBossIntroPlayed = false;
+    droppedItems = [];
+    ddExploreTutDone = false;
+    ddDodgeTutDone = false;
+    ddPotionTutShown = false;
+    ddPotionTutDone = false;
+    ddPrevHp = 100;
+    ddIntroStage = 'idle';
+    ddIntroTimer = 0;
+    altarCutsceneStage = 'idle';
+    altarGatherTimer = 0;
+    altarEyeFlare = 0;
+    hitStopTimer = 0;
+    playerWaterSplashCd = 0;
+
+    boss.active = false;
+    kasakaBoss.stop();
+    doubleDungeon.resetExploration();
+    penaltyMap.reset();
+
+    inventory.resetToLoadout(starterItems, equipIds);
+    player.resetForNewSession(jinWooData, gameData.game_settings, inventory.getEquipmentBonuses());
+    questManager.reset();
+    panels.resetTraining();
+    panels.closeAll();
+    dialogueUI.clearQueue();
+    dialogueUI.clearNotification();
+    vfx.clear();
+    sceneManager.clearDelayedEvents();
+    sceneManager.setRedTint(0);
+    hud.setInteractPrompt(false);
+    hud.setTutorialPrompt(false);
+    hud.setQuestTimer(null);
+    hud.setDailyWarning(null);
+    hud.setInventoryAlert(false);
+    penaltyBannerEl?.classList.add('hidden');
+    penaltyGameOverEl?.classList.add('hidden');
+    portalEnterWrapEl?.classList.add('hidden');
+  };
+
+  const startHospitalChapter2 = ({ unlockedJustNow = false } = {}) => {
+    hudAllowed = false;
+    isModalPaused = true;
+    syncHudVisibility();
+    hospitalRoom.resetNurseAtBed();
+    allyTeam.setMode('hidden');
+
+    sceneManager.startFadeOut(0.85, () => {
+      currentScene = 'hospital_room';
+      activeMap = hospitalRoom;
+      vfx.clear();
+      player.x = hospitalRoom.spawnPoint.x;
+      player.y = hospitalRoom.spawnPoint.y;
+      player.facing = 1;
+      player.restoreFull();
+      camera.snapTo(player, activeMap.width, activeMap.height);
+
+      sceneManager.startEyelidWakeIn(1.5, () => {
+        isModalPaused = false;
+        dialogueUI.triggerDialogueByEvent('hospital_wakeup', {
+          onClose: () => {
+            hospitalRoom.sendNurseToCorner();
+            dialogueUI.triggerDialogueById('dialogue_hospital_dizzy_001');
+            sceneManager.startDizzy(2.0, () => {
+              sceneManager.triggerFlash(0.8, '56, 189, 248');
+              hudAllowed = true;
+              hospitalReactionLock = true;
+              if (questManager.getActiveQuestId()) {
+                questManager.completeActiveQuest(false);
+              }
+              questManager.startQuest('quest_daily_training');
+              syncHudVisibility();
+              if (unlockedJustNow) {
+                playAlertChime();
+                dialogueUI.showNotification('[ Đã mở khóa Chương 2 ]', 'success', 4000);
+              }
+              dialogueUI.triggerDialogueById('dialogue_system_001', {
+                onClose: () => {
+                  // Beat 1: Startled ("!!" + hop/recoil)
+                  player.setEmote('!!', 'startled', 99);
+                  player.triggerStartledHop(-16);
+                  playAlertChime();
+                  sceneManager.triggerShake(4, 0.22);
+                  dialogueUI.triggerDialogueById('dialogue_hospital_system_startled', {
+                    onClose: () => {
+                      // Beat 2: Confused ("??" + brief thinking pause)
+                      player.setEmote('??', 'confused', 99);
+                      sceneManager.scheduleDelay(0.45, () => {
+                        dialogueUI.triggerDialogueById('dialogue_hospital_system_confused', {
+                          onClose: () => {
+                            player.setEmote('??', 'confused', 0.85);
+                            hospitalReactionLock = false;
+                            syncHudVisibility();
+                          },
+                        });
+                      });
+                    },
+                  });
+                },
+              });
+            });
+          },
+        });
+      });
+    });
+  };
+
+  const startChapter3Bootstrap = () => {
+    const starterGear = jinWooData?.initial_equipment || ['item_rusty_dagger', 'item_old_clothes'];
+    resetSessionState(
+      [
+        ...starterGear.map((id) => ({ id, quantity: 1 })),
+        { id: 'item_small_health_potion', quantity: 3 },
+      ],
+      starterGear
+    );
+
+    dailyCompleted = true;
+    chapter3Eligible = true;
+    chapter3KeyGranted = true;
+    chapter3PortalOpen = true;
+    penaltyTriggered = false;
+
+    player.gainExp(100, inventory.getEquipmentBonuses());
+    player.restoreFull();
+    allyTeam.setMode('hidden');
+    questManager.startQuest('quest_hapjeong_station');
+    questManager.completeObjective('obj_hapjeong_enter');
+
+    isModalPaused = true;
+    hudAllowed = false;
+    syncHudVisibility();
+
+    sceneManager.startBlackCaptionSequence(
+      0.55,
+      0.85,
+      0.7,
+      'Hầm Ngục Tức Thời — Ga Tàu Điện Ngầm Hapjeong',
+      () => {
+        currentScene = 'hapjeong_zone1';
+        activeMap = hapjeongZone1;
+        vfx.clear();
+        hapjeongEnemies.zone1 = createHapjeongEnemies('zone1', hapjeongZone1);
+        player.x = hapjeongZone1.spawnPoint.x;
+        player.y = hapjeongZone1.spawnPoint.y;
+        player.facing = 1;
+        player.renderScale = 1;
+        camera.snapTo(player, activeMap.width, activeMap.height);
+        isModalPaused = false;
+        hudAllowed = true;
+        syncHudVisibility();
+      },
+      () => {
+        dialogueUI.showNotification(
+          '[KHỞI ĐẦU CHƯƠNG 3] Sẵn sàng chiến đấu! Đánh thường [J]/Click · Trảm Kích [Q] · Né [Space] · Hồi máu [1]',
+          'important',
+          4200
+        );
+        dialogueUI.triggerDialogueById('dialogue_hapjeong_enter_zone1');
+      }
+    );
+  };
+
+  // Dev console helper to temporarily unlock all 3 chapters for testing
+  window.unlockAllChapters = () => {
+    unlockAllChaptersTemp();
+    charSelectUI.renderChapters(true);
+    console.info('[DEV] Đã mở khóa tạm cả 3 chương.');
+    return 3;
+  };
+
   // Start at Scene 0: Character Selection (HUD hidden)
   hud.setSystemVisible(false);
   allyTeam.setMode('hidden');
   charSelectUI.show({
-    onStart: () => {
-      gameState.hasSeenPenaltyIntro = false;
-      enterFamilyHospital();
+    onStart: (chosenChapter = 1) => {
+      if (chosenChapter === 3) {
+        startChapter3Bootstrap();
+      } else if (chosenChapter === 2) {
+        const starterGear = jinWooData?.initial_equipment || ['item_rusty_dagger', 'item_old_clothes'];
+        resetSessionState(
+          [
+            ...starterGear.map((id) => ({ id, quantity: 1 })),
+            { id: 'item_small_health_potion', quantity: 1 },
+          ],
+          starterGear
+        );
+        startHospitalChapter2({ unlockedJustNow: false });
+      } else {
+        resetSessionState();
+        enterFamilyHospital();
+      }
     },
     onSkip: () => {
-      gameState.hasSeenPenaltyIntro = false;
+      resetSessionState();
       enterDoubleDungeon();
+    },
+    onDevUnlock: () => {
+      dialogueUI.showNotification('[DEV] Đã mở khóa tạm thời Chương 1, 2 và 3!', 'important', 3000);
+    },
+    onResetProgress: () => {
+      dialogueUI.showNotification('Đã đặt lại tiến độ mở khóa chương về Chương 1.', 'important', 2800);
     },
   });
 
@@ -576,63 +941,9 @@ async function init() {
   const openAwakeningModal = () => {
     sceneManager.setRedTint(0);
     dialogueUI.showAwakeningModal(() => {
+      const ch2Unlock = unlockChapterProgress(2);
       dialogueUI.showNotificationById('system_player_activation', 4000);
-      hudAllowed = false;
-      syncHudVisibility();
-      hospitalRoom.resetNurseAtBed();
-      allyTeam.setMode('hidden');
-
-      sceneManager.startFadeOut(0.85, () => {
-        currentScene = 'hospital_room';
-        activeMap = hospitalRoom;
-        vfx.clear();
-        player.x = hospitalRoom.spawnPoint.x;
-        player.y = hospitalRoom.spawnPoint.y;
-        player.facing = 1;
-        player.restoreFull();
-        camera.snapTo(player, activeMap.width, activeMap.height);
-
-        sceneManager.startEyelidWakeIn(1.5, () => {
-          isModalPaused = false;
-          dialogueUI.triggerDialogueByEvent('hospital_wakeup', {
-            onClose: () => {
-              hospitalRoom.sendNurseToCorner();
-              dialogueUI.triggerDialogueById('dialogue_hospital_dizzy_001');
-              sceneManager.startDizzy(2.0, () => {
-                sceneManager.triggerFlash(0.8, '56, 189, 248');
-                hudAllowed = true;
-                hospitalReactionLock = true;
-                questManager.completeActiveQuest(true); // -> quest_daily_training
-                syncHudVisibility();
-                dialogueUI.triggerDialogueById('dialogue_system_001', {
-                  onClose: () => {
-                    // Beat 1: Startled ("!!" + hop/recoil)
-                    player.setEmote('!!', 'startled', 99);
-                    player.triggerStartledHop(-16);
-                    playAlertChime();
-                    sceneManager.triggerShake(4, 0.22);
-                    dialogueUI.triggerDialogueById('dialogue_hospital_system_startled', {
-                      onClose: () => {
-                        // Beat 2: Confused ("??" + brief thinking pause)
-                        player.setEmote('??', 'confused', 99);
-                        sceneManager.scheduleDelay(0.45, () => {
-                          dialogueUI.triggerDialogueById('dialogue_hospital_system_confused', {
-                            onClose: () => {
-                              player.setEmote('??', 'confused', 0.85);
-                              hospitalReactionLock = false;
-                              syncHudVisibility();
-                            },
-                          });
-                        });
-                      },
-                    });
-                  },
-                });
-              });
-            },
-          });
-        });
-      });
+      startHospitalChapter2({ unlockedJustNow: ch2Unlock.unlocked });
     });
   };
 
@@ -756,8 +1067,10 @@ async function init() {
       return;
     }
     if (toggleKey === 'KeyC') panels.toggle('status');
-    else if (toggleKey === 'KeyI') panels.toggle('inventory');
-    else if (toggleKey === 'KeyK') panels.toggle('skills');
+    else if (toggleKey === 'KeyI') {
+      hud.setInventoryAlert(false);
+      panels.toggle('inventory');
+    } else if (toggleKey === 'KeyK') panels.toggle('skills');
     else if (toggleKey === 'Escape') panels.closeAll();
   }
 
@@ -769,10 +1082,18 @@ async function init() {
     const dt = Math.min(Math.max(rawDt, 0), MAX_DT);
     const timeSec = now / 1000;
 
+    if (input.consumeDebugToggle()) {
+      debugHitboxMode = !debugHitboxMode;
+    }
+
     sceneManager.update(dt);
     vfx.update(dt);
     player.updateVisualEffects(dt, activeMap);
     handlePanelHotkeys();
+
+    if (hitStopTimer > 0) {
+      hitStopTimer = Math.max(0, hitStopTimer - dt);
+    }
 
     if (currentScene === 'desert_penalty' && penaltyIntroLock) {
       penaltyMap.update(dt, player, vfx);
@@ -785,6 +1106,12 @@ async function init() {
       hospitalCorridor.update(dt);
     } else if (currentScene === 'hospital_yard') {
       hospitalYard.update(dt);
+    } else if (
+      currentScene === 'hapjeong_zone1' ||
+      currentScene === 'hapjeong_zone2' ||
+      currentScene === 'hapjeong_boss_room'
+    ) {
+      activeMap.update?.(dt, vfx);
     }
 
     if (!isModalPaused && !sceneManager.isTransitioning() && currentScene !== 'profile' && currentScene !== 'char_select') {
@@ -865,8 +1192,14 @@ async function init() {
         if (portalReadyToEnter && input.consumeInteract()) {
           enterPrologueCave();
         }
-      } else if (currentScene !== 'street_plaza' && !player.isExercising) {
+      } else if (currentScene !== 'street_plaza' && !player.isExercising && hitStopTimer <= 0) {
         player.update(dt, input, activeMap, camera);
+
+        if (playerWaterSplashCd > 0) playerWaterSplashCd -= dt;
+        if (player.isMoving && playerWaterSplashCd <= 0 && activeMap.isNearWaterSplash?.(player.x, player.y)) {
+          playerWaterSplashCd = 0.25;
+          vfx.spawnWaterSplash(player.x, player.y + 8, 3);
+        }
 
         if (input.consumeUsePotion()) {
           if (inventory.useConsumable('item_small_health_potion', player)) {
@@ -878,16 +1211,28 @@ async function init() {
           }
         }
 
+        const hapjeongTargets =
+          currentScene === 'hapjeong_zone1'
+            ? hapjeongEnemies.zone1
+            : currentScene === 'hapjeong_zone2'
+              ? hapjeongEnemies.zone2
+              : currentScene === 'hapjeong_boss_room' && kasakaBoss.active && !kasakaBoss.dissolving
+                ? [kasakaBoss]
+                : [];
+
         if (input.consumeHeavySlash()) {
           const targetList =
             currentScene === 'prologue_cave'
               ? prologueCave.enemies
               : currentScene === 'desert_penalty'
                 ? penaltyMap.getTargetableEnemies()
-                : [];
-          const hsRes = player.performHeavySlash(targetList, vfx);
+                : hapjeongTargets;
+          const hsRes = player.performHeavySlash(targetList, vfx, activeMap);
           if (hsRes.status === 'no_mp') {
             dialogueUI.showNotificationById('system_insufficient_mp', 2500);
+          } else if (hsRes.hits > 0) {
+            hitStopTimer = hsRes.hitStop || 0.05;
+            sceneManager.triggerShake(6, 0.16);
           }
         }
 
@@ -921,6 +1266,120 @@ async function init() {
             penaltyGameOverEl?.classList.remove('hidden');
           } else if (penaltyMap.survivalTimeLeft <= 0) {
             finishPenaltySuccess();
+          }
+        } else if (currentScene === 'hapjeong_zone1' || currentScene === 'hapjeong_zone2') {
+          if (input.consumeAttack()) {
+            const atkRes = player.performComboAttack(hapjeongTargets, vfx, activeMap);
+            if (atkRes.hits > 0) {
+              hitStopTimer = atkRes.hitStop;
+              if (atkRes.critHit) sceneManager.triggerShake(4.5, 0.12);
+            }
+          }
+          const list = currentScene === 'hapjeong_zone1' ? hapjeongEnemies.zone1 : hapjeongEnemies.zone2;
+          for (const e of list) {
+            e.update(dt, player, activeMap, vfx, {
+              onDeath: (deadWolf) => awardPlayerExp(deadWolf.expReward),
+              onPlayerHit: (attacker) => sceneManager.triggerShake(attacker.isAlpha ? 9 : 5, 0.2),
+            });
+          }
+          // Soft separation among alive Lycans
+          const alive = list.filter((e) => !e.dead);
+          for (let i = 0; i < alive.length; i++) {
+            for (let j = i + 1; j < alive.length; j++) {
+              const dx = alive[j].x - alive[i].x;
+              const dy = alive[j].y - alive[i].y;
+              const d = Math.hypot(dx, dy);
+              const minD = alive[i].radius + alive[j].radius + 10;
+              if (d > 0.01 && d < minD) {
+                const push = (minD - d) * 0.45;
+                alive[i].x -= (dx / d) * push;
+                alive[i].y -= (dy / d) * push;
+                alive[j].x += (dx / d) * push;
+                alive[j].y += (dy / d) * push;
+                activeMap.resolveCollision(alive[i]);
+                activeMap.resolveCollision(alive[j]);
+              }
+            }
+          }
+          if (currentScene === 'hapjeong_zone1' && !hapjeongZone1Cleared && alive.length === 0) {
+            hapjeongZone1Cleared = true;
+            questManager.completeObjective('obj_hapjeong_zone1');
+            dialogueUI.showNotification(
+              '[Sảnh soát vé đã sạch bóng quái vật!] Tiến vào hầm dẫn xuống Sân ga (Zone 2).',
+              'success',
+              3600
+            );
+          }
+          if (currentScene === 'hapjeong_zone2' && !hapjeongAlphaDefeated) {
+            const alpha = list.find((e) => e.isAlpha);
+            if (alpha && alpha.dead) {
+              hapjeongAlphaDefeated = true;
+              questManager.completeObjective('obj_hapjeong_alpha');
+              dialogueUI.showNotification(
+                '[Đã hạ Sói Răng Thép Đầu Đàn!] Cổng vào Phòng Boss (Zone 3) đã mở!',
+                'success',
+                4000
+              );
+            }
+          }
+          if (player.hp <= 0) {
+            triggerHapjeongDefeat();
+          }
+        } else if (currentScene === 'hapjeong_boss_room') {
+          if (input.consumeAttack()) {
+            const atkRes = player.performComboAttack(hapjeongTargets, vfx, activeMap);
+            if (atkRes.hits > 0) {
+              hitStopTimer = atkRes.hitStop;
+              if (atkRes.critHit) sceneManager.triggerShake(5, 0.14);
+            }
+          }
+          if (kasakaBoss.active) {
+            kasakaBoss.update(dt, player, vfx, {
+              onShake: (mag, dur) => sceneManager.triggerShake(mag, dur),
+              onVictory: () => {
+                questManager.completeObjective('obj_hapjeong_kasaka');
+                awardPlayerExp(300);
+                player.gold += 250;
+                const venomFangDef = gameData.items?.find((it) => it.id === 'item_kasaka_venom_fang');
+                const dropSpriteUrl = venomFangDef?.icon || './assets/sprites/kasaka_venom_fang.png?v=8';
+                droppedItems.push(
+                  new DroppedItem(kasakaBoss.x, kasakaBoss.y, venomFangDef, dropSpriteUrl, {
+                    bounds: { minX: 340, maxX: 1036, minY: 330, maxY: 610 },
+                    onCollected: (drop) => {
+                      const def = drop.itemDef;
+                      inventory.addItem(def?.id || 'item_kasaka_venom_fang', 1);
+                      playLootPickupSound();
+                      vfx.spawnVenomHitParticles(player.x, player.y - 12, 16);
+                      dialogueUI.showNotification(
+                        `[ ĐÃ NHẬN VẬT PHẨM: ${def?.name_vi || 'Nanh Độc Kasaka'} (Hạng ${def?.rank || 'C'}) ]`,
+                        'success',
+                        5200,
+                        dropSpriteUrl
+                      );
+                      if (panels.activePanel === 'inventory') {
+                        panels.renderInventory();
+                      }
+                    },
+                  })
+                );
+                playAlertChime();
+                dialogueUI.showNotification(
+                  '[CHIẾN THẮNG!] Boss Kasaka đã đánh rơi Nanh Độc Kasaka trên sàn đấu!',
+                  'important',
+                  4200
+                );
+                dialogueUI.triggerDialogueById('dialogue_hapjeong_victory');
+              },
+            });
+          }
+          for (let i = droppedItems.length - 1; i >= 0; i--) {
+            droppedItems[i].update(dt, vfx);
+            if (droppedItems[i].collected) {
+              droppedItems.splice(i, 1);
+            }
+          }
+          if (player.hp <= 0) {
+            triggerHapjeongDefeat();
           }
         } else if (currentScene === 'double_dungeon') {
           allyTeam.update(
@@ -1254,12 +1713,9 @@ async function init() {
         } else if (currentScene === 'hospital_yard') {
           const nearCorridorDoor =
             !dialogueUI.isOpen() && !panels.isOpen() && hospitalYard.isNearCorridorDoor(player.x, player.y);
-          const isGoblinReady = questManager.getActiveQuestId() === 'quest_goblin_cave';
-          const nearExit =
-            isGoblinReady &&
-            !dialogueUI.isOpen() &&
-            !panels.isOpen() &&
-            hospitalYard.isNearExitDoor(player.x, player.y);
+          const nearSouthGate =
+            !dialogueUI.isOpen() && !panels.isOpen() && hospitalYard.isNearExitDoor(player.x, player.y);
+          const nearExitPortal = nearSouthGate && chapter3PortalOpen && hospitalYard.portalActive;
           const nearCivYard =
             !dialogueUI.isOpen() && !panels.isOpen()
               ? hospitalYard.getNearbyCivilian(player.x, player.y)
@@ -1270,12 +1726,40 @@ async function init() {
             if (input.consumeInteract()) {
               transitionHospitalSubmap('hospital_corridor', hospitalCorridor, hospitalCorridor.fromYardSpawn);
             }
-          } else if (nearExit) {
-            hud.setInteractPrompt(true, 'Cửa ra Chương 3: Hang động Goblin (Nhấn [F] / [E])');
-            if (input.consumeInteract() && !chapter3PromptShown) {
-              chapter3PromptShown = true;
-              dialogueUI.showNotification('Chương 3: Hang động Goblin sẽ mở ở chặng tiếp theo!', 'important', 4000);
+          } else if (nearExitPortal) {
+            hud.setInteractPrompt(true, 'Nhấn [E] hoặc [F] để bước vào Hầm Ngục Tức Thời — Ga Hapjeong');
+            if (input.consumeInteract()) {
+              hud.setInteractPrompt(false);
+              grantChapter3Unlock();
+              playAlertChime();
+              sceneManager.startBlackCaptionSequence(
+                0.9,
+                1.0,
+                0.85,
+                'Hầm Ngục Tức Thời — Ga Tàu Điện Ngầm Hapjeong',
+                () => {
+                  currentScene = 'hapjeong_zone1';
+                  activeMap = hapjeongZone1;
+                  vfx.clear();
+                  if (hapjeongEnemies.zone1.length === 0) {
+                    hapjeongEnemies.zone1 = createHapjeongEnemies('zone1', hapjeongZone1);
+                  }
+                  player.x = hapjeongZone1.spawnPoint.x;
+                  player.y = hapjeongZone1.spawnPoint.y;
+                  player.facing = 1;
+                  camera.snapTo(player, activeMap.width, activeMap.height);
+                },
+                () => {
+                  questManager.completeObjective('obj_hapjeong_enter');
+                  dialogueUI.triggerDialogueById('dialogue_hapjeong_enter_zone1');
+                }
+              );
             }
+          } else if (nearSouthGate) {
+            hud.setInteractPrompt(
+              true,
+              'Cánh cổng bệnh viện đang đóng... (Cần sử dụng Chìa Khóa Hầm Ngục Tức Thời trong Kho đồ [I])'
+            );
           } else if (nearCivYard) {
             hud.setInteractPrompt(true, `Nhấn [F] hoặc [E] để nói chuyện với ${nearCivYard.name}`);
             if (input.consumeInteract()) {
@@ -1287,6 +1771,80 @@ async function init() {
             hud.setInteractPrompt(false);
           }
         }
+      }
+    } else if (
+      currentScene === 'hapjeong_zone1' ||
+      currentScene === 'hapjeong_zone2' ||
+      currentScene === 'hapjeong_boss_room'
+    ) {
+      hud.setDailyWarning(null);
+      const zoneCleared =
+        currentScene === 'hapjeong_zone1'
+          ? true
+          : currentScene === 'hapjeong_zone2'
+            ? hapjeongAlphaDefeated
+            : kasakaBoss.defeated;
+      const nearDrop =
+        currentScene === 'hapjeong_boss_room' && !dialogueUI.isOpen() && !panels.isOpen() && !isModalPaused
+          ? droppedItems.find((d) => d.canPickup(player.x, player.y))
+          : null;
+      const nearPortal =
+        !nearDrop && !dialogueUI.isOpen() && !panels.isOpen() && !isModalPaused
+          ? activeMap.getActivePortalNear(player.x, player.y, zoneCleared)
+          : null;
+
+      if (nearDrop) {
+        hud.setInteractPrompt(
+          true,
+          `Nhấn [E] để nhặt [ ${nearDrop.itemDef?.name_vi || 'Nanh Độc Kasaka'} ]`
+        );
+        if (input.consumeInteract()) {
+          hud.setInteractPrompt(false);
+          nearDrop.startMagnet(player);
+        }
+      } else if (nearPortal) {
+        hud.setInteractPrompt(true, `Nhấn [E] hoặc [F] — ${nearPortal.label}`);
+        if (input.consumeInteract()) {
+          if (nearPortal.id === 'to_zone2') {
+            enterHapjeongZone('hapjeong_zone2', hapjeongZone2);
+          } else if (nearPortal.id === 'back_to_zone1') {
+            enterHapjeongZone('hapjeong_zone1', hapjeongZone1, {
+              x: Math.round(hapjeongZone1.width * 0.5),
+              y: Math.round(hapjeongZone1.height * 0.24),
+            });
+          } else if (nearPortal.id === 'to_boss_room') {
+            enterHapjeongZone('hapjeong_boss_room', hapjeongZone3, null, () => {
+              if (!hapjeongBossIntroPlayed) {
+                hapjeongBossIntroPlayed = true;
+                sceneManager.triggerShake(10, 0.45);
+                dialogueUI.triggerDialogueById('dialogue_hapjeong_boss_intro');
+              }
+            });
+          } else if (nearPortal.id === 'exit_hapjeong') {
+            droppedItems = [];
+            inventory.removeItem('item_hapjeong_key', 1);
+            hospitalYard.portalActive = false;
+            chapter3PortalOpen = false;
+            sceneManager.startFadeOut(0.75, () => {
+              currentScene = 'hospital_yard';
+              activeMap = hospitalYard;
+              vfx.clear();
+              player.x = hospitalYard.exitDoor.x;
+              player.y = hospitalYard.exitDoor.y - 52;
+              player.restoreFull();
+              camera.snapTo(player, activeMap.width, activeMap.height);
+              sceneManager.startFadeIn(0.75, () => {
+                dialogueUI.showNotification(
+                  'Hoàn thành Hầm Ngục Tức Thời — Ga Hapjeong!',
+                  'success',
+                  4200
+                );
+              });
+            });
+          }
+        }
+      } else {
+        hud.setInteractPrompt(false);
       }
     } else if (currentScene === 'desert_penalty') {
       hud.setInteractPrompt(false);
@@ -1306,17 +1864,49 @@ async function init() {
       ctx.save();
       ctx.translate(shake.x, shake.y);
 
-      activeMap.renderFloor(ctx, camera, timeSec);
+      const hapjeongClearedFlag =
+        currentScene === 'hapjeong_zone1'
+          ? true
+          : currentScene === 'hapjeong_zone2'
+            ? hapjeongAlphaDefeated
+            : kasakaBoss.defeated;
+      activeMap.renderFloor(ctx, camera, timeSec, hapjeongClearedFlag);
+      vfx.renderFloor(ctx, camera);
 
       if (currentScene === 'double_dungeon' && boss.active) {
         boss.renderFloorTelegraphs(ctx, camera);
+      } else if (currentScene === 'hapjeong_zone1' || currentScene === 'hapjeong_zone2') {
+        const list = currentScene === 'hapjeong_zone1' ? hapjeongEnemies.zone1 : hapjeongEnemies.zone2;
+        for (const e of list) e.renderFloorTelegraph(ctx, camera);
+      } else if (currentScene === 'hapjeong_boss_room' && kasakaBoss.active) {
+        kasakaBoss.renderFloorTelegraphs(ctx, camera, timeSec);
       }
+
+      const hapjeongEnemyRenderables =
+        currentScene === 'hapjeong_zone1' || currentScene === 'hapjeong_zone2'
+          ? (currentScene === 'hapjeong_zone1' ? hapjeongEnemies.zone1 : hapjeongEnemies.zone2)
+              .filter((e) => !e.dead)
+              .map((e) => ({ baseY: e.y + 12, draw: (c, cam, t) => e.draw(c, cam, t) }))
+          : [];
+
+      const droppedRenderables =
+        currentScene === 'hapjeong_boss_room'
+          ? droppedItems
+              .filter((d) => !d.collected)
+              .map((d) => ({
+                baseY: d.y + 8,
+                draw: (c, cam, t) => d.draw(c, cam, t, d.canPickup(player.x, player.y)),
+              }))
+          : [];
 
       const renderables = [
         ...activeMap.getYSortRenderables(
           currentScene === 'double_dungeon' ? Math.max(boss.getEyeGlow(), altarEyeFlare) : 0
         ),
         ...(currentScene === 'double_dungeon' && boss.active ? boss.getYSortRenderables() : []),
+        ...(currentScene === 'hapjeong_boss_room' && kasakaBoss.active ? kasakaBoss.getYSortRenderables() : []),
+        ...hapjeongEnemyRenderables,
+        ...droppedRenderables,
         ...allyTeam.getYSortRenderables(),
         { baseY: player.y + 12, draw: (c, cam) => player.render(c, cam) },
       ];
@@ -1333,6 +1923,10 @@ async function init() {
 
       vfx.render(ctx, camera);
 
+      if (debugHitboxMode && typeof activeMap.renderDebugOverlay === 'function') {
+        activeMap.renderDebugOverlay(ctx, camera, input.getMouseWorld(camera));
+      }
+
       ctx.restore();
     }
 
@@ -1340,8 +1934,14 @@ async function init() {
 
     hud.update(player);
     hud.updatePotionSlot(inventory.items.get('item_small_health_potion') || 0);
+    const activeHudBoss =
+      currentScene === 'double_dungeon'
+        ? boss
+        : currentScene === 'hapjeong_boss_room'
+          ? kasakaBoss
+          : null;
     hud.updateBoss(
-      currentScene === 'double_dungeon' && !dialogueUI.isOpen() && !isModalPaused ? boss : null
+      activeHudBoss && !dialogueUI.isOpen() && !isModalPaused ? activeHudBoss : null
     );
     requestAnimationFrame(gameLoop);
   }

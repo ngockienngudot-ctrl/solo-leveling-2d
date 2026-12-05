@@ -13,6 +13,11 @@ export class VFXManager {
     this.debris = [];
     this.lightnings = [];
     this.crescents = [];
+    this.levelPillars = [];
+    this.clawSlashes = [];
+    this.shockwaves = [];
+    this.waterRipples = [];
+    this.slitherTrails = [];
   }
 
   clear() {
@@ -25,6 +30,11 @@ export class VFXManager {
     this.debris = [];
     this.lightnings = [];
     this.crescents = [];
+    this.levelPillars = [];
+    this.clawSlashes = [];
+    this.shockwaves = [];
+    this.waterRipples = [];
+    this.slitherTrails = [];
   }
 
   spawnCeilingDebris(x, y, count = 6) {
@@ -220,16 +230,221 @@ export class VFXManager {
     });
   }
 
-  spawnFloatingText(x, y, text, color = '#f8fafc') {
+  spawnFloatingText(x, y, text, color = '#f8fafc', fontSize = 13) {
     this.floatingTexts.push({
       x: x + (Math.random() - 0.5) * 12,
       y,
       vy: -42,
       text,
       color,
-      life: 0.75,
-      maxLife: 0.75,
+      fontSize,
+      life: 0.78,
+      maxLife: 0.78,
     });
+  }
+
+  spawnLevelUpPillar(x, y) {
+    this.levelPillars.push({ x, y, life: 1.15, maxLife: 1.15 });
+    for (let i = 0; i < 22; i++) {
+      const life = 0.7 + Math.random() * 0.45;
+      this.particles.push({
+        kind: 'square',
+        x: x + (Math.random() - 0.5) * 44,
+        y: y + (Math.random() - 0.5) * 18,
+        vx: (Math.random() - 0.5) * 26,
+        vy: -(85 + Math.random() * 110),
+        size: i % 3 === 0 ? 5 : 3,
+        color: i % 2 === 0 ? '#38bdf8' : '#fde047',
+        life,
+        maxLife: life,
+      });
+    }
+    this.spawnFloatingText(x, y - 48, 'LEVEL UP!', '#fde047', 20);
+  }
+
+  spawnClawSlash(x, y, angle, color = '#ef4444') {
+    this.clawSlashes.push({
+      x,
+      y,
+      angle,
+      color,
+      life: 0.22,
+      maxLife: 0.22,
+    });
+  }
+
+  spawnFangBite(x, y, angle, color = '#38bdf8') {
+    this.slashes.push({
+      x: x + Math.cos(angle) * 14,
+      y: y + Math.sin(angle) * 14,
+      angle: angle - 0.55,
+      color: '#e0f2fe',
+      accent: color,
+      radius: 44,
+      life: 0.24,
+      maxLife: 0.24,
+      arcSpan: 1.2,
+    });
+    this.slashes.push({
+      x: x + Math.cos(angle) * 14,
+      y: y + Math.sin(angle) * 14,
+      angle: angle + 0.55,
+      color: '#e0f2fe',
+      accent: color,
+      radius: 44,
+      life: 0.24,
+      maxLife: 0.24,
+      arcSpan: 1.2,
+    });
+  }
+
+  spawnTailWhipArc(x, y, startAngle = 0, radius = 175) {
+    this.slashes.push({
+      x,
+      y,
+      angle: startAngle,
+      color: '#f8fafc',
+      accent: '#38bdf8',
+      radius,
+      life: 0.34,
+      maxLife: 0.34,
+      arcSpan: Math.PI * 1.45,
+    });
+    this.slashes.push({
+      x,
+      y,
+      angle: startAngle + 0.2,
+      color: '#bae6fd',
+      accent: '#06b6d4',
+      radius: Math.round(radius * 0.78),
+      life: 0.32,
+      maxLife: 0.32,
+      arcSpan: Math.PI * 1.35,
+    });
+  }
+
+  spawnPixelShockwave(x, y, maxRadius, primary = '#38bdf8', secondary = '#a855f7') {
+    this.shockwaves.push({
+      x,
+      y,
+      maxRadius,
+      primary,
+      secondary,
+      life: 0.42,
+      maxLife: 0.42,
+    });
+  }
+
+  spawnWaterRipple(x, y, maxRadius = 24) {
+    this.waterRipples.push({
+      x,
+      y,
+      maxRadius,
+      life: 0.65,
+      maxLife: 0.65,
+    });
+  }
+
+  spawnWaterSplash(x, y, count = 4) {
+    this.spawnGravityDebris(x, y, ['#e0f2fe', '#7dd3fc', '#38bdf8'], count);
+  }
+
+  spawnVenomGather(x, y, count = 6) {
+    const colors = ['#a855f7', '#84cc16', '#c084fc', '#4ade80'];
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 36 + Math.random() * 24;
+      const life = 0.28 + Math.random() * 0.14;
+      this.particles.push({
+        kind: 'square',
+        x: x + Math.cos(ang) * dist,
+        y: y + Math.sin(ang) * dist,
+        vx: 0,
+        vy: 0,
+        targetX: x,
+        targetY: y,
+        pullSpeed: 185,
+        size: 4,
+        color: colors[i % colors.length],
+        life,
+        maxLife: life,
+      });
+    }
+  }
+
+  spawnSlitherTrail(x, y, width = 82, angle = 0) {
+    this.slitherTrails.push({
+      x,
+      y,
+      width,
+      angle,
+      life: 0.9,
+      maxLife: 0.9,
+    });
+  }
+
+  spawnSlitherDust(x, y, moveAngle = 0) {
+    const perpX = -Math.sin(moveAngle);
+    const perpY = Math.cos(moveAngle);
+    const colors = ['#64748b', '#94a3b8', '#7dd3fc', '#bae6fd'];
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 2; k++) {
+        const spread = 24 + Math.random() * 18;
+        const life = 0.34 + Math.random() * 0.18;
+        this.particles.push({
+          kind: 'gravity_pixel',
+          x: x + perpX * side * spread + (Math.random() - 0.5) * 14,
+          y: y + perpY * side * 8 + (Math.random() - 0.5) * 8,
+          vx: perpX * side * (45 + Math.random() * 55) + (Math.random() - 0.5) * 20,
+          vy: -(48 + Math.random() * 58),
+          gravity: 340,
+          groundY: y + 10 + Math.random() * 8,
+          size: k === 0 ? 4 : 3,
+          color: colors[(side > 0 ? 0 : 2) + k],
+          life,
+          maxLife: life,
+        });
+      }
+    }
+  }
+
+  spawnVenomHitParticles(x, y, count = 10) {
+    const colors = ['#2dd4bf', '#06b6d4', '#5eead4', '#a3e635'];
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 70 + Math.random() * 120;
+      const life = 0.3 + Math.random() * 0.22;
+      this.particles.push({
+        kind: 'square',
+        x: x + (Math.random() - 0.5) * 10,
+        y: y + (Math.random() - 0.5) * 10,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        size: i % 3 === 0 ? 4 : 3,
+        color: colors[i % colors.length],
+        life,
+        maxLife: life,
+      });
+    }
+  }
+
+  spawnVenomMist(x, y, count = 2) {
+    const colors = ['#38bdf8', '#a855f7', '#c084fc', '#2dd4bf'];
+    for (let i = 0; i < count; i++) {
+      const drip = i % 2 === 1;
+      const life = 0.38 + Math.random() * 0.25;
+      this.particles.push({
+        kind: 'square',
+        x: x + (Math.random() - 0.5) * 26,
+        y: y + (Math.random() - 0.5) * 18,
+        vx: (Math.random() - 0.5) * 24,
+        vy: drip ? 36 + Math.random() * 32 : -(22 + Math.random() * 24),
+        size: Math.random() > 0.5 ? 4 : 3,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        life,
+        maxLife: life,
+      });
+    }
   }
 
   update(dt) {
@@ -255,7 +470,14 @@ export class VFXManager {
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
-      if (p.gravity) {
+      if (p.targetX !== undefined && p.targetY !== undefined) {
+        const dx = p.targetX - p.x;
+        const dy = p.targetY - p.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const spd = p.pullSpeed || 160;
+        p.vx = (dx / dist) * spd;
+        p.vy = (dy / dist) * spd;
+      } else if (p.gravity) {
         p.vy += p.gravity * dt;
       }
       p.x += p.vx * dt;
@@ -267,6 +489,31 @@ export class VFXManager {
       }
       p.life -= dt;
       if (p.life <= 0) this.particles.splice(i, 1);
+    }
+
+    for (let i = this.levelPillars.length - 1; i >= 0; i--) {
+      this.levelPillars[i].life -= dt;
+      if (this.levelPillars[i].life <= 0) this.levelPillars.splice(i, 1);
+    }
+
+    for (let i = this.clawSlashes.length - 1; i >= 0; i--) {
+      this.clawSlashes[i].life -= dt;
+      if (this.clawSlashes[i].life <= 0) this.clawSlashes.splice(i, 1);
+    }
+
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      this.shockwaves[i].life -= dt;
+      if (this.shockwaves[i].life <= 0) this.shockwaves.splice(i, 1);
+    }
+
+    for (let i = this.waterRipples.length - 1; i >= 0; i--) {
+      this.waterRipples[i].life -= dt;
+      if (this.waterRipples[i].life <= 0) this.waterRipples.splice(i, 1);
+    }
+
+    for (let i = this.slitherTrails.length - 1; i >= 0; i--) {
+      this.slitherTrails[i].life -= dt;
+      if (this.slitherTrails[i].life <= 0) this.slitherTrails.splice(i, 1);
     }
 
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
@@ -327,6 +574,26 @@ export class VFXManager {
         b.y += (dy / dist) * b.speed * dt;
       }
     }
+  }
+
+  renderFloor(ctx, camera) {
+    if (this.slitherTrails.length === 0) return;
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    for (const tr of this.slitherTrails) {
+      const alpha = Math.max(0, tr.life / tr.maxLife);
+      const tx = Math.round(tr.x - camera.x);
+      const ty = Math.round(tr.y - camera.y);
+      const halfW = Math.round(tr.width * 0.45);
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.46;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(tx - halfW, ty - 4, halfW * 2, 10);
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.55)';
+      ctx.fillRect(tx - halfW + 8, ty - 2, Math.max(12, halfW * 2 - 16), 4);
+      ctx.restore();
+    }
+    ctx.imageSmoothingEnabled = prevSmooth;
   }
 
   render(ctx, camera) {
@@ -504,14 +771,92 @@ export class VFXManager {
       ctx.restore();
     }
 
-    // Floating Pixel Damage / Heal Numbers
+    // Pixel Water Ripples
+    for (const wr of this.waterRipples) {
+      const rx = Math.round(wr.x - camera.x);
+      const ry = Math.round(wr.y - camera.y);
+      const prog = 1 - wr.life / wr.maxLife;
+      const curR = 4 + prog * wr.maxRadius;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, wr.life / wr.maxLife) * 0.72;
+      ctx.fillStyle = '#bae6fd';
+      const steps = 16;
+      for (let s = 0; s < steps; s++) {
+        const a = (s / steps) * Math.PI * 2;
+        const px = Math.round((rx + Math.cos(a) * curR) / 3) * 3;
+        const py = Math.round((ry + Math.sin(a) * (curR * 0.48)) / 3) * 3;
+        ctx.fillRect(px, py, 3, 2);
+      }
+      ctx.restore();
+    }
+
+    // Concentric Pixel Shockwaves
+    for (const sw of this.shockwaves) {
+      const cx = Math.round(sw.x - camera.x);
+      const cy = Math.round(sw.y - camera.y);
+      const prog = 1 - sw.life / sw.maxLife;
+      const curR = sw.maxRadius * (0.2 + prog * 0.8);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
+      for (const [ringR, col] of [
+        [curR, sw.primary],
+        [curR * 0.78, sw.secondary],
+      ]) {
+        ctx.fillStyle = col;
+        const pts = 36;
+        for (let i = 0; i < pts; i++) {
+          const a = (i / pts) * Math.PI * 2;
+          const px = Math.round((cx + Math.cos(a) * ringR) / 4) * 4;
+          const py = Math.round((cy + Math.sin(a) * ringR * 0.72) / 4) * 4;
+          ctx.fillRect(px - 2, py - 2, 5, 5);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Pixel Claw Slashes (3 parallel diagonal streaks)
+    for (const cs of this.clawSlashes) {
+      const cx = Math.round(cs.x - camera.x);
+      const cy = Math.round(cs.y - camera.y);
+      const alpha = Math.max(0, cs.life / cs.maxLife);
+      const perp = cs.angle + Math.PI * 0.5;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      for (const lane of [-10, 0, 10]) {
+        for (let step = -18; step <= 18; step += 4) {
+          const px = Math.round((cx + Math.cos(cs.angle) * step + Math.cos(perp) * lane) / 3) * 3;
+          const py = Math.round((cy + Math.sin(cs.angle) * step + Math.sin(perp) * lane) / 3) * 3;
+          ctx.fillStyle = Math.abs(step) < 6 ? '#fecaca' : cs.color;
+          ctx.fillRect(px - 2, py - 2, 4, 4);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Level Up Glowing Cyan Light Pillar
+    for (const lp of this.levelPillars) {
+      const lx = Math.round(lp.x - camera.x);
+      const ly = Math.round(lp.y - camera.y);
+      const alpha = Math.max(0, lp.life / lp.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.78;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.fillRect(lx - 22, ly - 240, 44, 248);
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+      ctx.fillRect(lx - 10, ly - 240, 20, 248);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(lx - 26, ly - 4, 52, 8);
+      ctx.restore();
+    }
+
+    // Floating Pixel Damage / Heal / LEVEL UP Numbers
     ctx.save();
-    ctx.font = 'bold 13px "Consolas", "Courier New", monospace';
     ctx.textAlign = 'center';
     for (const ft of this.floatingTexts) {
       const tx = Math.round(ft.x - camera.x);
       const ty = Math.round(ft.y - camera.y);
       ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.font = `bold ${ft.fontSize || 13}px "Consolas", "Courier New", monospace`;
       ctx.fillStyle = '#090b10';
       ctx.fillText(ft.text, tx + 1, ty + 1);
       ctx.fillStyle = ft.color;

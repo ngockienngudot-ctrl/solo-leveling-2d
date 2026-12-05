@@ -1,7 +1,42 @@
 /**
- * System UI Panels: [C] Character Status, [I] Inventory, [K] Skill Menu,
- * and Daily Training Mini-Challenge modal.
+ * System UI Panels: [C] Character Status, [I] Split Inventory Grid + Detail,
+ * [K] Skill Menu, and Daily Training Mini-Challenge modal.
  */
+function svgPixelUri(rects) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">${rects}</svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+const PIXEL_ITEM_ICONS = {
+  item_random_gift_box: './assets/sprites/system_chest.png?v=9',
+  item_kasaka_venom_fang: './assets/sprites/kasaka_venom_fang.png?v=8',
+  item_hapjeong_key: './assets/sprites/dungeon_key.png?v=9',
+  item_rusty_dagger: svgPixelUri(
+    '<rect x="11" y="2" width="3" height="2" fill="#94a3b8"/><rect x="9" y="4" width="3" height="2" fill="#cbd5e1"/><rect x="7" y="6" width="3" height="2" fill="#94a3b8"/><rect x="5" y="8" width="3" height="2" fill="#64748b"/><rect x="4" y="7" width="1" height="4" fill="#78350f"/><rect x="3" y="10" width="3" height="2" fill="#92400e"/><rect x="2" y="12" width="2" height="2" fill="#451a03"/>'
+  ),
+  item_old_clothes: svgPixelUri(
+    '<rect x="5" y="2" width="6" height="2" fill="#475569"/><rect x="3" y="4" width="10" height="3" fill="#64748b"/><rect x="2" y="5" width="2" height="4" fill="#475569"/><rect x="12" y="5" width="2" height="4" fill="#475569"/><rect x="4" y="7" width="8" height="7" fill="#334155"/><rect x="7" y="4" width="2" height="4" fill="#1e293b"/>'
+  ),
+  item_small_health_potion: svgPixelUri(
+    '<rect x="6" y="1" width="4" height="2" fill="#b45309"/><rect x="5" y="3" width="6" height="2" fill="#e2e8f0"/><rect x="4" y="5" width="8" height="2" fill="#dc2626"/><rect x="3" y="7" width="10" height="6" fill="#ef4444"/><rect x="4" y="13" width="8" height="2" fill="#991b1b"/><rect x="5" y="8" width="2" height="3" fill="#fca5a5"/>'
+  ),
+  item_small_mana_potion: svgPixelUri(
+    '<rect x="6" y="1" width="4" height="2" fill="#b45309"/><rect x="5" y="3" width="6" height="2" fill="#e2e8f0"/><rect x="4" y="5" width="8" height="2" fill="#0284c7"/><rect x="3" y="7" width="10" height="6" fill="#38bdf8"/><rect x="4" y="13" width="8" height="2" fill="#0369a1"/><rect x="5" y="8" width="2" height="3" fill="#bae6fd"/>'
+  ),
+  item_goblin_fang: svgPixelUri(
+    '<rect x="4" y="11" width="3" height="3" fill="#e2e8f0"/><rect x="6" y="9" width="3" height="3" fill="#f8fafc"/><rect x="8" y="6" width="3" height="4" fill="#cbd5e1"/><rect x="10" y="3" width="2" height="4" fill="#f8fafc"/><rect x="11" y="2" width="1" height="2" fill="#94a3b8"/>'
+  ),
+  item_hobgoblin_axe: svgPixelUri(
+    '<rect x="7" y="2" width="2" height="12" fill="#78350f"/><rect x="3" y="2" width="5" height="5" fill="#94a3b8"/><rect x="2" y="3" width="2" height="4" fill="#e2e8f0"/><rect x="9" y="3" width="3" height="3" fill="#64748b"/>'
+  ),
+};
+
+export function getItemIconSrc(item) {
+  if (!item) return PIXEL_ITEM_ICONS.item_rusty_dagger;
+  if (item.icon) return item.icon;
+  return PIXEL_ITEM_ICONS[item.id] || PIXEL_ITEM_ICONS.item_goblin_fang;
+}
+
 export class SystemPanels {
   constructor(gameData, player, inventory, onQuestReward) {
     this.gameData = gameData;
@@ -10,7 +45,8 @@ export class SystemPanels {
     this.onQuestReward = onQuestReward;
 
     this.activePanel = null; // 'status' | 'inventory' | 'skills' | 'training' | null
-    this.activeInvTab = 'equipment';
+    this.activeInvTab = 'all';
+    this.selectedItemId = null;
 
     this.panelEls = {
       status: document.getElementById('panel-status'),
@@ -26,7 +62,8 @@ export class SystemPanels {
     this.statusDerivedEl = document.getElementById('status-derived-list');
 
     // Inventory DOM
-    this.invListEl = document.getElementById('inventory-list');
+    this.invGridEl = document.getElementById('inventory-grid');
+    this.invDetailEl = document.getElementById('inventory-detail');
     this.invTabs = document.querySelectorAll('.inv-tab');
     this.invTabs.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -62,6 +99,14 @@ export class SystemPanels {
 
   isOpen() {
     return this.activePanel !== null;
+  }
+
+  resetTraining() {
+    this.trainingCompleted = false;
+    this.trainingIndex = 0;
+    for (const ex of this.trainingExercises) {
+      ex.current = 0;
+    }
   }
 
   toggle(panelName) {
@@ -113,7 +158,11 @@ export class SystemPanels {
           <span class="attr-name">${def.name_vi || def.name}</span>
         </div>
         <div class="attr-actions">
-          <span class="attr-val">${p.stats[key]}</span>
+          <span class="attr-val">${p.stats[key]}${
+            key === 'str' && (p.equipStrBonus || 0) > 0
+              ? ` <span style="color:#34d399;font-size:11.5px">(+${p.equipStrBonus})</span>`
+              : ''
+          }</span>
           <button type="button" class="stat-plus-btn" data-stat="${key}" ${
             p.statPoints <= 0 ? 'disabled' : ''
           }>+</button>
@@ -142,52 +191,185 @@ export class SystemPanels {
     });
 
     const grouped = this.inventory.getItemsByCategory();
-    const list = grouped[this.activeInvTab] || [];
-    this.invListEl.innerHTML = '';
+    const list =
+      this.activeInvTab === 'all'
+        ? this.inventory.getAllItems()
+        : grouped[this.activeInvTab] || [];
+
+    if (!this.invGridEl || !this.invDetailEl) return;
 
     if (list.length === 0) {
-      this.invListEl.innerHTML = `<div class="empty-note">Không có vật phẩm nào trong mục này.</div>`;
+      this.selectedItemId = null;
+    } else if (!list.some((it) => it.id === this.selectedItemId)) {
+      const priority =
+        list.find((it) => it.id === 'item_random_gift_box') ||
+        list.find((it) => it.id === 'item_hapjeong_key') ||
+        list.find((it) => it.id === 'item_kasaka_venom_fang');
+      this.selectedItemId = priority ? priority.id : list[0].id;
+    }
+
+    this.invGridEl.innerHTML = '';
+    const slotCount = Math.max(12, Math.ceil(list.length / 4) * 4);
+
+    for (let i = 0; i < slotCount; i++) {
+      const item = list[i];
+      if (!item) {
+        const emptySlot = document.createElement('div');
+        emptySlot.className = 'inv-slot empty';
+        this.invGridEl.appendChild(emptySlot);
+        continue;
+      }
+
+      const slot = document.createElement('button');
+      slot.type = 'button';
+      slot.className = `inv-slot rarity-${item.rarity || 'common'} ${
+        item.isEquipped ? 'equipped' : ''
+      } ${item.id === this.selectedItemId ? 'selected' : ''}`;
+      slot.title = item.name_vi || item.name;
+      slot.setAttribute('aria-selected', item.id === this.selectedItemId ? 'true' : 'false');
+
+      slot.innerHTML = `
+        <img src="${getItemIconSrc(item)}" alt="${item.name_vi || item.name}" class="inv-slot-icon" />
+        ${item.isEquipped ? '<span class="inv-slot-eq">E</span>' : ''}
+        ${item.quantity > 1 ? `<span class="inv-slot-qty">x${item.quantity}</span>` : ''}
+      `;
+      slot.addEventListener('click', () => {
+        this.selectedItemId = item.id;
+        this.renderInventory();
+      });
+      this.invGridEl.appendChild(slot);
+    }
+
+    const selectedItem = list.find((it) => it.id === this.selectedItemId) || null;
+    this._renderItemDetail(selectedItem);
+  }
+
+  _renderItemDetail(item) {
+    if (!this.invDetailEl) return;
+    if (!item) {
+      this.invDetailEl.innerHTML = `<div class="empty-note">Chọn một vật phẩm ở bên trái để xem chi tiết & trang bị.</div>`;
       return;
     }
 
-    for (const item of list) {
-      const card = document.createElement('div');
-      card.className = `inv-item ${item.isEquipped ? 'equipped' : ''}`;
+    const rankLabel =
+      item.rank === 'Đặc biệt'
+        ? 'Đặc biệt'
+        : item.rank
+          ? `Hạng ${item.rank}`
+          : 'Hạng E';
+    const categoryLabel =
+      item.category_vi ||
+      (item.type === 'weapon'
+        ? 'Vũ khí - Dao găm'
+        : item.type === 'armor'
+          ? 'Giáp nhẹ'
+          : item.type === 'chest'
+            ? 'Hộp quà'
+            : item.type === 'key'
+              ? 'Chìa khóa Hầm ngục'
+              : item.type === 'consumable'
+                ? 'Tiêu hao'
+                : 'Nguyên liệu');
 
-      let actionHtml = '';
-      if (item.type === 'weapon' || item.type === 'armor') {
-        actionHtml = `<button type="button" class="mini-btn">${
-          item.isEquipped ? 'Tháo' : 'Trang bị'
-        }</button>`;
-      } else if (item.type === 'consumable') {
-        actionHtml = `<button type="button" class="mini-btn">Dùng</button>`;
-      }
+    const statRows = [];
+    if (item.location_vi) {
+      statRows.push(`<div class="inv-stat-line"><span>Địa điểm</span><strong>${item.location_vi}</strong></div>`);
+    }
+    if (item.stats?.attack) {
+      statRows.push(
+        `<div class="inv-stat-line"><span>Chỉ số tấn công</span><strong>+${item.stats.attack} Tấn Công (STR)</strong></div>`
+      );
+    }
+    if (item.stats?.str) {
+      statRows.push(`<div class="inv-stat-line"><span>Sức mạnh thêm</span><strong>+${item.stats.str} STR</strong></div>`);
+    }
+    if (item.stats?.defense) {
+      statRows.push(`<div class="inv-stat-line"><span>Phòng thủ</span><strong>+${item.stats.defense} DEF</strong></div>`);
+    }
+    if (item.stats?.critical_chance) {
+      statRows.push(
+        `<div class="inv-stat-line"><span>Tỷ lệ chí mạng</span><strong>+${Math.round(
+          item.stats.critical_chance * 100
+        )}% CRIT</strong></div>`
+      );
+    }
+    if (item.effect?.type === 'restore_hp') {
+      statRows.push(`<div class="inv-stat-line"><span>Hồi phục</span><strong>+${item.effect.value} HP</strong></div>`);
+    }
+    if (item.effect?.type === 'restore_mp') {
+      statRows.push(`<div class="inv-stat-line"><span>Hồi phục</span><strong>+${item.effect.value} MP</strong></div>`);
+    }
 
-      card.innerHTML = `
-        <div class="inv-item-main">
-          <div class="inv-item-title">
-            <span>${item.name_vi || item.name}</span>
-            <span class="inv-qty">x${item.quantity}</span>
-          </div>
-          <div class="inv-item-desc">${item.description}</div>
+    const effectsHtml =
+      Array.isArray(item.special_effects) && item.special_effects.length > 0
+        ? `<div class="inv-detail-effects">
+            <div class="inv-section-tag">HIỆU ỨNG ĐẶC BIỆT</div>
+            ${item.special_effects
+              .map(
+                (ef) => `
+              <div class="inv-effect-row">
+                <span class="inv-effect-badge">${ef.name}</span>
+                <span class="inv-effect-desc">${ef.desc}</span>
+              </div>`
+              )
+              .join('')}
+          </div>`
+        : '';
+
+    let actionBtnHtml = '';
+    if (item.type === 'weapon' || item.type === 'armor') {
+      actionBtnHtml = `<button type="button" class="system-btn inv-equip-btn ${
+        item.isEquipped ? 'is-equipped' : ''
+      }" data-inv-action="equip">${item.isEquipped ? '[ ĐANG TRANG BỊ ]' : '[ TRANG BỊ ]'}</button>`;
+    } else if (item.type === 'chest') {
+      actionBtnHtml = `<button type="button" class="system-btn inv-equip-btn inv-chest-btn" data-inv-action="open_chest">[ MỞ RƯƠNG ]</button>`;
+    } else if (item.type === 'key') {
+      actionBtnHtml = `<button type="button" class="system-btn inv-equip-btn inv-key-btn" data-inv-action="use_key">[ SỬ DỤNG ]</button>`;
+    } else if (item.type === 'consumable') {
+      actionBtnHtml = `<button type="button" class="system-btn inv-equip-btn" data-inv-action="use">[ SỬ DỤNG ]</button>`;
+    }
+
+    this.invDetailEl.innerHTML = `
+      <div class="inv-detail-top">
+        <div class="inv-detail-preview rarity-${item.rarity || 'common'}">
+          <img src="${getItemIconSrc(item)}" alt="${item.name_vi || item.name}" class="inv-detail-img" />
         </div>
-        ${actionHtml}
-      `;
+        <div class="inv-detail-meta">
+          <div class="inv-detail-name rarity-text-${item.rarity || 'common'}">${item.name_vi || item.name}</div>
+          <div class="inv-detail-badges">
+            <span class="inv-rank-badge rarity-${item.rarity || 'common'}">${rankLabel}</span>
+            <span class="inv-cat-badge">${categoryLabel}</span>
+          </div>
+          <div class="inv-detail-qty">Số lượng: <strong>x${item.quantity}</strong></div>
+        </div>
+      </div>
 
-      const btn = card.querySelector('.mini-btn');
-      if (btn) {
-        btn.addEventListener('click', () => {
-          if (item.type === 'consumable') {
-            this.inventory.useConsumable(item.id, this.player);
-          } else {
-            this.inventory.toggleEquip(item.id, this.player);
-          }
-          this.renderInventory();
-          if (this.activePanel === 'status') this.renderStatus();
-        });
-      }
+      ${statRows.length > 0 ? `<div class="inv-detail-stats">${statRows.join('')}</div>` : ''}
+      ${effectsHtml}
+      <div class="inv-detail-lore">"${item.description}"</div>
+      <div class="inv-detail-actions">${actionBtnHtml}</div>
+    `;
 
-      this.invListEl.appendChild(card);
+    const actionBtn = this.invDetailEl.querySelector('[data-inv-action]');
+    if (actionBtn) {
+      actionBtn.addEventListener('click', () => {
+        const act = actionBtn.dataset.invAction;
+        if (act === 'open_chest') {
+          this.onQuestReward?.onOpenChest?.(item);
+          return;
+        }
+        if (act === 'use_key') {
+          this.onQuestReward?.onUseDungeonKey?.(item);
+          return;
+        }
+        if (item.type === 'consumable') {
+          this.inventory.useConsumable(item.id, this.player);
+        } else {
+          this.inventory.toggleEquip(item.id, this.player);
+        }
+        this.renderInventory();
+        if (this.activePanel === 'status') this.renderStatus();
+      });
     }
   }
 

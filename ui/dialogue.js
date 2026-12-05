@@ -9,6 +9,7 @@ export class DialogueSystem {
     this.speakers = this._buildSpeakerMap(gameData);
 
     this.notifEl = document.getElementById('system-notification');
+    this.notifIconEl = document.getElementById('system-notification-icon');
     this.notifTextEl = document.getElementById('system-notification-text');
     this.notifTimer = null;
 
@@ -83,11 +84,20 @@ export class DialogueSystem {
     }
   }
 
-  showNotification(text, type = 'important', durationMs = 3500) {
+  showNotification(text, type = 'important', durationMs = 3500, iconSrc = null) {
     if (this.notifTimer) {
       clearTimeout(this.notifTimer);
     }
-    this.notifEl.className = `system-notification notif-${type}`;
+    this.notifEl.className = `system-notification notif-${type}${iconSrc ? ' notif-with-icon' : ''}`;
+    if (this.notifIconEl) {
+      if (iconSrc) {
+        this.notifIconEl.src = iconSrc;
+        this.notifIconEl.classList.remove('hidden');
+      } else {
+        this.notifIconEl.removeAttribute('src');
+        this.notifIconEl.classList.add('hidden');
+      }
+    }
     this.notifTextEl.textContent = text;
     this.notifEl.classList.remove('hidden');
 

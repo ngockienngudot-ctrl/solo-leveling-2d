@@ -110,7 +110,10 @@
 
       <div id="system-notification" class="system-notification hidden" role="status" aria-live="polite">
         <div class="notif-tag">[ THÔNG BÁO HỆ THỐNG ]</div>
-        <div id="system-notification-text" class="notif-text"></div>
+        <div class="notif-body">
+          <img id="system-notification-icon" class="notif-item-icon hidden" alt="" />
+          <div id="system-notification-text" class="notif-text"></div>
+        </div>
       </div>
     </div>
 
@@ -180,17 +183,21 @@
     </div>
 
     <!-- [I] Inventory Modal -->
-    <div id="panel-inventory" class="system-panel center-modal system-menu-modal hidden" role="dialog" aria-label="Túi Đồ">
+    <div id="panel-inventory" class="system-panel center-modal system-menu-modal inventory-modal hidden" role="dialog" aria-label="Túi Đồ">
       <div class="menu-header">
         <span class="menu-title">[ TÚI ĐỒ (INVENTORY) ]</span>
         <button type="button" class="close-x" data-close-panel>✕</button>
       </div>
       <div class="inv-tabs">
-        <button type="button" class="inv-tab active" data-tab="equipment">Trang bị</button>
+        <button type="button" class="inv-tab active" data-tab="all">Tất cả</button>
+        <button type="button" class="inv-tab" data-tab="equipment">Trang bị</button>
         <button type="button" class="inv-tab" data-tab="consumables">Tiêu hao</button>
         <button type="button" class="inv-tab" data-tab="materials">Nguyên liệu</button>
       </div>
-      <div id="inventory-list" class="inv-list"></div>
+      <div class="inv-split">
+        <div id="inventory-grid" class="inv-grid" role="listbox" aria-label="Danh sách vật phẩm"></div>
+        <div id="inventory-detail" class="inv-detail"></div>
+      </div>
     </div>
 
     <!-- [K] Skills Modal -->
@@ -216,6 +223,7 @@
     <!-- Scene 0: Character Selection -->
     <div id="character-select-screen" class="dossier-backdrop" role="dialog" aria-label="Chọn Thợ Săn">
       <button id="btn-charselect-skip" type="button" class="skip-prologue-btn">Bỏ qua Mở đầu</button>
+      <button id="btn-reset-progress" type="button" class="reset-progress-btn">[ Đặt lại tiến độ ]</button>
       <div class="system-panel charselect-card">
         <div class="charselect-header">
           <div class="dossier-org">[ HỆ THỐNG KHỞI TẠO ]</div>
@@ -248,6 +256,30 @@
             <div class="hunter-lock-icon">🔒</div>
             <div class="hunter-name">Thợ săn bí ẩn</div>
             <div class="hunter-lock-label">[ Khóa - Cần hoàn thành Chương 3 ]</div>
+          </div>
+        </div>
+
+        <div class="chapter-select-section">
+          <div class="chapter-select-label">[ CHỌN CHƯƠNG KHỞI ĐẦU ]</div>
+          <div id="chapter-select-grid" class="chapter-select-grid" role="radiogroup" aria-label="Chọn chương khởi đầu">
+            <button type="button" class="chapter-card selected" data-chapter="1" role="radio" aria-checked="true">
+              <span class="chapter-lock hidden" aria-hidden="true">🔒</span>
+              <span class="chapter-num">CHƯƠNG 1</span>
+              <span class="chapter-name">Hầm Ngục Kép</span>
+              <span class="chapter-sub">Mở đầu · Đột kích Hạng E</span>
+            </button>
+            <button type="button" class="chapter-card locked" data-chapter="2" role="radio" aria-checked="false" disabled>
+              <span class="chapter-lock" aria-hidden="true">🔒</span>
+              <span class="chapter-num">CHƯƠNG 2</span>
+              <span class="chapter-name">Thức Tỉnh Hệ Thống</span>
+              <span class="chapter-sub">Khóa — Hoàn thành Chương 1</span>
+            </button>
+            <button type="button" class="chapter-card locked" data-chapter="3" role="radio" aria-checked="false" disabled>
+              <span class="chapter-lock" aria-hidden="true">🔒</span>
+              <span class="chapter-num">CHƯƠNG 3</span>
+              <span class="chapter-name">Ga Hapjeong</span>
+              <span class="chapter-sub">Khóa — Hoàn thành Chương 2</span>
+            </button>
           </div>
         </div>
 
@@ -304,7 +336,7 @@
       <span class="hint-sep">·</span>
       <span><kbd>C</kbd> Chỉ số</span>
       <span class="hint-sep">·</span>
-      <span><kbd>I</kbd> Túi đồ</span>
+      <span id="hud-inv-hint" class="hud-inv-hint"><kbd>I</kbd> Túi đồ</span>
       <span class="hint-sep">·</span>
       <span><kbd>K</kbd> Kỹ năng</span>
     </div>

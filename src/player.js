@@ -85,6 +85,12 @@ export class Player {
     this.hitInvulnTimer = 0;
     this.attackCooldown = 0;
     this.slashTimer = 0;
+    this.comboStep = 0;
+    this.comboResetTimer = 0;
+    this.equipStrBonus = 0;
+    this.equippedWeaponId = null;
+    this.weaponEffects = [];
+    this.onStairs = false;
     this.afterimages = [];
     this.emote = null;
     this.startledTimer = 0;
@@ -114,13 +120,16 @@ export class Player {
     return this.expBase + (this.level - 1) * this.expIncreasePerLevel;
   }
 
-  recalculateStats(equipBonuses = { attack: 0, defense: 0, critical: 0 }) {
+  recalculateStats(equipBonuses = { attack: 0, defense: 0, critical: 0, str: 0 }) {
     const prevMaxHp = this.maxHp;
     const prevMaxMp = this.maxMp;
 
+    this.equipStrBonus = equipBonuses.str ?? 0;
+    this.equippedWeaponId = equipBonuses.weaponId ?? null;
+    this.weaponEffects = equipBonuses.specialEffects ?? [];
     const deltaVit = this.stats.vit - this.baseStats.vit;
     const deltaInt = this.stats.int - this.baseStats.int;
-    const deltaStr = this.stats.str - this.baseStats.str;
+    const deltaStr = this.stats.str + this.equipStrBonus - this.baseStats.str;
     const deltaAgi = this.stats.agi - this.baseStats.agi;
     const deltaPer = this.stats.per - this.baseStats.per;
 
@@ -200,40 +209,193 @@ export class Player {
     this.heavySlashUnlockLevel = skillData.unlock_level ?? 2;
   }
 
-  performHeavySlash(enemies = [], vfx = null) {
-    if (this.level < this.heavySlashUnlockLevel) return { status: 'locked' };
-    if (this.heavySlashCooldown > 0) return { status: 'cooldown' };
-    if (this.mp < this.heavySlashMpCost) return { status: 'no_mp' };
+  performHeavySlash(enemies = [], vfx = null, activeMap = null) {
+    if (this.level < this.heavySlashUnlockLevel) return { status: 'locked', hits: 0, hitStop: 0 };
+    if (this.heavySlashCooldown > 0) return { status: 'cooldown', hits: 0, hitStop: 0 };
+    if (this.mp < this.heavySlashMpCost) return { status: 'no_mp', hits: 0, hitStop: 0 };
 
     this.mp -= this.heavySlashMpCost;
     this.heavySlashCooldown = this.heavySlashCooldownMax;
     this.slashTimer = 0.28;
 
-    // Massive red-purple pixel slash arc
-    vfx?.spawnPixelSlash(this.x, this.y - 6, this.angle, '#f472b6', '#a855f7', 58);
-    vfx?.spawnPixelSlash(this.x, this.y - 6, this.angle, '#ef4444', '#fde047', 46);
+    // Lunge forward 32px safely through 2 collision-checked sub-steps
+    if (activeMap?.resolveCollision) {
+      const lx = Math.cos(this.angle) * 16;
+      const ly = Math.sin(this.angle) * 16;
+      for (let s = 0; s < 2; s++) {
+        this.x += lx;
+        activeMap.resolveCollision(this);
+        this.y += ly;
+        activeMap.resolveCollision(this);
+      }
+    }
 
-    const range = 120;
-    const dmg = Math.round(this.attack * this.heavySlashMultiplier);
+    // Wide cyan-blue (or Venom Fang cyan-teal) pixel Trảm Kích arc
+    const hasVenomFang = this.equippedWeaponId === 'item_kasaka_venom_fang';
+    vfx?.spawnPixelSlash(
+      this.x,
+      this.y - 6,
+      this.angle,
+      hasVenomFang ? '#99f6e4' : '#e0f2fe',
+      hasVenomFang ? '#14b8a6' : '#38bdf8',
+      68
+    );
+    vfx?.spawnPixelSlash(
+      this.x,
+      this.y - 6,
+      this.angle,
+      hasVenomFang ? '#2dd4bf' : '#38bdf8',
+      hasVenomFang ? '#06b6d4' : '#7dd3fc',
+      54
+    );
+
+    const range = 128;
     let hits = 0;
+    let critHit = false;
 
     for (const e of enemies) {
       if (e.hp <= 0) continue;
-      const dx = e.x - this.x;
-      const dy = e.y - this.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= range + (e.radius || 14)) {
-        e.hp = Math.max(0, e.hp - dmg);
-        hits += 1;
-        if (dist > 0.01) {
-          e.x += (dx / dist) * 42;
-          e.y += (dy / dist) * 42;
-        }
-        vfx?.spawnPixelSparks(e.x, e.y - 10, '#f472b6', 12, 1.3);
-        vfx?.spawnFloatingText(e.x, e.y - 34, `-${dmg}`, '#f472b6');
+      const segHit =
+        typeof e.findHitSegment === 'function' ? e.findHitSegment(this.x, this.y, range, this.angle, false) : null;
+      if (typeof e.findHitSegment === 'function' && !segHit) continue;
+
+      const hx = segHit ? segHit.seg.x : e.x;
+      const hy = segHit ? segHit.seg.y : e.y;
+      const dx = hx - this.x;
+      const dy = hy - this.y;
+      const dist = segHit ? segHit.dist : Math.hypot(dx, dy);
+      if (!segHit && dist > range + (e.radius || 14)) continue;
+
+      const isCrit = Math.random() < this.criticalChance;
+      if (isCrit || segHit?.isHead) critHit = true;
+      const headMul = segHit?.isHead ? 1.2 : 1.0;
+      const dmg = Math.max(
+        1,
+        Math.round(this.attack * this.heavySlashMultiplier * (isCrit ? 1.5 : 1) * headMul)
+      );
+      e.hp = Math.max(0, e.hp - dmg);
+      e.hitFlash = 0.16;
+      hits += 1;
+      if (!segHit && dist > 0.01) {
+        e.x += (dx / dist) * 48;
+        activeMap?.resolveCollision?.(e);
+        e.y += (dy / dist) * 48;
+        activeMap?.resolveCollision?.(e);
       }
+      if (hasVenomFang) {
+        vfx?.spawnVenomHitParticles(hx, hy - 12, 14);
+        this._applyWeaponEffects(e, vfx);
+      } else {
+        vfx?.spawnPixelSparks(hx, hy - 12, '#38bdf8', 14, 1.35);
+      }
+      const isGolden = isCrit || segHit?.isHead;
+      vfx?.spawnFloatingText(
+        hx,
+        hy - 38,
+        segHit?.isHead ? `-${dmg} ĐẦU!` : isCrit ? `-${dmg}!` : `-${dmg}`,
+        isGolden ? '#facc15' : hasVenomFang ? '#2dd4bf' : '#38bdf8',
+        isGolden ? 18 : 15
+      );
     }
-    return { status: 'ok', hits };
+    return { status: 'ok', hits, critHit, hitStop: hits > 0 ? 0.06 : 0 };
+  }
+
+  _applyWeaponEffects(enemy, vfx) {
+    if (!enemy || enemy.hp <= 0 || this.equippedWeaponId !== 'item_kasaka_venom_fang') return;
+    if (Math.random() < 0.35) {
+      enemy.paralyzeTimer = Math.max(enemy.paralyzeTimer || 0, 1.35);
+      vfx?.spawnFloatingText(enemy.x, enemy.y - 54, 'TÊ LIỆT!', '#5eead4', 12);
+    }
+    enemy.bleedTimer = 3.0;
+    enemy.bleedDps = 8;
+    if (!enemy.bleedTickCd || enemy.bleedTickCd <= 0) {
+      enemy.bleedTickCd = 0.6;
+    }
+  }
+
+  performComboAttack(enemies = [], vfx = null, activeMap = null) {
+    if (this.attackCooldown > 0) return { hits: 0, critHit: false, hitStop: 0 };
+
+    const step = this.comboStep;
+    this.attackCooldown = step === 2 ? 0.36 : 0.25;
+    this.slashTimer = 0.18;
+    this.comboStep = (this.comboStep + 1) % 3;
+    this.comboResetTimer = 0.9;
+
+    const dmgMul = [0.95, 1.1, 1.4][step];
+    const arcOffset = [0.25, -0.25, 0][step];
+    const radius = step === 2 ? 56 : 44;
+    const hasVenomFang = this.equippedWeaponId === 'item_kasaka_venom_fang';
+
+    vfx?.spawnPixelSlash(
+      this.x,
+      this.y - 6,
+      this.angle + arcOffset,
+      hasVenomFang ? '#ccfbf1' : step === 2 ? '#e0f2fe' : '#f8fafc',
+      hasVenomFang ? (step === 2 ? '#14b8a6' : '#2dd4bf') : step === 2 ? '#38bdf8' : '#7dd3fc',
+      radius
+    );
+
+    const range = step === 2 ? 84 : 70;
+    const kb = step === 2 ? 32 : 18;
+    let hits = 0;
+    let critHit = false;
+
+    for (const e of enemies) {
+      if (e.hp <= 0) continue;
+      const segHit =
+        typeof e.findHitSegment === 'function' ? e.findHitSegment(this.x, this.y, range, this.angle, true) : null;
+      if (typeof e.findHitSegment === 'function' && !segHit) continue;
+
+      const hx = segHit ? segHit.seg.x : e.x;
+      const hy = segHit ? segHit.seg.y : e.y;
+      const dx = hx - this.x;
+      const dy = hy - this.y;
+      const dist = segHit ? segHit.dist : Math.hypot(dx, dy);
+      if (!segHit) {
+        if (dist > range + (e.radius || 14)) continue;
+        let angDiff = Math.atan2(dy, dx) - this.angle;
+        while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+        while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+        if (Math.abs(angDiff) > 1.45 && dist > (e.radius || 14) + 26) continue;
+      }
+
+      const isCrit = Math.random() < this.criticalChance;
+      if (isCrit || segHit?.isHead) critHit = true;
+      const headMul = segHit?.isHead ? 1.2 : 1.0;
+      const dmg = Math.max(1, Math.round(this.attack * dmgMul * (isCrit ? 1.65 : 1) * headMul));
+      e.hp = Math.max(0, e.hp - dmg);
+      e.hitFlash = 0.16;
+      hits += 1;
+
+      if (!segHit && dist > 0.01) {
+        e.x += (dx / dist) * kb;
+        activeMap?.resolveCollision?.(e);
+        e.y += (dy / dist) * kb;
+        activeMap?.resolveCollision?.(e);
+      }
+
+      if (hasVenomFang) {
+        vfx?.spawnVenomHitParticles(hx, hy - 10, isCrit || segHit?.isHead ? 14 : 10);
+        this._applyWeaponEffects(e, vfx);
+      } else {
+        vfx?.spawnPixelSparks(hx, hy - 10, isCrit || segHit?.isHead ? '#fde047' : '#38bdf8', isCrit ? 10 : 6, 1.05);
+      }
+      const isGolden = isCrit || segHit?.isHead;
+      vfx?.spawnFloatingText(
+        hx,
+        hy - 30,
+        segHit?.isHead ? `-${dmg} ĐẦU!` : isCrit ? `-${dmg}!` : `-${dmg}`,
+        isGolden ? '#facc15' : hasVenomFang ? '#99f6e4' : '#f8fafc',
+        isGolden ? 18 : 13
+      );
+    }
+
+    return {
+      hits,
+      critHit,
+      hitStop: hits > 0 ? (critHit ? 0.055 : 0.032) : 0,
+    };
   }
 
   performWeakAttack(enemies = [], vfx = null) {
@@ -262,6 +424,39 @@ export class Player {
     this.hitInvulnTimer = 0;
     this.dashCooldown = 0;
     this.dashTimer = 0;
+  }
+
+  resetForNewSession(characterData, gameSettings, equipBonuses = null) {
+    this.level = gameSettings?.starting_level ?? characterData?.starting_level ?? 1;
+    this.exp = gameSettings?.starting_exp ?? 0;
+    this.gold = gameSettings?.starting_gold ?? 0;
+    this.statPoints = 0;
+    this.stats = { ...this.baseStats };
+
+    this.equipStrBonus = 0;
+    this.equippedWeaponId = null;
+    this.weaponEffects = [];
+    this.heavySlashCooldown = 0;
+    this.attackCooldown = 0;
+    this.slashTimer = 0;
+    this.comboStep = 0;
+    this.comboResetTimer = 0;
+    this.isMoving = false;
+    this.walkTime = 0;
+    this.isExercising = false;
+    this.exerciseBob = 0;
+    this.onStairs = false;
+    this.afterimages = [];
+    this.emote = null;
+    this.startledTimer = 0;
+    this.startledStepDx = 0;
+    this.facing = 1;
+    this.renderScale = 1;
+
+    this.recalculateStats(
+      equipBonuses || { attack: 0, defense: 0, critical: 0, str: 0, weaponId: null, specialEffects: [] }
+    );
+    this.restoreFull();
   }
 
   setEmote(text, style = 'startled', duration = 3.0) {
@@ -330,6 +525,12 @@ export class Player {
     if (this.slashTimer > 0) {
       this.slashTimer = Math.max(0, this.slashTimer - dt);
     }
+    if (this.comboResetTimer > 0) {
+      this.comboResetTimer = Math.max(0, this.comboResetTimer - dt);
+      if (this.comboResetTimer === 0) {
+        this.comboStep = 0;
+      }
+    }
 
     const move = input.getMoveVector();
     this.isMoving = move.x !== 0 || move.y !== 0;
@@ -359,7 +560,9 @@ export class Player {
       }
     }
 
-    // Compute velocity (with optional terrain slow such as desert quicksand)
+    this.onStairs = typeof dungeon.isOnStairs === 'function' ? dungeon.isOnStairs(this.x, this.y) : false;
+
+    // Compute velocity (with terrain slow on quicksand/stairs)
     let vx = 0;
     let vy = 0;
     if (this.isDashing) {
@@ -377,21 +580,26 @@ export class Player {
         typeof dungeon.getSpeedMultiplier === 'function'
           ? dungeon.getSpeedMultiplier(this.x, this.y)
           : 1;
-      vx = move.x * this.moveSpeed * speedMul;
-      vy = move.y * this.moveSpeed * speedMul;
+      const stairMul = this.onStairs ? 0.82 : 1;
+      vx = move.x * this.moveSpeed * speedMul * stairMul;
+      vy = move.y * this.moveSpeed * speedMul * stairMul;
     }
     this.vx = vx;
     this.vy = vy;
 
-    // Axis-separated movement & sliding collision + hard inner boundary clamping
-    this.x += vx * dt;
-    dungeon.resolveCollision(this);
-    this.y += vy * dt;
-    dungeon.resolveCollision(this);
-    if (typeof dungeon.getInnerBounds === 'function') {
-      const b = dungeon.getInnerBounds(this.radius);
-      this.x = Math.max(b.minX, Math.min(b.maxX, this.x));
-      this.y = Math.max(b.minY, Math.min(b.maxY, this.y));
+    // Sub-stepped axis-separated movement when dashing so player never tunnels through thin colliders
+    const subSteps = this.isDashing ? 3 : 1;
+    const subDt = dt / subSteps;
+    for (let s = 0; s < subSteps; s++) {
+      this.x += vx * subDt;
+      dungeon.resolveCollision(this);
+      this.y += vy * subDt;
+      dungeon.resolveCollision(this);
+      if (typeof dungeon.getInnerBounds === 'function') {
+        const b = dungeon.getInnerBounds(this.radius);
+        this.x = Math.max(b.minX, Math.min(b.maxX, this.x));
+        this.y = Math.max(b.minY, Math.min(b.maxY, this.y));
+      }
     }
 
     // Fade dash afterimages
@@ -486,6 +694,8 @@ export class Player {
       bobOffset -= Math.sin(sp * Math.PI) * 14;
     } else if (this.isExercising) {
       bobOffset = -Math.abs(Math.sin(this.exerciseBob * 12)) * 7;
+    } else if (this.onStairs && this.isMoving && !this.isDashing) {
+      bobOffset = Math.sin(this.walkTime * 14) * 2;
     } else if (this.isMoving && !this.isDashing) {
       bobOffset = Math.abs(Math.sin(this.walkTime * 11)) * -3.5;
     }
@@ -515,7 +725,10 @@ export class Player {
       ctx.save();
       ctx.translate(sx, sy - 4);
       ctx.rotate(this.angle);
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+      ctx.strokeStyle =
+        this.equippedWeaponId === 'item_kasaka_venom_fang'
+          ? 'rgba(45, 212, 191, 0.92)'
+          : 'rgba(226, 232, 240, 0.85)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(0, 0, 32, -0.75, 0.75);

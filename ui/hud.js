@@ -40,6 +40,7 @@ export class SystemHUD {
     this.tutorialPromptEl = document.getElementById('tutorial-prompt');
     this.dailyWarningEl = document.getElementById('daily-warning-banner');
     this.dailyWarningTextEl = document.getElementById('daily-warning-text');
+    this.invHintEl = document.getElementById('hud-inv-hint');
 
     this.objectiveNodes = new Map();
     if (openingQuest) {
@@ -117,6 +118,11 @@ export class SystemHUD {
     }
     this.dailyWarningEl.classList.toggle('urgent-fast', s < 15);
     this.dailyWarningEl.classList.remove('hidden');
+  }
+
+  setInventoryAlert(active) {
+    if (!this.invHintEl) return;
+    this.invHintEl.classList.toggle('inv-alert-pulse', Boolean(active));
   }
 
   updatePotionSlot(qty) {

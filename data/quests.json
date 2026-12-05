@@ -139,7 +139,7 @@
       "description": "Lướt nhanh theo hướng di chuyển và tránh sát thương trong thời gian ngắn.",
       "mp_cost": 0,
       "cooldown": 2.0,
-      "duration": 0.25,
+      "duration": 0.3,
       "invulnerability": true,
       "unlocked_by_default": true
     },
@@ -148,11 +148,11 @@
       "name": "Heavy Slash",
       "name_vi": "Trảm kích",
       "type": "active",
-      "description": "Thực hiện một nhát chém mạnh gây sát thương lớn.",
-      "damage_multiplier": 2.5,
+      "description": "Lao chém tầm rộng với lực bộc phát lớn.",
+      "damage_multiplier": 2.2,
       "mp_cost": 15,
       "cooldown": 5,
-      "unlock_level": 2
+      "unlock_level": 1
     },
     {
       "id": "skill_dash_strike",
@@ -193,7 +193,9 @@
       "name": "Rusty Dagger",
       "name_vi": "Dao găm gỉ",
       "type": "weapon",
+      "category_vi": "Vũ khí - Dao găm",
       "rarity": "common",
+      "rank": "E",
       "level_requirement": 1,
       "stats": {
         "attack": 3
@@ -205,7 +207,9 @@
       "name": "Old Clothes",
       "name_vi": "Quần áo cũ",
       "type": "armor",
+      "category_vi": "Giáp nhẹ",
       "rarity": "common",
+      "rank": "E",
       "level_requirement": 1,
       "stats": {
         "defense": 1
@@ -217,7 +221,9 @@
       "name": "Small Health Potion",
       "name_vi": "Bình máu nhỏ",
       "type": "consumable",
+      "category_vi": "Tiêu hao",
       "rarity": "common",
+      "rank": "E",
       "stack_limit": 20,
       "effect": {
         "type": "restore_hp",
@@ -230,7 +236,9 @@
       "name": "Small Mana Potion",
       "name_vi": "Bình mana nhỏ",
       "type": "consumable",
+      "category_vi": "Tiêu hao",
       "rarity": "common",
+      "rank": "E",
       "stack_limit": 20,
       "effect": {
         "type": "restore_mp",
@@ -243,7 +251,9 @@
       "name": "Goblin Fang",
       "name_vi": "Nanh Goblin",
       "type": "material",
+      "category_vi": "Nguyên liệu",
       "rarity": "common",
+      "rank": "E",
       "stack_limit": 99,
       "sell_price": 5,
       "description": "Nguyên liệu thu thập từ Goblin."
@@ -253,13 +263,73 @@
       "name": "Hobgoblin Axe",
       "name_vi": "Rìu Hobgoblin",
       "type": "weapon",
+      "category_vi": "Vũ khí - Rìu",
       "rarity": "uncommon",
+      "rank": "D",
       "level_requirement": 3,
       "stats": {
         "attack": 12,
         "critical_chance": 0.02
       },
       "description": "Chiếc rìu nặng có sát thương cao."
+    },
+    {
+      "id": "item_random_gift_box",
+      "name": "Random Gift Box",
+      "name_vi": "Rương Quà Ngẫu Nhiên",
+      "type": "chest",
+      "category_vi": "Hộp quà",
+      "rarity": "rare",
+      "rank": "Đặc biệt",
+      "icon": "./assets/sprites/system_chest.png?v=9",
+      "stack_limit": 10,
+      "description": "Phần thưởng hoàn thành Nhiệm vụ hàng ngày. Có chứa vật phẩm ngẫu nhiên."
+    },
+    {
+      "id": "item_hapjeong_key",
+      "name": "Instant Dungeon Key (Hapjeong)",
+      "name_vi": "Chìa Khóa Hầm Ngục Tức Thời",
+      "type": "key",
+      "category_vi": "Chìa khóa Hầm ngục",
+      "rarity": "rare",
+      "rank": "E",
+      "location_vi": "Lối vào Ga Tàu Hapjeong",
+      "icon": "./assets/sprites/dungeon_key.png?v=9",
+      "stack_limit": 1,
+      "description": "Chiếc chìa khóa cho phép tạo ra một Hầm Ngục Tức Thời tại khu vực chỉ định."
+    },
+    {
+      "id": "item_kasaka_venom_fang",
+      "name": "Kasaka's Venom Fang",
+      "name_vi": "Nanh Độc Kasaka",
+      "type": "weapon",
+      "category_vi": "Vũ khí - Dao găm",
+      "rarity": "rare",
+      "rank": "C",
+      "icon": "./assets/sprites/kasaka_venom_fang.png?v=8",
+      "level_requirement": 1,
+      "stats": {
+        "attack": 25,
+        "critical_chance": 0.06
+      },
+      "special_effects": [
+        {
+          "id": "paralyze",
+          "name": "Tê liệt",
+          "desc": "Có tỷ lệ làm chậm / khựng quái vật khi chém trúng.",
+          "chance": 0.35,
+          "duration": 1.35
+        },
+        {
+          "id": "bleed",
+          "name": "Xuất huyết",
+          "desc": "Gây sát thương độc theo thời gian.",
+          "chance": 1.0,
+          "dps": 8,
+          "duration": 3.0
+        }
+      ],
+      "description": "Chiếc nanh sắc bén của Rắn Lam Độc Kasaka, thấm đẫm nọc độc có thể làm tê liệt con mồi."
     }
   ],
 
@@ -473,6 +543,26 @@
         "gold": 100,
         "guaranteed_drops": [
           "item_hobgoblin_axe"
+        ]
+      }
+    },
+    {
+      "id": "boss_kasaka",
+      "name": "Blue Venom-Fanged Kasaka",
+      "name_vi": "Kẻ Thống Trị Đầm Lầy — Rắn Lam Độc Kasaka",
+      "rank": "C",
+      "level": 8,
+      "stats": {
+        "hp": 650,
+        "attack": 26,
+        "defense": 6,
+        "move_speed": 135
+      },
+      "rewards": {
+        "exp": 300,
+        "gold": 250,
+        "guaranteed_drops": [
+          "item_kasaka_venom_fang"
         ]
       }
     }
@@ -746,6 +836,30 @@
       "speaker_id": "npc_hunter_leader",
       "text": "Khoan đã... Phía cuối hang lại có thêm một cánh cửa đá khổng lồ! Không lẽ đây là Hầm Ngục Kép (Double Dungeon) trong truyền thuyết?! Cả nhóm, tiến vào xem thử!",
       "trigger": "prologue_hidden_gate"
+    },
+    {
+      "id": "dialogue_hapjeong_key_box",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Hộp quà ngẫu nhiên vừa mở ra một chiếc chìa khóa kỳ lạ... 'Hầm Ngục Tức Thời: Ga Hapjeong'? Một cánh cổng xanh dương vừa hiện ra ngay trước cổng bệnh viện!",
+      "trigger": "hapjeong_key_box"
+    },
+    {
+      "id": "dialogue_hapjeong_enter_zone1",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Không khí lạnh lẽo quá... Đây là Ga Tàu Điện Ngầm Hapjeong bị bỏ hoang sao? Có tiếng gầm gừ phía trước!",
+      "trigger": "hapjeong_enter_zone1"
+    },
+    {
+      "id": "dialogue_hapjeong_boss_intro",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Nước ngập khắp nơi... Khoan đã! Cái bóng khổng lồ dưới làn nước kia — Rắn Lam Độc Kasaka?!",
+      "trigger": "hapjeong_boss_intro"
+    },
+    {
+      "id": "dialogue_hapjeong_victory",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Hạ được nó rồi... Cơ thể mình mạnh hơn trước rất nhiều. Phía trên có Cổng Thoát Xanh — cuối cùng cũng có thể rời khỏi đây!",
+      "trigger": "hapjeong_victory"
     }
   ],
 
@@ -983,6 +1097,58 @@
         "description": "Người chơi bị chuyển đến khu vực phạt và phải sinh tồn."
       },
       "repeatable": true
+    },
+    {
+      "id": "quest_hapjeong_station",
+      "title": "Instant Dungeon: Hapjeong Station",
+      "title_vi": "Hầm Ngục Tức Thời — Ga Hapjeong",
+      "type": "main",
+      "chapter_id": "chapter_3",
+      "description": "Dùng Chìa Khóa Hầm Ngục Tức Thời tiến vào Ga Tàu Hapjeong bỏ hoang, tiêu diệt đàn Sói Răng Thép và hạ Boss Rắn Lam Độc Kasaka.",
+      "requirements": [
+        "quest_daily_training"
+      ],
+      "objectives": [
+        {
+          "id": "obj_hapjeong_enter",
+          "type": "reach_location",
+          "target": "hapjeong_zone1",
+          "count": 1,
+          "description": "Mở Cổng Xanh tại cổng bệnh viện và bước vào Ga Hapjeong."
+        },
+        {
+          "id": "obj_hapjeong_zone1",
+          "type": "kill",
+          "target": "lycan_zone1",
+          "count": 1,
+          "description": "Tiêu diệt đàn Sói Răng Thép tại Sảnh soát vé (Zone 1)."
+        },
+        {
+          "id": "obj_hapjeong_alpha",
+          "type": "kill",
+          "target": "lycan_alpha",
+          "count": 1,
+          "description": "Đánh bại Tiểu Boss Sói Đầu Đàn tại Sân ga (Zone 2)."
+        },
+        {
+          "id": "obj_hapjeong_kasaka",
+          "type": "kill_boss",
+          "target": "boss_kasaka",
+          "count": 1,
+          "description": "Đánh bại Boss Rắn Lam Độc Kasaka tại Phòng Boss (Zone 3)."
+        }
+      ],
+      "rewards": {
+        "exp": 300,
+        "gold": 250,
+        "items": [
+          {
+            "item_id": "item_kasaka_venom_fang",
+            "quantity": 1
+          }
+        ]
+      },
+      "next_quest": "quest_goblin_cave"
     },
     {
       "id": "quest_goblin_cave",

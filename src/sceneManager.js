@@ -1,6 +1,61 @@
 /**
- * Manages screen transitions (fade out/in, eyelid wake-up), screen shake, and damage flash.
+ * Manages screen transitions (fade out/in, eyelid wake-up), screen shake, damage flash,
+ * and sequential Chapter Unlock persistence via localStorage (`sl_unlocked_chapter`).
  */
+const CHAPTER_STORAGE_KEY = 'sl_unlocked_chapter';
+let devUnlockOverride = null;
+
+function clampChapter(num) {
+  const parsed = Number.parseInt(num, 10);
+  if (Number.isNaN(parsed)) return 1;
+  return Math.max(1, Math.min(3, parsed));
+}
+
+function readStoredChapter() {
+  try {
+    return clampChapter(localStorage.getItem(CHAPTER_STORAGE_KEY) || 1);
+  } catch {
+    return 1;
+  }
+}
+
+export function getUnlockedChapter() {
+  const stored = readStoredChapter();
+  return Math.max(stored, devUnlockOverride || 1);
+}
+
+export function unlockChapterProgress(chapterNum) {
+  const target = clampChapter(chapterNum);
+  const stored = readStoredChapter();
+  const next = Math.max(stored, target);
+  if (next > stored) {
+    try {
+      localStorage.setItem(CHAPTER_STORAGE_KEY, String(next));
+    } catch {
+      // Ignore storage quota / privacy mode errors cleanly
+    }
+  }
+  return {
+    unlocked: next > stored,
+    current: Math.max(next, devUnlockOverride || 1),
+  };
+}
+
+export function unlockAllChaptersTemp() {
+  devUnlockOverride = 3;
+  return 3;
+}
+
+export function resetChapterProgress() {
+  devUnlockOverride = null;
+  try {
+    localStorage.setItem(CHAPTER_STORAGE_KEY, '1');
+  } catch {
+    // Ignore storage restriction cleanly
+  }
+  return 1;
+}
+
 export class SceneManager {
   constructor() {
     this.fadeAlpha = 0;

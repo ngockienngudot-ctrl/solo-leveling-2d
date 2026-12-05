@@ -1,21 +1,103 @@
+import {
+  getUnlockedChapter,
+  resetChapterProgress,
+  unlockAllChaptersTemp,
+} from '../src/sceneManager.js';
+
+const CHAPTER_SUBTITLES = {
+  1: { unlocked: 'Mở đầu · Đột kích Hạng E', locked: '' },
+  2: { unlocked: 'Phòng bệnh & Nhiệm vụ ngày', locked: 'Khóa — Hoàn thành Chương 1' },
+  3: { unlocked: 'Hầm Ngục Tức Thời Hạng E', locked: 'Khóa — Hoàn thành Chương 2' },
+};
+
 /**
- * Scene 0: Character Selection screen (CHỌN THỢ SĂN) & Hunter Association Profile screen.
+ * Scene 0: Character Selection screen (CHỌN THỢ SĂN + Chọn Chương Khởi Đầu)
+ * & Hunter Association Profile screen.
  */
 export class CharacterSelectUI {
   constructor() {
     this.screenEl = document.getElementById('character-select-screen');
     this.btnStartEl = document.getElementById('btn-start-journey');
     this.btnSkipEl = document.getElementById('btn-charselect-skip');
+    this.btnResetEl = document.getElementById('btn-reset-progress');
+    this.chapterCards = Array.from(document.querySelectorAll('#chapter-select-grid .chapter-card'));
+    this.selectedChapter = 1;
+    this._onKeyDown = null;
   }
 
-  show({ onStart, onSkip }) {
+  renderChapters(autoSelectHighest = false) {
+    const unlocked = getUnlockedChapter();
+    if (autoSelectHighest || this.selectedChapter > unlocked || this.selectedChapter < 1) {
+      this.selectedChapter = unlocked;
+    }
+
+    for (const card of this.chapterCards) {
+      const ch = Number.parseInt(card.dataset.chapter || '1', 10);
+      const isLocked = ch > unlocked;
+      const isSelected = !isLocked && ch === this.selectedChapter;
+
+      card.classList.toggle('locked', isLocked);
+      card.classList.toggle('selected', isSelected);
+      card.disabled = isLocked;
+      card.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+      card.setAttribute('aria-disabled', isLocked ? 'true' : 'false');
+
+      const lockEl = card.querySelector('.chapter-lock');
+      if (lockEl) {
+        lockEl.classList.toggle('hidden', !isLocked);
+      }
+      const subEl = card.querySelector('.chapter-sub');
+      if (subEl && CHAPTER_SUBTITLES[ch]) {
+        subEl.textContent = isLocked ? CHAPTER_SUBTITLES[ch].locked : CHAPTER_SUBTITLES[ch].unlocked;
+      }
+    }
+  }
+
+  show({ onStart, onSkip, onDevUnlock, onResetProgress }) {
     if (!this.screenEl) return;
     this.screenEl.classList.remove('hidden');
+    this.renderChapters(true);
+
+    for (const card of this.chapterCards) {
+      card.onclick = () => {
+        const ch = Number.parseInt(card.dataset.chapter || '1', 10);
+        if (ch > getUnlockedChapter()) return;
+        this.selectedChapter = ch;
+        this.renderChapters(false);
+      };
+    }
+
+    if (this.btnResetEl) {
+      this.btnResetEl.onclick = () => {
+        const confirmed = window.confirm(
+          'Bạn có chắc muốn đặt lại tiến độ mở khóa chương về Chương 1?'
+        );
+        if (!confirmed) return;
+        resetChapterProgress();
+        this.renderChapters(true);
+        onResetProgress?.();
+      };
+    }
+
+    if (this._onKeyDown) {
+      window.removeEventListener('keydown', this._onKeyDown);
+    }
+    this._onKeyDown = (e) => {
+      if (this.screenEl.classList.contains('hidden')) return;
+      if (e.ctrlKey && e.shiftKey && (e.code === 'KeyU' || e.key?.toLowerCase() === 'u')) {
+        e.preventDefault();
+        unlockAllChaptersTemp();
+        this.renderChapters(true);
+        onDevUnlock?.();
+      }
+    };
+    window.addEventListener('keydown', this._onKeyDown);
 
     if (this.btnStartEl) {
       this.btnStartEl.onclick = () => {
+        const chosen = Math.min(this.selectedChapter, getUnlockedChapter());
         this.hide();
-        onStart?.();
+        onStart?.(chosen);
       };
     }
 
@@ -28,6 +110,10 @@ export class CharacterSelectUI {
   }
 
   hide() {
+    if (this._onKeyDown) {
+      window.removeEventListener('keydown', this._onKeyDown);
+      this._onKeyDown = null;
+    }
     this.screenEl?.classList.add('hidden');
   }
 }

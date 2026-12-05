@@ -283,6 +283,44 @@ export class Dungeon {
       ctx.restore();
     }
 
+    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    if (this.portalActive) {
+      const px = Math.round(ox + this.exitDoor.x);
+      const py = Math.round(oy + this.exitDoor.y - 34);
+      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      ctx.save();
+      // Stepped pixel outer glow
+      for (const [rx, ry, col] of [
+        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
+        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
+        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
+      ]) {
+        ctx.fillStyle = col;
+        for (let dy = -ry; dy <= ry; dy += 4) {
+          for (let dx = -rx; dx <= rx; dx += 4) {
+            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
+              ctx.fillRect(px + dx, py + dy, 4, 4);
+            }
+          }
+        }
+      }
+      // Rising pixel portal spire + swirling sparks
+      for (let i = 0; i < 8; i++) {
+        const lift = ((time * 38 + i * 9) % 52);
+        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
+        const sy = Math.round(py - lift);
+        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      }
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#090b10';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.restore();
+    }
+
     ctx.imageSmoothingEnabled = prevSmooth;
   }
 
@@ -412,6 +450,44 @@ export class Dungeon {
       }
     }
 
+    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    if (this.portalActive) {
+      const px = Math.round(ox + this.exitDoor.x);
+      const py = Math.round(oy + this.exitDoor.y - 34);
+      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      ctx.save();
+      // Stepped pixel outer glow
+      for (const [rx, ry, col] of [
+        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
+        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
+        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
+      ]) {
+        ctx.fillStyle = col;
+        for (let dy = -ry; dy <= ry; dy += 4) {
+          for (let dx = -rx; dx <= rx; dx += 4) {
+            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
+              ctx.fillRect(px + dx, py + dy, 4, 4);
+            }
+          }
+        }
+      }
+      // Rising pixel portal spire + swirling sparks
+      for (let i = 0; i < 8; i++) {
+        const lift = ((time * 38 + i * 9) % 52);
+        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
+        const sy = Math.round(py - lift);
+        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      }
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#090b10';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.restore();
+    }
+
     ctx.imageSmoothingEnabled = prevSmooth;
   }
 
@@ -451,6 +527,44 @@ export class Dungeon {
     }
 
     ctx.restore();
+    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    if (this.portalActive) {
+      const px = Math.round(ox + this.exitDoor.x);
+      const py = Math.round(oy + this.exitDoor.y - 34);
+      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      ctx.save();
+      // Stepped pixel outer glow
+      for (const [rx, ry, col] of [
+        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
+        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
+        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
+      ]) {
+        ctx.fillStyle = col;
+        for (let dy = -ry; dy <= ry; dy += 4) {
+          for (let dx = -rx; dx <= rx; dx += 4) {
+            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
+              ctx.fillRect(px + dx, py + dy, 4, 4);
+            }
+          }
+        }
+      }
+      // Rising pixel portal spire + swirling sparks
+      for (let i = 0; i < 8; i++) {
+        const lift = ((time * 38 + i * 9) % 52);
+        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
+        const sy = Math.round(py - lift);
+        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      }
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#090b10';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.restore();
+    }
+
     ctx.imageSmoothingEnabled = prevSmooth;
   }
 
@@ -488,6 +602,44 @@ export class Dungeon {
     }
 
     ctx.restore();
+    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    if (this.portalActive) {
+      const px = Math.round(ox + this.exitDoor.x);
+      const py = Math.round(oy + this.exitDoor.y - 34);
+      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      ctx.save();
+      // Stepped pixel outer glow
+      for (const [rx, ry, col] of [
+        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
+        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
+        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
+      ]) {
+        ctx.fillStyle = col;
+        for (let dy = -ry; dy <= ry; dy += 4) {
+          for (let dx = -rx; dx <= rx; dx += 4) {
+            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
+              ctx.fillRect(px + dx, py + dy, 4, 4);
+            }
+          }
+        }
+      }
+      // Rising pixel portal spire + swirling sparks
+      for (let i = 0; i < 8; i++) {
+        const lift = ((time * 38 + i * 9) % 52);
+        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
+        const sy = Math.round(py - lift);
+        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      }
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#090b10';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.restore();
+    }
+
     ctx.imageSmoothingEnabled = prevSmooth;
   }
 
@@ -1255,6 +1407,7 @@ export class HospitalYardMap {
     this.fromCorridorSpawn = { x: 800, y: 185 };
     this.corridorDoor = { x: 800, y: 142, w: 120, h: 30 };
     this.exitDoor = { x: 800, y: 832, w: 130, h: 36 };
+    this.portalActive = false;
 
     this.bgImage = new Image();
     this.bgLoaded = false;
@@ -1426,6 +1579,44 @@ export class HospitalYardMap {
       ctx.font = 'bold 11px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('CHẠY TỚI ĐÂY', cx, cy + 4);
+      ctx.restore();
+    }
+
+    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    if (this.portalActive) {
+      const px = Math.round(ox + this.exitDoor.x);
+      const py = Math.round(oy + this.exitDoor.y - 34);
+      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      ctx.save();
+      // Stepped pixel outer glow
+      for (const [rx, ry, col] of [
+        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
+        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
+        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
+      ]) {
+        ctx.fillStyle = col;
+        for (let dy = -ry; dy <= ry; dy += 4) {
+          for (let dx = -rx; dx <= rx; dx += 4) {
+            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
+              ctx.fillRect(px + dx, py + dy, 4, 4);
+            }
+          }
+        }
+      }
+      // Rising pixel portal spire + swirling sparks
+      for (let i = 0; i < 8; i++) {
+        const lift = ((time * 38 + i * 9) % 52);
+        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
+        const sy = Math.round(py - lift);
+        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      }
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#090b10';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
       ctx.restore();
     }
 
@@ -2041,6 +2232,44 @@ export class FamilyHospitalRoomMap {
     ctx.textAlign = 'center';
     ctx.fillText('RA PHỐ [E]', doorX, doorY - 18);
 
+    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    if (this.portalActive) {
+      const px = Math.round(ox + this.exitDoor.x);
+      const py = Math.round(oy + this.exitDoor.y - 34);
+      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      ctx.save();
+      // Stepped pixel outer glow
+      for (const [rx, ry, col] of [
+        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
+        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
+        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
+      ]) {
+        ctx.fillStyle = col;
+        for (let dy = -ry; dy <= ry; dy += 4) {
+          for (let dx = -rx; dx <= rx; dx += 4) {
+            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
+              ctx.fillRect(px + dx, py + dy, 4, 4);
+            }
+          }
+        }
+      }
+      // Rising pixel portal spire + swirling sparks
+      for (let i = 0; i < 8; i++) {
+        const lift = ((time * 38 + i * 9) % 52);
+        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
+        const sy = Math.round(py - lift);
+        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      }
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#090b10';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.restore();
+    }
+
     ctx.imageSmoothingEnabled = prevSmooth;
   }
 
@@ -2205,6 +2434,44 @@ export class StreetPlazaMap {
     ctx.fillRect(truckX - 72, truckY + 14, 16, 12);
     ctx.fillRect(truckX + 62, truckY + 14, 16, 12);
 
+    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    if (this.portalActive) {
+      const px = Math.round(ox + this.exitDoor.x);
+      const py = Math.round(oy + this.exitDoor.y - 34);
+      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      ctx.save();
+      // Stepped pixel outer glow
+      for (const [rx, ry, col] of [
+        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
+        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
+        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
+      ]) {
+        ctx.fillStyle = col;
+        for (let dy = -ry; dy <= ry; dy += 4) {
+          for (let dx = -rx; dx <= rx; dx += 4) {
+            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
+              ctx.fillRect(px + dx, py + dy, 4, 4);
+            }
+          }
+        }
+      }
+      // Rising pixel portal spire + swirling sparks
+      for (let i = 0; i < 8; i++) {
+        const lift = ((time * 38 + i * 9) % 52);
+        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
+        const sy = Math.round(py - lift);
+        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      }
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#090b10';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.restore();
+    }
+
     ctx.imageSmoothingEnabled = prevSmooth;
   }
 
@@ -2213,4 +2480,751 @@ export class StreetPlazaMap {
   }
 
   renderLighting() {}
+}
+
+/**
+ * Chapter 3 — Abandoned Hapjeong Subway Station (Instant Dungeon, 1376x768 per zone).
+ * Includes normalized 2.5D colliders, stairZones, foregroundZones (pillar upper occlusion),
+ * portals, ambient tunnel wind/flicker (Zone 1 & 2) and flowing water/drips (Zone 3),
+ * plus [F9] Hitbox Debug mode.
+ */
+export class HapjeongSubwayMap {
+  constructor(zoneId = 'zone1') {
+    this.zoneId = zoneId;
+    this.width = 1376;
+    this.height = 768;
+
+    const imgName = zoneId === 'zone3' ? 'hapjeong_boss_room.png' : `hapjeong_${zoneId}.png`;
+    this.bgImage = new Image();
+    this.bgLoaded = false;
+    this.bgImage.onload = () => {
+      this.bgLoaded = true;
+    };
+    this.bgImage.src = `./assets/maps/${imgName}?v=7`;
+
+    this.debugMouseWorld = { x: 0, y: 0 };
+    this.flickerTimer = 0;
+    this.flickerLevel = 1;
+    this.dripTimer = 0.65;
+
+    // Ambient tunnel wind streaks, dust motes, and paper/leaf scraps (Zone 1 & 2)
+    this.windStreaks = Array.from({ length: 16 }, (_, i) => ({
+      x: Math.random() * this.width,
+      y: Math.random() * this.height,
+      len: 22 + (i % 4) * 7,
+      vy: 150 + (i % 5) * 28,
+      vx: -18 + (i % 3) * 16,
+      alpha: 0.16 + (i % 3) * 0.08,
+    }));
+
+    this.dustMotes = Array.from({ length: 28 }, (_, i) => ({
+      x: Math.random() * this.width,
+      y: Math.random() * this.height,
+      vy: 28 + (i % 4) * 10,
+      vx: (Math.random() - 0.5) * 18,
+      size: i % 3 === 0 ? 3 : 2,
+    }));
+
+    this.paperScraps = Array.from({ length: 6 }, (_, i) => ({
+      x: 160 + i * 200,
+      y: Math.random() * this.height,
+      vy: 52 + i * 7,
+      phase: i * 1.4,
+    }));
+
+    // Flowing water shimmer streaks for flooded Boss Room (Zone 3)
+    this.waterStreaks = Array.from({ length: 68 }, (_, i) => ({
+      x: (i * 97) % this.width,
+      y: (i * 61) % this.height,
+      len: 14 + (i % 4) * 6,
+      speed: 24 + (i % 4) * 7,
+    }));
+
+    const defs = this._getZoneDefinitions(zoneId);
+    this.spawnPoint = {
+      x: Math.round(defs.spawn.nx * this.width),
+      y: Math.round(defs.spawn.ny * this.height),
+    };
+    this.bossSpawnPoint = defs.bossSpawn
+      ? {
+          x: Math.round(defs.bossSpawn.nx * this.width),
+          y: Math.round(defs.bossSpawn.ny * this.height),
+        }
+      : null;
+
+    this.colliders = defs.colliders.map((r) => this._toPxRect(r));
+    this.stairZones = defs.stairZones.map((r) => this._toPxRect(r));
+    this.foregroundZones = defs.foregroundZones.map((r) => ({
+      ...this._toPxRect(r),
+      baseY: Math.round((r.baseY ?? r.ny + r.nh) * this.height),
+    }));
+    this.puddleZones = defs.puddleZones.map((r) => this._toPxRect(r));
+    this.portals = defs.portals.map((p) => ({
+      ...this._toPxRect(p),
+      id: p.id,
+      targetScene: p.targetScene,
+      requiresBossClear: Boolean(p.requiresBossClear),
+      activeOnBossDefeat: Boolean(p.activeOnBossDefeat),
+      label: p.label,
+      cx: Math.round((p.nx + p.nw * 0.5) * this.width),
+      cy: Math.round((p.ny + p.nh * 0.5) * this.height),
+    }));
+  }
+
+  _toPxRect(r) {
+    return {
+      x: Math.round(r.nx * this.width),
+      y: Math.round(r.ny * this.height),
+      w: Math.round(r.nw * this.width),
+      h: Math.round(r.nh * this.height),
+    };
+  }
+
+  _getZoneDefinitions(zoneId) {
+    if (zoneId === 'zone1') {
+      return {
+        spawn: { nx: 0.5, ny: 0.9 },
+        colliders: [
+          // Outer walls & stair railings
+          { nx: 0.0, ny: 0.0, nw: 0.05, nh: 1.0 },
+          { nx: 0.95, ny: 0.0, nw: 0.05, nh: 1.0 },
+          { nx: 0.0, ny: 0.0, nw: 0.405, nh: 0.25 },
+          { nx: 0.595, ny: 0.0, nw: 0.405, nh: 0.25 },
+          { nx: 0.39, ny: 0.0, nw: 0.22, nh: 0.14 },
+          { nx: 0.0, ny: 0.87, nw: 0.422, nh: 0.13 },
+          { nx: 0.578, ny: 0.87, nw: 0.422, nh: 0.13 },
+          { nx: 0.415, ny: 0.81, nw: 0.022, nh: 0.19 },
+          { nx: 0.563, ny: 0.81, nw: 0.022, nh: 0.19 },
+          { nx: 0.4, ny: 0.97, nw: 0.2, nh: 0.04 },
+          // Broken ticket machines & turnstiles/fences
+          { nx: 0.0, ny: 0.65, nw: 0.07, nh: 0.23 },
+          { nx: 0.855, ny: 0.42, nw: 0.095, nh: 0.16 },
+          { nx: 0.12, ny: 0.44, nw: 0.065, nh: 0.13 },
+          { nx: 0.22, ny: 0.48, nw: 0.06, nh: 0.08 },
+          { nx: 0.325, ny: 0.46, nw: 0.08, nh: 0.08 },
+          { nx: 0.42, ny: 0.44, nw: 0.145, nh: 0.13 },
+          { nx: 0.565, ny: 0.49, nw: 0.1, nh: 0.09 },
+          { nx: 0.785, ny: 0.5, nw: 0.08, nh: 0.09 },
+          // Concrete pillar bases only (bottom ~30% so players walk behind pillar tops!)
+          { nx: 0.27, ny: 0.765, nw: 0.056, nh: 0.1 },
+          { nx: 0.674, ny: 0.765, nw: 0.056, nh: 0.1 },
+          { nx: 0.27, ny: 0.42, nw: 0.054, nh: 0.08 },
+          { nx: 0.674, ny: 0.42, nw: 0.054, nh: 0.08 },
+        ],
+        stairZones: [{ nx: 0.435, ny: 0.84, nw: 0.13, nh: 0.13 }],
+        foregroundZones: [
+          { nx: 0.266, ny: 0.52, nw: 0.064, nh: 0.245, baseY: 0.82 },
+          { nx: 0.67, ny: 0.52, nw: 0.064, nh: 0.245, baseY: 0.82 },
+          { nx: 0.266, ny: 0.215, nw: 0.062, nh: 0.205, baseY: 0.46 },
+          { nx: 0.67, ny: 0.215, nw: 0.062, nh: 0.205, baseY: 0.46 },
+        ],
+        puddleZones: [
+          { nx: 0.26, ny: 0.66, nw: 0.17, nh: 0.1 },
+          { nx: 0.68, ny: 0.32, nw: 0.16, nh: 0.11 },
+        ],
+        portals: [
+          {
+            id: 'to_zone2',
+            nx: 0.445,
+            ny: 0.145,
+            nw: 0.11,
+            nh: 0.11,
+            targetScene: 'hapjeong_zone2',
+            label: 'Bước vào Sân Ga (Zone 2)',
+          },
+        ],
+      };
+    }
+
+    if (zoneId === 'zone2') {
+      return {
+        spawn: { nx: 0.2, ny: 0.78 },
+        colliders: [
+          // Platform track edges blocking falling onto rail pit except bridges & north tunnel ledge
+          { nx: 0.315, ny: 0.295, nw: 0.37, nh: 0.06 },
+          { nx: 0.31, ny: 0.445, nw: 0.38, nh: 0.245 },
+          { nx: 0.31, ny: 0.855, nw: 0.38, nh: 0.145 },
+          // Outer walls, debris, and back of tunnel
+          { nx: 0.0, ny: 0.0, nw: 0.065, nh: 1.0 },
+          { nx: 0.06, ny: 0.6, nw: 0.06, nh: 0.15 },
+          { nx: 0.935, ny: 0.0, nw: 0.065, nh: 1.0 },
+          { nx: 0.86, ny: 0.85, nw: 0.14, nh: 0.15 },
+          { nx: 0.0, ny: 0.0, nw: 0.405, nh: 0.215 },
+          { nx: 0.595, ny: 0.0, nw: 0.405, nh: 0.215 },
+          { nx: 0.4, ny: 0.0, nw: 0.2, nh: 0.17 },
+          { nx: 0.0, ny: 0.96, nw: 1.0, nh: 0.04 },
+          // Pillar base colliders
+          { nx: 0.13, ny: 0.84, nw: 0.055, nh: 0.09 },
+          { nx: 0.195, ny: 0.55, nw: 0.048, nh: 0.075 },
+          { nx: 0.272, ny: 0.305, nw: 0.032, nh: 0.05 },
+          { nx: 0.815, ny: 0.84, nw: 0.055, nh: 0.09 },
+          { nx: 0.755, ny: 0.55, nw: 0.048, nh: 0.075 },
+          { nx: 0.696, ny: 0.305, nw: 0.032, nh: 0.05 },
+        ],
+        stairZones: [
+          { nx: 0.31, ny: 0.355, nw: 0.38, nh: 0.09 },
+          { nx: 0.31, ny: 0.69, nw: 0.38, nh: 0.165 },
+        ],
+        foregroundZones: [
+          { nx: 0.126, ny: 0.58, nw: 0.064, nh: 0.26, baseY: 0.89 },
+          { nx: 0.192, ny: 0.27, nw: 0.055, nh: 0.28, baseY: 0.59 },
+          { nx: 0.268, ny: 0.16, nw: 0.045, nh: 0.17, baseY: 0.37 },
+          { nx: 0.812, ny: 0.58, nw: 0.064, nh: 0.26, baseY: 0.89 },
+          { nx: 0.752, ny: 0.27, nw: 0.055, nh: 0.28, baseY: 0.59 },
+          { nx: 0.688, ny: 0.16, nw: 0.045, nh: 0.17, baseY: 0.37 },
+        ],
+        puddleZones: [
+          { nx: 0.24, ny: 0.47, nw: 0.08, nh: 0.06 },
+          { nx: 0.66, ny: 0.45, nw: 0.09, nh: 0.06 },
+          { nx: 0.86, ny: 0.66, nw: 0.08, nh: 0.16 },
+        ],
+        portals: [
+          {
+            id: 'back_to_zone1',
+            nx: 0.16,
+            ny: 0.89,
+            nw: 0.09,
+            nh: 0.07,
+            targetScene: 'hapjeong_zone1',
+            label: 'Quay lại Sảnh soát vé (Zone 1)',
+          },
+          {
+            id: 'to_boss_room',
+            nx: 0.445,
+            ny: 0.195,
+            nw: 0.11,
+            nh: 0.09,
+            targetScene: 'hapjeong_boss_room',
+            requiresBossClear: true,
+            label: 'Bước vào Phòng Boss (Zone 3)',
+          },
+        ],
+      };
+    }
+
+    // zone3: Flooded Kasaka Boss Room
+    return {
+      spawn: { nx: 0.5, ny: 0.8 },
+      bossSpawn: { nx: 0.5, ny: 0.5 },
+      colliders: [
+        { nx: 0.0, ny: 0.0, nw: 0.208, nh: 1.0 },
+        { nx: 0.798, ny: 0.0, nw: 0.202, nh: 1.0 },
+        { nx: 0.0, ny: 0.0, nw: 1.0, nh: 0.335 },
+        { nx: 0.0, ny: 0.882, nw: 1.0, nh: 0.118 },
+        { nx: 0.2, ny: 0.33, nw: 0.07, nh: 0.1 },
+        { nx: 0.73, ny: 0.33, nw: 0.07, nh: 0.1 },
+      ],
+      stairZones: [{ nx: 0.44, ny: 0.81, nw: 0.12, nh: 0.075 }],
+      foregroundZones: [],
+      puddleZones: [],
+      portals: [
+        {
+          id: 'exit_hapjeong',
+          nx: 0.45,
+          ny: 0.35,
+          nw: 0.1,
+          nh: 0.08,
+          targetScene: 'hospital_yard',
+          activeOnBossDefeat: true,
+          label: 'Cổng Thoát Xanh — Trở về Thành phố',
+        },
+      ],
+    };
+  }
+
+  getInnerBounds(r) {
+    return {
+      minX: 16 + r,
+      maxX: this.width - 16 - r,
+      minY: 16 + r,
+      maxY: this.height - 16 - r,
+    };
+  }
+
+  resolveCollision(entity) {
+    const r = entity.radius || 14;
+    const b = this.getInnerBounds(r);
+    entity.x = Math.max(b.minX, Math.min(b.maxX, entity.x));
+    entity.y = Math.max(b.minY, Math.min(b.maxY, entity.y));
+
+    for (const box of this.colliders) {
+      const nearestX = Math.max(box.x, Math.min(entity.x, box.x + box.w));
+      const nearestY = Math.max(box.y, Math.min(entity.y, box.y + box.h));
+      const dx = entity.x - nearestX;
+      const dy = entity.y - nearestY;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < r * r) {
+        if (distSq > 0.0001) {
+          const dist = Math.sqrt(distSq);
+          entity.x += (dx / dist) * (r - dist);
+          entity.y += (dy / dist) * (r - dist);
+        } else {
+          // Center inside AABB: push out toward nearest edge
+          const leftPen = entity.x - box.x;
+          const rightPen = box.x + box.w - entity.x;
+          const topPen = entity.y - box.y;
+          const botPen = box.y + box.h - entity.y;
+          const minPen = Math.min(leftPen, rightPen, topPen, botPen);
+          if (minPen === topPen) entity.y = box.y - r;
+          else if (minPen === botPen) entity.y = box.y + box.h + r;
+          else if (minPen === leftPen) entity.x = box.x - r;
+          else entity.x = box.x + box.w + r;
+        }
+      }
+    }
+  }
+
+  isOnStairs(x, y) {
+    for (const st of this.stairZones) {
+      if (x >= st.x && x <= st.x + st.w && y >= st.y && y <= st.y + st.h) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  isNearWaterSplash(x, y) {
+    for (const pz of this.puddleZones) {
+      if (x >= pz.x && x <= pz.x + pz.w && y >= pz.y && y <= pz.y + pz.h) {
+        return true;
+      }
+    }
+    if (this.zoneId === 'zone3') {
+      // Near perimeter of the concrete island (within 32px of deep flooded water)
+      return x < 322 || x > 1062 || y < 292 || y > 646;
+    }
+    return false;
+  }
+
+  getActivePortalNear(x, y, zoneCleared = false) {
+    for (const p of this.portals) {
+      if (p.requiresBossClear && !zoneCleared) continue;
+      if (p.activeOnBossDefeat && !zoneCleared) continue;
+      if (Math.hypot(x - p.cx, y - p.cy) <= 68) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  update(dt, vfx = null) {
+    if (this.zoneId === 'zone1' || this.zoneId === 'zone2') {
+      this.flickerTimer += dt;
+      if (this.flickerTimer > 0.14) {
+        this.flickerTimer = 0;
+        const r = Math.random();
+        this.flickerLevel = r < 0.1 ? 0.45 : r < 0.25 ? 0.72 : 1.0;
+      }
+
+      for (const w of this.windStreaks) {
+        w.x += w.vx * dt;
+        w.y += w.vy * dt;
+        if (w.y > this.height + 24) {
+          w.y = -32;
+          w.x = Math.random() * this.width;
+        }
+      }
+
+      for (const d of this.dustMotes) {
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        if (d.y > this.height + 10) {
+          d.y = -10;
+          d.x = Math.random() * this.width;
+        }
+      }
+
+      for (const sc of this.paperScraps) {
+        sc.phase += dt * 4.5;
+        sc.x += Math.sin(sc.phase) * 28 * dt;
+        sc.y += sc.vy * dt;
+        if (sc.y > this.height + 12) {
+          sc.y = -14;
+          sc.x = 120 + Math.random() * (this.width - 240);
+        }
+      }
+    } else if (this.zoneId === 'zone3') {
+      for (const ws of this.waterStreaks) {
+        ws.y += ws.speed * dt;
+        if (ws.y > this.height + 10) {
+          ws.y = -20;
+        }
+      }
+
+      this.dripTimer -= dt;
+      if (this.dripTimer <= 0) {
+        this.dripTimer = 0.55 + Math.random() * 0.5;
+        // Spawn water drip ripple strictly in the flooded water outside the center concrete island
+        const onLeft = Math.random() < 0.5;
+        const rx = onLeft ? 95 + Math.random() * 175 : 1110 + Math.random() * 175;
+        const ry = 210 + Math.random() * 480;
+        vfx?.spawnWaterRipple(rx, ry, 24);
+      }
+    }
+  }
+
+  renderFloor(ctx, camera, time, zoneCleared = false) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(ox, oy, this.width, this.height);
+    }
+
+    // Zone 1-2 puddle water ripples + subtle shimmer
+    for (const pz of this.puddleZones) {
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.24)';
+      const shimmerX = Math.round(ox + pz.x + 12 + ((time * 22) % Math.max(20, pz.w - 30)));
+      const shimmerY = Math.round(oy + pz.y + pz.h * 0.45);
+      ctx.fillRect(shimmerX, shimmerY, 16, 2);
+    }
+
+    // Zone 3 flowing underground water ripples & island edge shimmer
+    if (this.zoneId === 'zone3') {
+      ctx.save();
+      for (const ws of this.waterStreaks) {
+        // Skip center concrete island so water only flows in submerged areas
+        if (ws.x > 292 && ws.x < 1094 && ws.y > 262 && ws.y < 672) continue;
+        const sx = Math.round(ox + ws.x);
+        const sy = Math.round(oy + ws.y);
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.28)';
+        ctx.fillRect(sx, sy, 2, ws.len);
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.35)';
+        ctx.fillRect(sx, sy + Math.floor(ws.len * 0.4), 2, 4);
+      }
+      // Subtle shimmering water pixels along concrete island edges
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.32)';
+      for (let i = 0; i < 14; i++) {
+        const offset = Math.round((time * 24 + i * 28) % 390);
+        ctx.fillRect(ox + 286, oy + 275 + offset, 3, 6);
+        ctx.fillRect(ox + 1096, oy + 275 + offset, 3, 6);
+      }
+      ctx.restore();
+    }
+
+    // Portal floor beacons
+    for (const p of this.portals) {
+      if (p.requiresBossClear && !zoneCleared) continue;
+      if (p.activeOnBossDefeat && !zoneCleared) continue;
+
+      const px = ox + p.cx;
+      const py = oy + p.cy;
+      const isGreenExit = Boolean(p.activeOnBossDefeat);
+      const pulse = 0.65 + Math.sin(time * 5) * 0.3;
+      const mainCol = isGreenExit ? `rgba(52, 211, 153, ${0.55 * pulse})` : `rgba(56, 189, 248, ${0.55 * pulse})`;
+      const coreCol = isGreenExit ? '#a7f3d0' : '#e0f2fe';
+
+      ctx.save();
+      ctx.fillStyle = mainCol;
+      ctx.fillRect(px - 34, py - 14, 68, 28);
+      ctx.fillStyle = coreCol;
+      ctx.fillRect(px - 20, py - 8, 40, 16);
+      for (let i = 0; i < 6; i++) {
+        const lift = (time * 32 + i * 7) % 36;
+        ctx.fillRect(px - 22 + i * 8, Math.round(py - lift), 3, 4);
+      }
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#090b10';
+      ctx.fillText(p.label, px + 1, py - 24);
+      ctx.fillStyle = isGreenExit ? '#6ee7b7' : '#7dd3fc';
+      ctx.fillText(p.label, px, py - 25);
+      ctx.restore();
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  getYSortRenderables() {
+    const items = [];
+    for (const fg of this.foregroundZones) {
+      items.push({
+        baseY: fg.baseY,
+        draw: (ctx, camera) => {
+          if (!this.bgLoaded || this.bgImage.naturalWidth === 0) return;
+          const prevSmooth = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            this.bgImage,
+            fg.x,
+            fg.y,
+            fg.w,
+            fg.h,
+            Math.round(fg.x - camera.x),
+            Math.round(fg.y - camera.y),
+            fg.w,
+            fg.h
+          );
+          ctx.imageSmoothingEnabled = prevSmooth;
+        },
+      });
+    }
+    return items;
+  }
+
+  renderLighting(ctx, camera) {
+    if (this.zoneId !== 'zone1' && this.zoneId !== 'zone2') return;
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.save();
+
+    // Subtle broken fluorescent light flicker in tunnel corners
+    if (this.flickerLevel < 0.99) {
+      ctx.fillStyle = `rgba(186, 230, 253, ${(1 - this.flickerLevel) * 0.14})`;
+      ctx.fillRect(ox + 160, oy + 72, 220, 140);
+      ctx.fillRect(ox + 960, oy + 72, 240, 150);
+    }
+
+    // Thin pixel wind streaks blowing out of the subway tunnel
+    for (const w of this.windStreaks) {
+      ctx.fillStyle = `rgba(226, 232, 240, ${w.alpha})`;
+      ctx.fillRect(Math.round(ox + w.x), Math.round(oy + w.y), 2, w.len);
+    }
+
+    // Floating dust motes
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.36)';
+    for (const d of this.dustMotes) {
+      ctx.fillRect(Math.round(ox + d.x), Math.round(oy + d.y), d.size, d.size);
+    }
+
+    // Small drifting paper scraps / dry leaves
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.52)';
+    for (const sc of this.paperScraps) {
+      ctx.fillRect(Math.round(ox + sc.x), Math.round(oy + sc.y), 4, 3);
+    }
+
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.font = 'bold 11px "Consolas", monospace';
+
+    const drawBoxes = (arr, strokeCol, fillCol, tag) => {
+      ctx.strokeStyle = strokeCol;
+      ctx.fillStyle = fillCol;
+      for (const b of arr) {
+        ctx.fillRect(ox + b.x, oy + b.y, b.w, b.h);
+        ctx.strokeRect(ox + b.x, oy + b.y, b.w, b.h);
+      }
+      if (arr.length > 0 && tag) {
+        ctx.fillStyle = strokeCol;
+        ctx.fillText(tag, ox + arr[0].x + 4, oy + arr[0].y + 13);
+      }
+    };
+
+    drawBoxes(this.colliders, '#ef4444', 'rgba(239, 68, 68, 0.18)', 'COLLIDER');
+    drawBoxes(this.stairZones, '#facc15', 'rgba(250, 204, 21, 0.22)', 'STAIR');
+    drawBoxes(this.foregroundZones, '#a855f7', 'rgba(168, 85, 247, 0.20)', 'FG_2.5D');
+    drawBoxes(this.portals, '#38bdf8', 'rgba(56, 189, 248, 0.24)', 'PORTAL');
+
+    const nx = Math.max(0, Math.min(1, mouseWorld.x / this.width));
+    const ny = Math.max(0, Math.min(1, mouseWorld.y / this.height));
+    const banner = `[DEBUG F9] ${this.zoneId.toUpperCase()} | Mouse nx=${nx.toFixed(3)}, ny=${ny.toFixed(3)} (${Math.round(mouseWorld.x)}, ${Math.round(mouseWorld.y)}) | Đỏ:Collider Vàng:Bậc Tím:CheKhuất2.5D Xanh:Portal`;
+    ctx.fillStyle = 'rgba(7, 14, 29, 0.88)';
+    ctx.fillRect(16, camera.height - 68, Math.min(camera.width - 32, 740), 26);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeRect(16, camera.height - 68, Math.min(camera.width - 32, 740), 26);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText(banner, 24, camera.height - 51);
+    ctx.restore();
+  }
+}
+
+export class DroppedItem {
+  constructor(x, y, itemDef, spriteUrl, options = {}) {
+    this.itemDef = itemDef;
+    this.startX = x;
+    this.startY = y;
+    this.x = x;
+    this.y = y;
+
+    const bounds = options.bounds || { minX: 340, maxX: 1036, minY: 330, maxY: 610 };
+    const rawLandX = x + (options.offsetX ?? 34);
+    const rawLandY = y + (options.offsetY ?? 28);
+    this.landX = Math.max(bounds.minX, Math.min(bounds.maxX, rawLandX));
+    this.landY = Math.max(bounds.minY, Math.min(bounds.maxY, rawLandY));
+
+    this.z = 0;
+    this.age = 0;
+    this.state = 'arc'; // 'arc' | 'bounce' | 'idle' | 'magnet'
+    this.stateTimer = 0;
+    this.collected = false;
+    this.magnetTarget = null;
+    this.sparkCd = 0;
+    this.onCollected = options.onCollected || null;
+
+    this.sprite = new Image();
+    this.spriteLoaded = false;
+    this.sprite.onload = () => {
+      this.spriteLoaded = true;
+    };
+    this.sprite.src = spriteUrl;
+  }
+
+  canPickup(playerX, playerY) {
+    return (
+      this.state === 'idle' &&
+      !this.collected &&
+      Math.hypot(playerX - this.x, playerY - this.y) <= 95
+    );
+  }
+
+  startMagnet(player) {
+    if (this.state !== 'idle' || this.collected) return;
+    this.state = 'magnet';
+    this.magnetTarget = player;
+  }
+
+  update(dt, vfx = null) {
+    if (this.collected) return;
+    this.age += dt;
+
+    if (this.state === 'arc') {
+      const dur = 0.55;
+      this.stateTimer += dt;
+      const t = Math.min(1, this.stateTimer / dur);
+      this.x = this.startX + (this.landX - this.startX) * t;
+      this.y = this.startY + (this.landY - this.startY) * t;
+      this.z = 4 * 68 * t * (1 - t);
+      if (t >= 1) {
+        this.state = 'bounce';
+        this.stateTimer = 0;
+        this.z = 0;
+        vfx?.spawnPixelSparks(this.x, this.y, '#2dd4bf', 8, 0.85);
+      }
+    } else if (this.state === 'bounce') {
+      const dur = 0.24;
+      this.stateTimer += dt;
+      const t = Math.min(1, this.stateTimer / dur);
+      this.z = 4 * 16 * t * (1 - t);
+      if (t >= 1) {
+        this.state = 'idle';
+        this.stateTimer = 0;
+        this.z = 8;
+        vfx?.spawnPixelSparks(this.x, this.y - 6, '#38bdf8', 10, 0.75);
+      }
+    } else if (this.state === 'idle') {
+      this.z = 10 + Math.sin(this.age * 3.4) * 5;
+      this.sparkCd -= dt;
+      if (this.sparkCd <= 0) {
+        this.sparkCd = 0.22;
+        vfx?.particles?.push({
+          kind: 'square',
+          x: this.x + (Math.random() - 0.5) * 24,
+          y: this.y - 2,
+          vx: (Math.random() - 0.5) * 8,
+          vy: -(38 + Math.random() * 28),
+          size: 3,
+          color: Math.random() > 0.45 ? '#2dd4bf' : '#7dd3fc',
+          life: 0.75,
+          maxLife: 0.75,
+        });
+      }
+    } else if (this.state === 'magnet' && this.magnetTarget) {
+      const tx = this.magnetTarget.x;
+      const ty = this.magnetTarget.y - 12;
+      const dx = tx - this.x;
+      const dy = ty - this.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 20) {
+        this.collected = true;
+        this.onCollected?.(this);
+        return;
+      }
+      const spd = 700;
+      const step = Math.min(dist, spd * dt);
+      this.x += (dx / dist) * step;
+      this.y += (dy / dist) * step;
+      this.z = Math.max(2, this.z * 0.85);
+    }
+  }
+
+  draw(ctx, camera, time = 0, isPlayerNear = false) {
+    if (this.collected) return;
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+
+    const sx = Math.round(this.x - camera.x);
+    const sy = Math.round(this.y - camera.y);
+    const itemY = Math.round(sy - this.z - 12);
+
+    // Ground pixel shadow + pulsing cyan-teal loot ring
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    ctx.fillRect(sx - 18, sy - 3, 36, 7);
+
+    if (this.state === 'idle' || this.state === 'bounce') {
+      const pulse = 0.65 + Math.sin(time * 5.2) * 0.3;
+      const steps = 16;
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2 + time * 1.4;
+        const rx = Math.round((sx + Math.cos(a) * 24) / 3) * 3;
+        const ry = Math.round((sy + Math.sin(a) * 10) / 3) * 3;
+        ctx.fillStyle = i % 2 === 0 ? `rgba(45, 212, 191, ${0.85 * pulse})` : `rgba(56, 189, 248, ${0.75 * pulse})`;
+        ctx.fillRect(rx - 1, ry - 1, 3, 3);
+      }
+
+      // Slim vertical cyan-teal loot beam
+      ctx.save();
+      ctx.globalAlpha = 0.24 * pulse;
+      ctx.fillStyle = '#06b6d4';
+      ctx.fillRect(sx - 12, sy - 236, 24, 236);
+      ctx.globalAlpha = 0.42 * pulse;
+      ctx.fillStyle = '#2dd4bf';
+      ctx.fillRect(sx - 5, sy - 236, 10, 236);
+      ctx.globalAlpha = 0.72 * pulse;
+      ctx.fillStyle = '#ccfbf1';
+      ctx.fillRect(sx - 1, sy - 236, 2, 236);
+      ctx.restore();
+    }
+
+    // Crisp weapon sprite
+    if (this.spriteLoaded && this.sprite.naturalWidth > 0) {
+      const drawW = 50;
+      const drawH = Math.max(12, Math.round(drawW * (this.sprite.naturalHeight / this.sprite.naturalWidth)));
+      ctx.save();
+      ctx.translate(sx, itemY);
+      ctx.rotate(-0.18);
+      ctx.drawImage(this.sprite, -Math.round(drawW / 2), -Math.round(drawH / 2), drawW, drawH);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#2dd4bf';
+      ctx.fillRect(sx - 14, itemY - 5, 28, 10);
+    }
+
+    // Floating System pickup label when landed & idle
+    if (this.state === 'idle') {
+      const labelText = `[ ${this.itemDef?.name_vi || 'Nanh Độc Kasaka'} ] - Nhấn [E] để nhặt`;
+      ctx.save();
+      ctx.font = 'bold 11.5px "Segoe UI", sans-serif';
+      const tw = Math.ceil(ctx.measureText(labelText).width);
+      const boxW = tw + 18;
+      const boxH = 22;
+      const bx = sx - Math.round(boxW / 2);
+      const by = itemY - 38;
+      ctx.fillStyle = 'rgba(5, 11, 24, 0.9)';
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = isPlayerNear ? '#5eead4' : '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
+      ctx.fillStyle = isPlayerNear ? '#99f6e4' : '#e0f2fe';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelText, sx, by + boxH / 2);
+      ctx.restore();
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
 }

@@ -12,6 +12,7 @@ export class InputHandler {
     this.heavySlashQueued = false;
     this.usePotionQueued = false;
     this.skipRunningQueued = false;
+    this.debugToggleQueued = false;
     this.panelToggleQueued = null;
 
     this._onKeyDown = (e) => {
@@ -22,10 +23,15 @@ export class InputHandler {
         }
       } else if ((e.code === 'KeyF' || e.code === 'KeyE') && !e.repeat) {
         this.interactQueued = true;
+      } else if (e.code === 'KeyJ' && !e.repeat) {
+        this.attackQueued = true;
       } else if (e.code === 'KeyQ' && !e.repeat) {
         this.heavySlashQueued = true;
       } else if ((e.code === 'Digit1' || e.code === 'Numpad1') && !e.repeat) {
         this.usePotionQueued = true;
+      } else if (e.code === 'F9' && !e.repeat) {
+        e.preventDefault();
+        this.debugToggleQueued = true;
       } else if (e.key === '?' && !e.repeat) {
         this.skipRunningQueued = true;
       } else if (
@@ -61,6 +67,7 @@ export class InputHandler {
       this.heavySlashQueued = false;
       this.usePotionQueued = false;
       this.skipRunningQueued = false;
+      this.debugToggleQueued = false;
       this.panelToggleQueued = null;
     };
 
@@ -133,6 +140,14 @@ export class InputHandler {
   consumeSkipRunning() {
     if (this.skipRunningQueued) {
       this.skipRunningQueued = false;
+      return true;
+    }
+    return false;
+  }
+
+  consumeDebugToggle() {
+    if (this.debugToggleQueued) {
+      this.debugToggleQueued = false;
       return true;
     }
     return false;

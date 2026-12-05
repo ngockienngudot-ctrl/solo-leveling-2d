@@ -31,6 +31,12 @@ export class QuestManager {
     return this.activeQuest?.id ?? null;
   }
 
+  reset() {
+    this.activeQuest = null;
+    this.completedQuests.clear();
+    this.objectiveState.clear();
+  }
+
   isObjectiveCompleted(objectiveId) {
     return this.objectiveState.get(objectiveId) === true;
   }

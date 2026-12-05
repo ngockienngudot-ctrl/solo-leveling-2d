@@ -25,6 +25,29 @@ export class InventoryManager {
     }
   }
 
+  resetToLoadout(itemEntries = [], equipIds = []) {
+    this.items.clear();
+    this.equipped.weapon = null;
+    this.equipped.armor = null;
+
+    for (const entry of itemEntries) {
+      if (typeof entry === 'string') {
+        this.addItem(entry, 1);
+      } else if (entry && entry.id) {
+        this.addItem(entry.id, entry.quantity ?? 1);
+      }
+    }
+    for (const id of equipIds) {
+      const def = this.catalog.get(id);
+      if (def && (def.type === 'weapon' || def.type === 'armor')) {
+        if ((this.items.get(id) || 0) <= 0) {
+          this.addItem(id, 1);
+        }
+        this.equipped[def.type] = id;
+      }
+    }
+  }
+
   addItem(itemId, quantity = 1) {
     if (!this.catalog.has(itemId) || quantity <= 0) return;
     const current = this.items.get(itemId) || 0;
@@ -45,17 +68,31 @@ export class InventoryManager {
     let attack = 0;
     let defense = 0;
     let critical = 0;
+    let str = 0;
+    let specialEffects = [];
 
     for (const slot of ['weapon', 'armor']) {
       const id = this.equipped[slot];
       if (!id) continue;
       const def = this.catalog.get(id);
-      if (!def?.stats) continue;
-      attack += def.stats.attack ?? 0;
-      defense += def.stats.defense ?? 0;
-      critical += def.stats.critical_chance ?? 0;
+      if (def?.stats) {
+        attack += def.stats.attack ?? 0;
+        defense += def.stats.defense ?? 0;
+        critical += def.stats.critical_chance ?? 0;
+        str += def.stats.str ?? 0;
+      }
+      if (slot === 'weapon' && Array.isArray(def?.special_effects)) {
+        specialEffects = def.special_effects;
+      }
     }
-    return { attack, defense, critical };
+    return {
+      attack,
+      defense,
+      critical,
+      str,
+      weaponId: this.equipped.weapon || null,
+      specialEffects,
+    };
   }
 
   toggleEquip(itemId, player) {
@@ -112,12 +149,38 @@ export class InventoryManager {
       };
       if (def.type === 'weapon' || def.type === 'armor') {
         categories.equipment.push(entry);
-      } else if (def.type === 'consumable') {
+      } else if (def.type === 'consumable' || def.type === 'chest' || def.type === 'key') {
         categories.consumables.push(entry);
       } else {
         categories.materials.push(entry);
       }
     }
     return categories;
+  }
+
+  getAllItems() {
+    const list = [];
+    for (const [id, quantity] of this.items.entries()) {
+      const def = this.catalog.get(id);
+      if (!def) continue;
+      list.push({
+        ...def,
+        quantity,
+        isEquipped: this.equipped[def.type] === id,
+      });
+    }
+    const typePriority = { chest: 4, key: 3 };
+    const rarityScore = { rare: 3, uncommon: 2, common: 1 };
+    list.sort((a, b) => {
+      const ta = typePriority[a.type] || 0;
+      const tb = typePriority[b.type] || 0;
+      if (ta !== tb) return tb - ta;
+      if (a.isEquipped !== b.isEquipped) return a.isEquipped ? -1 : 1;
+      const ra = rarityScore[a.rarity] || 0;
+      const rb = rarityScore[b.rarity] || 0;
+      if (ra !== rb) return rb - ra;
+      return (a.name_vi || a.name).localeCompare(b.name_vi || b.name);
+    });
+    return list;
   }
 }

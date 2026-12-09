@@ -8,6 +8,8 @@ const CHAPTER_SUBTITLES = {
   1: { unlocked: 'Mở đầu · Đột kích Hạng E', locked: '' },
   2: { unlocked: 'Phòng bệnh & Nhiệm vụ ngày', locked: 'Khóa — Hoàn thành Chương 1' },
   3: { unlocked: 'Hầm Ngục Tức Thời Hạng E', locked: 'Khóa — Hoàn thành Chương 2' },
+  4: { unlocked: 'Đột kích Cổng C & Phản bội', locked: 'Khóa — Hoàn thành Chương 3' },
+  5: { unlocked: 'Quán Cà Phê & Boss Cerberus', locked: 'Khóa — Hoàn thành Chương 4' },
 };
 
 /**

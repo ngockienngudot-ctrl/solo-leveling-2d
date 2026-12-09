@@ -11,6 +11,9 @@ const PIXEL_ITEM_ICONS = {
   item_random_gift_box: './assets/sprites/system_chest.png?v=9',
   item_kasaka_venom_fang: './assets/sprites/kasaka_venom_fang.png?v=8',
   item_hapjeong_key: './assets/sprites/dungeon_key.png?v=9',
+  item_demon_castle_key: './assets/sprites/demon_castle_key.png?v=16',
+  item_demon_castle_entry_key: './assets/sprites/demon_castle_key.png?v=16',
+  item_gatekeeper_necklace: './assets/sprites/gatekeeper_necklace.png?v=16',
   item_rusty_dagger: svgPixelUri(
     '<rect x="11" y="2" width="3" height="2" fill="#94a3b8"/><rect x="9" y="4" width="3" height="2" fill="#cbd5e1"/><rect x="7" y="6" width="3" height="2" fill="#94a3b8"/><rect x="5" y="8" width="3" height="2" fill="#64748b"/><rect x="4" y="7" width="1" height="4" fill="#78350f"/><rect x="3" y="10" width="3" height="2" fill="#92400e"/><rect x="2" y="12" width="2" height="2" fill="#451a03"/>'
   ),
@@ -148,8 +151,14 @@ export class SystemPanels {
 
     const statDefs = this.gameData.stats || {};
     this.statusListEl.innerHTML = '';
+    const bonusMap = {
+      str: p.equipStrBonus || 0,
+      agi: p.equipAgiBonus || 0,
+      per: p.equipPerBonus || 0,
+    };
     for (const key of ['str', 'vit', 'agi', 'int', 'per']) {
       const def = statDefs[key] || { name: key.toUpperCase(), name_vi: key.toUpperCase() };
+      const bonus = bonusMap[key] || 0;
       const row = document.createElement('div');
       row.className = 'attr-row';
       row.innerHTML = `
@@ -159,8 +168,8 @@ export class SystemPanels {
         </div>
         <div class="attr-actions">
           <span class="attr-val">${p.stats[key]}${
-            key === 'str' && (p.equipStrBonus || 0) > 0
-              ? ` <span style="color:#34d399;font-size:11.5px">(+${p.equipStrBonus})</span>`
+            bonus > 0
+              ? ` <span style="color:#34d399;font-size:11.5px">(+${bonus})</span>`
               : ''
           }</span>
           <button type="button" class="stat-plus-btn" data-stat="${key}" ${
@@ -182,6 +191,7 @@ export class SystemPanels {
       <div><span>Tấn công</span><strong>${p.attack}</strong></div>
       <div><span>Phòng thủ</span><strong>${p.defense}</strong></div>
       <div><span>Tỷ lệ chí mạng</span><strong>${(p.criticalChance * 100).toFixed(1)}%</strong></div>
+      <div><span>Tốc độ chạy</span><strong>${Math.round(p.moveSpeed)}</strong></div>
     `;
   }
 
@@ -202,6 +212,8 @@ export class SystemPanels {
       this.selectedItemId = null;
     } else if (!list.some((it) => it.id === this.selectedItemId)) {
       const priority =
+        list.find((it) => it.id === 'item_demon_castle_key') ||
+        list.find((it) => it.id === 'item_gatekeeper_necklace') ||
         list.find((it) => it.id === 'item_random_gift_box') ||
         list.find((it) => it.id === 'item_hapjeong_key') ||
         list.find((it) => it.id === 'item_kasaka_venom_fang');
@@ -263,13 +275,15 @@ export class SystemPanels {
         ? 'Vũ khí - Dao găm'
         : item.type === 'armor'
           ? 'Giáp nhẹ'
-          : item.type === 'chest'
-            ? 'Hộp quà'
-            : item.type === 'key'
-              ? 'Chìa khóa Hầm ngục'
-              : item.type === 'consumable'
-                ? 'Tiêu hao'
-                : 'Nguyên liệu');
+          : item.type === 'accessory'
+            ? 'Phụ kiện - Vòng cổ'
+            : item.type === 'chest'
+              ? 'Hộp quà'
+              : item.type === 'key'
+                ? 'Chìa khóa Hầm ngục'
+                : item.type === 'consumable'
+                  ? 'Tiêu hao'
+                  : 'Nguyên liệu');
 
     const statRows = [];
     if (item.location_vi) {
@@ -282,6 +296,15 @@ export class SystemPanels {
     }
     if (item.stats?.str) {
       statRows.push(`<div class="inv-stat-line"><span>Sức mạnh thêm</span><strong>+${item.stats.str} STR</strong></div>`);
+    }
+    if (item.stats?.agi) {
+      statRows.push(`<div class="inv-stat-line"><span>Nhanh nhẹn</span><strong>+${item.stats.agi} AGI</strong></div>`);
+    }
+    if (item.stats?.per) {
+      statRows.push(`<div class="inv-stat-line"><span>Giác quan (SEN)</span><strong>+${item.stats.per} SEN</strong></div>`);
+    }
+    if (item.stats?.max_hp) {
+      statRows.push(`<div class="inv-stat-line"><span>Sinh lực tối đa</span><strong>+${item.stats.max_hp} HP</strong></div>`);
     }
     if (item.stats?.defense) {
       statRows.push(`<div class="inv-stat-line"><span>Phòng thủ</span><strong>+${item.stats.defense} DEF</strong></div>`);
@@ -317,7 +340,7 @@ export class SystemPanels {
         : '';
 
     let actionBtnHtml = '';
-    if (item.type === 'weapon' || item.type === 'armor') {
+    if (item.type === 'weapon' || item.type === 'armor' || item.type === 'accessory') {
       actionBtnHtml = `<button type="button" class="system-btn inv-equip-btn ${
         item.isEquipped ? 'is-equipped' : ''
       }" data-inv-action="equip">${item.isEquipped ? '[ ĐANG TRANG BỊ ]' : '[ TRANG BỊ ]'}</button>`;
@@ -390,11 +413,18 @@ export class SystemPanels {
         }
       }
 
+      const keyMap = {
+        skill_basic_attack: '[J]',
+        skill_dodge: '[Space]',
+        skill_heavy_slash: '[Q]',
+        skill_dash_strike: '[U]',
+      };
+      const keyTag = keyMap[sk.id] ? ` <kbd>${keyMap[sk.id]}</kbd>` : '';
       const row = document.createElement('div');
       row.className = `skill-card ${unlocked ? 'unlocked' : 'locked'}`;
       row.innerHTML = `
         <div class="skill-top">
-          <span class="skill-name">${sk.name_vi || sk.name}</span>
+          <span class="skill-name">${sk.name_vi || sk.name}${keyTag}</span>
           <span class="skill-badge ${unlocked ? 'badge-open' : 'badge-lock'}">${
             unlocked ? 'Đã mở khóa' : lockReason
           }</span>

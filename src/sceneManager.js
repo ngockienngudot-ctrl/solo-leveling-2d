@@ -2,13 +2,28 @@
  * Manages screen transitions (fade out/in, eyelid wake-up), screen shake, damage flash,
  * and sequential Chapter Unlock persistence via localStorage (`sl_unlocked_chapter`).
  */
+import { showEmote } from './vfx.js';
+import {
+  createFrame,
+  clearFrame,
+  createFx,
+  composite,
+} from '../Game-effect-main/src/core/fx.js';
+import * as fxSlashWipe from '../Game-effect-main/src/fx/transitions/slash-wipe.js';
+export { showEmote };
+
 const CHAPTER_STORAGE_KEY = 'sl_unlocked_chapter';
+const STORY_FLAGS_KEY = 'sl_story_flags';
 let devUnlockOverride = null;
+let ramStoryFlags = {
+  cartenonSurvivors: ['song_chiyul', 'lee_joohee', 'kim_sangshik'],
+  cartenonCleared: false,
+};
 
 function clampChapter(num) {
   const parsed = Number.parseInt(num, 10);
   if (Number.isNaN(parsed)) return 1;
-  return Math.max(1, Math.min(3, parsed));
+  return Math.max(1, Math.min(5, parsed));
 }
 
 function readStoredChapter() {
@@ -42,18 +57,51 @@ export function unlockChapterProgress(chapterNum) {
 }
 
 export function unlockAllChaptersTemp() {
-  devUnlockOverride = 3;
-  return 3;
+  devUnlockOverride = 5;
+  return 5;
 }
 
 export function resetChapterProgress() {
   devUnlockOverride = null;
+  ramStoryFlags = {
+    cartenonSurvivors: ['song_chiyul', 'lee_joohee', 'kim_sangshik'],
+    cartenonCleared: false,
+  };
   try {
     localStorage.setItem(CHAPTER_STORAGE_KEY, '1');
+    localStorage.removeItem(STORY_FLAGS_KEY);
   } catch {
     // Ignore storage restriction cleanly
   }
   return 1;
+}
+
+export function recordCartenonSurvivors(survivorIds = ['song_chiyul', 'lee_joohee', 'kim_sangshik']) {
+  ramStoryFlags = {
+    cartenonSurvivors: [...survivorIds],
+    cartenonCleared: true,
+  };
+  try {
+    localStorage.setItem(STORY_FLAGS_KEY, JSON.stringify(ramStoryFlags));
+  } catch {
+    // Ignore storage restriction cleanly
+  }
+  return ramStoryFlags;
+}
+
+export function getStoryFlags() {
+  try {
+    const raw = localStorage.getItem(STORY_FLAGS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.cartenonSurvivors)) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Fallback to RAM copy cleanly
+  }
+  return ramStoryFlags;
 }
 
 export class SceneManager {
@@ -77,6 +125,25 @@ export class SceneManager {
     this.onDizzyComplete = null;
     this.redTintAlpha = 0;
     this.pendingEvents = [];
+
+    this.slashWipe = null;
+    this.spatialWarp = null;
+    this._warpSnapshotCanvas = null;
+  }
+
+  clearSpatialWarp() {
+    this.spatialWarp = null;
+  }
+
+  startSpatialWarpShift(duration = 0.85, { onPeak = null, onDone = null, caption = '' } = {}) {
+    this.spatialWarp = {
+      duration: Math.max(0.25, duration),
+      elapsed: 0,
+      peakFired: false,
+      onPeak,
+      onDone,
+      caption,
+    };
   }
 
   scheduleDelay(seconds, callback) {
@@ -142,6 +209,32 @@ export class SceneManager {
     this.onFadeComplete = onComplete;
   }
 
+  startSlashWipe(onMidpoint = null, onComplete = null) {
+    const [w, h] = fxSlashWipe.meta.size || [320, 180];
+    const fx = createFx(fxSlashWipe, { x: 0, y: 0, seed: ((Math.random() * 9999) | 0) + 1 });
+    const frame = createFrame(w, h, 0, 0);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const cctx = canvas.getContext('2d');
+    const imgData = cctx.createImageData(w, h);
+    this.slashWipe = {
+      fx,
+      frame,
+      canvas,
+      cctx,
+      imgData,
+      w,
+      h,
+      elapsed: 0,
+      midpointFired: false,
+      onMidpoint,
+      onComplete,
+      speed: 1.45,
+      dirty: true,
+    };
+  }
+
   startEyelidWakeIn(duration = 1.6, onComplete = null) {
     this.fadeMode = 'eyelid_in';
     this.fadeDuration = duration;
@@ -163,10 +256,40 @@ export class SceneManager {
   }
 
   isTransitioning() {
-    return this.fadeMode !== 'none';
+    return this.fadeMode !== 'none' || this.slashWipe !== null || this.spatialWarp !== null;
   }
 
   update(dt) {
+    if (this.spatialWarp) {
+      const sp = this.spatialWarp;
+      sp.elapsed += dt;
+      if (!sp.peakFired && sp.elapsed >= sp.duration * 0.5) {
+        sp.peakFired = true;
+        this.triggerFlash(0.85, '224, 242, 254');
+        this.triggerShake(16, 0.35);
+        sp.onPeak?.();
+      }
+      if (sp.elapsed >= sp.duration) {
+        const doneCb = sp.onDone;
+        this.spatialWarp = null;
+        doneCb?.();
+      }
+    }
+    if (this.slashWipe) {
+      const sw = this.slashWipe;
+      sw.elapsed += dt * sw.speed;
+      sw.fx.update(dt * sw.speed);
+      sw.dirty = true;
+      if (!sw.midpointFired && sw.elapsed >= 0.72) {
+        sw.midpointFired = true;
+        sw.onMidpoint?.();
+      }
+      if (sw.fx.done() || sw.elapsed >= (fxSlashWipe.meta.duration || 1.7)) {
+        const doneCb = sw.onComplete;
+        this.slashWipe = null;
+        doneCb?.();
+      }
+    }
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
@@ -242,6 +365,69 @@ export class SceneManager {
     return { x, y };
   }
 
+  applySpatialWarpEffect(ctx, width, height) {
+    if (!this.spatialWarp) return;
+    const sp = this.spatialWarp;
+    const norm = Math.max(0, Math.min(1, sp.elapsed / sp.duration));
+    const peak = Math.pow(Math.sin(norm * Math.PI), 0.72);
+    if (peak <= 0.01) return;
+
+    if (!this._warpSnapshotCanvas) {
+      this._warpSnapshotCanvas = document.createElement('canvas');
+    }
+    if (this._warpSnapshotCanvas.width !== width || this._warpSnapshotCanvas.height !== height) {
+      this._warpSnapshotCanvas.width = width;
+      this._warpSnapshotCanvas.height = height;
+    }
+    const sctx = this._warpSnapshotCanvas.getContext('2d');
+    sctx.clearRect(0, 0, width, height);
+    sctx.drawImage(ctx.canvas, 0, 0);
+
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.save();
+    ctx.fillStyle = '#030712';
+    ctx.fillRect(0, 0, width, height);
+
+    const strips = 22;
+    const stripH = Math.ceil(height / strips);
+    const zoom = 1 + peak * 0.14;
+    const zw = width * zoom;
+    const zOffset = (width - zw) * 0.5;
+
+    for (let i = 0; i < strips; i++) {
+      const sy = i * stripH;
+      const sh = Math.min(stripH, height - sy);
+      if (sh <= 0) break;
+      const wave =
+        Math.sin(i * 1.9 + sp.elapsed * 42) * peak * 52 +
+        (i % 2 === 0 ? 1 : -1) * peak * 18;
+      const dx = Math.round(zOffset + wave);
+      const dy = Math.round((sy - height * 0.5) * zoom + height * 0.5);
+      const dh = Math.ceil(sh * zoom);
+      ctx.drawImage(this._warpSnapshotCanvas, 0, sy, width, sh, dx, dy, Math.ceil(zw), dh);
+
+      if (i % 3 === 0) {
+        const chroma = Math.round(peak * 14);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+        ctx.fillRect(dx - chroma, dy, Math.ceil(zw * 0.12), Math.max(2, Math.floor(dh * 0.28)));
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.20)';
+        ctx.fillRect(dx + chroma + Math.round(zw * 0.85), dy + 2, Math.ceil(zw * 0.15), Math.max(2, Math.floor(dh * 0.28)));
+      }
+    }
+
+    if (sp.caption && peak > 0.4) {
+      ctx.fillStyle = `rgba(224, 242, 254, ${Math.min(1, peak * 1.15)})`;
+      ctx.font = 'bold 17px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sp.caption, Math.round(width * 0.5), Math.round(height * 0.5));
+    }
+
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
   renderOverlay(ctx, width, height) {
     if (this.redTintAlpha > 0) {
       ctx.fillStyle = `rgba(127, 29, 29, ${this.redTintAlpha})`;
@@ -315,6 +501,21 @@ export class SceneManager {
       ctx.fillStyle = '#03050a';
       ctx.fillRect(0, 0, width, shutterH);
       ctx.fillRect(0, height - shutterH, width, shutterH);
+    }
+
+    if (this.slashWipe) {
+      const sw = this.slashWipe;
+      if (sw.dirty) {
+        clearFrame(sw.frame);
+        sw.fx.draw(sw.frame);
+        composite(sw.frame, sw.imgData.data, null, 1.1);
+        sw.cctx.putImageData(sw.imgData, 0, 0);
+        sw.dirty = false;
+      }
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(sw.canvas, 0, 0, width, height);
+      ctx.imageSmoothingEnabled = prevSmooth;
     }
   }
 }

@@ -328,6 +328,8 @@ export class DesertPenaltyMap {
             w.stateMaxTimer = 0.35;
             w.stateTimer = 0.35;
             w.emergeProgress = 0;
+            vfx?.playFx('earth_spike', w.x, w.y + 4, { scale: 1.15, layer: 'floor' });
+            vfx?.playFx('dirt_explosion', w.x, w.y - 6, { scale: 1.35 });
             vfx?.spawnGravityDebris(
               w.x,
               w.y,
@@ -460,6 +462,8 @@ export class DesertPenaltyMap {
           w.stateTimer = 0.32;
           w.eruptHitApplied = false;
           w.emergeProgress = 0;
+          vfx?.playFx('earth_spike', w.x, w.y + 4, { scale: 1.15, layer: 'floor' });
+          vfx?.playFx('dirt_explosion', w.x, w.y - 6, { scale: 1.35 });
           vfx?.spawnGravityDebris(
             w.x,
             w.y,

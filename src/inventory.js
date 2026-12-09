@@ -10,16 +10,17 @@ export class InventoryManager {
 
     // Map<itemId, quantity>
     this.items = new Map();
-    // Equipped slots by type: { weapon: itemId | null, armor: itemId | null }
+    // Equipped slots by type: { weapon: itemId | null, armor: itemId | null, accessory: itemId | null }
     this.equipped = {
       weapon: null,
       armor: null,
+      accessory: null,
     };
 
     for (const id of initialEquipmentIds) {
       this.addItem(id, 1);
       const def = this.catalog.get(id);
-      if (def && (def.type === 'weapon' || def.type === 'armor')) {
+      if (def && (def.type === 'weapon' || def.type === 'armor' || def.type === 'accessory')) {
         this.equipped[def.type] = id;
       }
     }
@@ -29,6 +30,7 @@ export class InventoryManager {
     this.items.clear();
     this.equipped.weapon = null;
     this.equipped.armor = null;
+    this.equipped.accessory = null;
 
     for (const entry of itemEntries) {
       if (typeof entry === 'string') {
@@ -39,7 +41,7 @@ export class InventoryManager {
     }
     for (const id of equipIds) {
       const def = this.catalog.get(id);
-      if (def && (def.type === 'weapon' || def.type === 'armor')) {
+      if (def && (def.type === 'weapon' || def.type === 'armor' || def.type === 'accessory')) {
         if ((this.items.get(id) || 0) <= 0) {
           this.addItem(id, 1);
         }
@@ -69,9 +71,12 @@ export class InventoryManager {
     let defense = 0;
     let critical = 0;
     let str = 0;
+    let agi = 0;
+    let per = 0;
+    let maxHp = 0;
     let specialEffects = [];
 
-    for (const slot of ['weapon', 'armor']) {
+    for (const slot of ['weapon', 'armor', 'accessory']) {
       const id = this.equipped[slot];
       if (!id) continue;
       const def = this.catalog.get(id);
@@ -80,6 +85,9 @@ export class InventoryManager {
         defense += def.stats.defense ?? 0;
         critical += def.stats.critical_chance ?? 0;
         str += def.stats.str ?? 0;
+        agi += def.stats.agi ?? 0;
+        per += def.stats.per ?? 0;
+        maxHp += def.stats.max_hp ?? 0;
       }
       if (slot === 'weapon' && Array.isArray(def?.special_effects)) {
         specialEffects = def.special_effects;
@@ -90,14 +98,18 @@ export class InventoryManager {
       defense,
       critical,
       str,
+      agi,
+      per,
+      maxHp,
       weaponId: this.equipped.weapon || null,
+      accessoryId: this.equipped.accessory || null,
       specialEffects,
     };
   }
 
   toggleEquip(itemId, player) {
     const def = this.catalog.get(itemId);
-    if (!def || (def.type !== 'weapon' && def.type !== 'armor')) return false;
+    if (!def || (def.type !== 'weapon' && def.type !== 'armor' && def.type !== 'accessory')) return false;
     if ((def.level_requirement ?? 1) > player.level) return false;
 
     if (this.equipped[def.type] === itemId) {
@@ -147,7 +159,7 @@ export class InventoryManager {
         quantity,
         isEquipped: this.equipped[def.type] === id,
       };
-      if (def.type === 'weapon' || def.type === 'armor') {
+      if (def.type === 'weapon' || def.type === 'armor' || def.type === 'accessory') {
         categories.equipment.push(entry);
       } else if (def.type === 'consumable' || def.type === 'chest' || def.type === 'key') {
         categories.consumables.push(entry);

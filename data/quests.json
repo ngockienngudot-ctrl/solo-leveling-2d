@@ -125,7 +125,7 @@
       "name": "Basic Attack",
       "name_vi": "Đánh thường",
       "type": "passive_action",
-      "description": "Tấn công mục tiêu bằng vũ khí đang trang bị.",
+      "description": "Tấn công mục tiêu bằng vũ khí đang trang bị (Phím [J]).",
       "damage_multiplier": 1.0,
       "mp_cost": 0,
       "cooldown": 0.45,
@@ -159,7 +159,7 @@
       "name": "Dash Strike",
       "name_vi": "Đột kích",
       "type": "active",
-      "description": "Lao tới mục tiêu và gây sát thương.",
+      "description": "Lao tới mục tiêu ở tốc độ cao và chém bùng nổ (Phím [U]).",
       "damage_multiplier": 1.8,
       "mp_cost": 12,
       "cooldown": 6,
@@ -330,6 +330,70 @@
         }
       ],
       "description": "Chiếc nanh sắc bén của Rắn Lam Độc Kasaka, thấm đẫm nọc độc có thể làm tê liệt con mồi."
+    },
+    {
+      "id": "item_c_rank_mana_crystal",
+      "name": "C-Rank Mana Crystal",
+      "name_vi": "Tinh Thể Ma Thuật Cấp C",
+      "type": "material",
+      "category_vi": "Đá ma thuật",
+      "rarity": "rare",
+      "rank": "C",
+      "icon": "./assets/sprites/system_chest.png?v=9",
+      "stack_limit": 99,
+      "sell_price": 450,
+      "description": "Khối tinh thể ma thuật rực sáng khai thác được sau khi tiêu diệt Boss Hang Nhện Cấp C."
+    },
+    {
+      "id": "item_demon_castle_key",
+      "name": "Demon Castle Key (S-Rank)",
+      "name_vi": "Chìa Khóa Hạng S: Lâu Đài Quỷ",
+      "type": "key",
+      "category_vi": "Chìa khóa Hầm ngục Hạng S",
+      "rarity": "legendary",
+      "rank": "S",
+      "icon": "./assets/sprites/demon_castle_key.png?v=16",
+      "location_vi": "Cổng Hầm Ngục Tức Thời: Lâu Đài Quỷ",
+      "stack_limit": 5,
+      "description": "Phần thưởng từ Rương Ngẫu Nhiên của Hệ Thống. Nguyên liệu bên trong Lâu Đài Quỷ có thể điều chế [Thánh Thủy Sự Sống] — thần dược chữa bách bệnh cho Mẹ."
+    },
+    {
+      "id": "item_gatekeeper_necklace",
+      "name": "Gatekeeper's Necklace",
+      "name_vi": "Vòng Cổ Người Gác Cổng Địa Ngục",
+      "type": "accessory",
+      "category_vi": "Phụ kiện — Vòng cổ",
+      "rarity": "rare",
+      "rank": "A",
+      "level_requirement": 1,
+      "icon": "./assets/sprites/gatekeeper_necklace.png?v=16",
+      "stats": {
+        "agi": 20,
+        "per": 20,
+        "max_hp": 30
+      },
+      "special_effects": [
+        {
+          "id": "cerberus_blessing",
+          "name": "Khí Chất Gác Cổng",
+          "desc": "Tăng +20 Nhanh Nhẹn (AGI), +20 Giác Quan (SEN) và +30 HP tối đa."
+        }
+      ],
+      "stack_limit": 1,
+      "sell_price": 1200,
+      "description": "Vòng cổ ma thuật phẩm chất Hạng A rơi ra từ Khuyển Địa Ngục 3 Đầu Cerberus."
+    },
+    {
+      "id": "item_demon_castle_entry_key",
+      "name": "Inner Demon Castle Key",
+      "name_vi": "Chìa Khóa Vào Lâu Đài Quỷ",
+      "type": "material",
+      "category_vi": "Chìa khóa Đặc biệt",
+      "rarity": "rare",
+      "rank": "S",
+      "icon": "./assets/sprites/demon_castle_key.png?v=16",
+      "stack_limit": 5,
+      "description": "Chìa khóa mở cánh cổng sắt tiến vào các tầng bên trong Lâu Đài Quỷ."
     }
   ],
 
@@ -565,6 +629,47 @@
           "item_kasaka_venom_fang"
         ]
       }
+    },
+    {
+      "id": "boss_giant_spider",
+      "name": "Crystal Cavern Guardian — Giant Venom Spider",
+      "name_vi": "Kẻ Canh Giữ Hang Tinh Thể — Nhện Độc Khổng Lồ",
+      "rank": "C",
+      "level": 12,
+      "stats": {
+        "hp": 1250,
+        "attack": 28,
+        "defense": 8,
+        "move_speed": 115
+      },
+      "rewards": {
+        "exp": 550,
+        "gold": 400,
+        "guaranteed_drops": [
+          "item_c_rank_mana_crystal"
+        ]
+      }
+    },
+    {
+      "id": "boss_cerberus",
+      "name": "Cerberus, Gatekeeper of Hell",
+      "name_vi": "Cerberus — Người Gác Cổng Địa Ngục",
+      "rank": "S",
+      "level": 24,
+      "stats": {
+        "hp": 1500,
+        "attack": 36,
+        "defense": 10,
+        "move_speed": 148
+      },
+      "rewards": {
+        "exp": 1100,
+        "gold": 850,
+        "guaranteed_drops": [
+          "item_gatekeeper_necklace",
+          "item_demon_castle_entry_key"
+        ]
+      }
     }
   ],
 
@@ -686,6 +791,30 @@
       "speaker_id": "char_sung_jinwoo",
       "text": "Mình không thể chết ở đây... Mình vẫn còn gia đình đang chờ.",
       "trigger": "player_hp_critical"
+    },
+    {
+      "id": "dialogue_dd_p3_kim_flee",
+      "speaker_id": "npc_hunter_fighter",
+      "text": "Cánh cửa đá mở hé rồi!! Các bức tượng đang tiến lại gần — tôi còn vợ con ở nhà! Xin lỗi mọi người!!",
+      "trigger": "dd_p3_kim_flee"
+    },
+    {
+      "id": "dialogue_dd_p3_joohee_cry",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Không... chân em rã rời hết rồi! Em không thể bỏ lại anh Jin-Woo một mình trên bệ thờ này đâu!!",
+      "trigger": "dd_p3_duo_escape"
+    },
+    {
+      "id": "dialogue_dd_p3_song_guard",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Cánh tay tôi bị thương nặng rồi... nhưng Jin-Woo, cậu không cần phải gánh hết một mình đâu!",
+      "trigger": "dd_p3_duo_escape"
+    },
+    {
+      "id": "dialogue_dd_p3_jinwoo_resolve",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Thầy Song, xin hãy dìu Joo-Hee chạy ngay ra cửa trước khi nó đóng sập lại! Tôi sẽ ở lại bệ thờ giữ chân chúng — ĐỪNG QUAY ĐẦU LẠI!",
+      "trigger": "dd_p3_duo_escape"
     },
     {
       "id": "dialogue_double_dungeon_005",
@@ -828,14 +957,68 @@
     {
       "id": "dialogue_prologue_cave_001",
       "speaker_id": "npc_hunter_leader",
-      "text": "Vào hang rồi đấy. Jin-Woo, cậu cứ đi phía sau giữ hành lý, để tôi và tổ chiến đấu dọn đám Goblin phía trước!",
+      "text": "Hang này chia nhiều nhánh. Ba người các cậu đi dọn nhánh bên kia, tôi sẽ dẫn Jin-Woo, Joo-Hee và ông Kim dọn khu vực chính này rồi ta tập hợp lại!",
       "trigger": "prologue_cave_start"
     },
     {
-      "id": "dialogue_prologue_gate_001",
+      "id": "dialogue_prologue_cave_002",
+      "speaker_id": "npc_raid_hunter_1",
+      "text": "Rõ thưa đội trưởng! Ba anh em tụi tôi sẽ dọn sạch nhánh bên phải rồi quay lại tập hợp ngay!",
+      "trigger": "prologue_cave_start"
+    },
+    {
+      "id": "dialogue_prologue_healer_heal",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Anh Jin-Woo, anh lại bị thương nữa rồi! Để em chữa cho...",
+      "trigger": "prologue_healer_heal"
+    },
+    {
+      "id": "dialogue_corridor_dark_enter",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Tối quá... phía trước là cái gì vậy?",
+      "trigger": "corridor_dark_enter"
+    },
+    {
+      "id": "dialogue_prologue_cave_cleared_000",
+      "speaker_id": "npc_raid_hunter_1",
+      "text": "Đội trưởng! Nhánh hang bên kia tụi tôi cũng dọn sạch bóng lũ Goblin rồi!",
+      "trigger": "prologue_cave_cleared"
+    },
+    {
+      "id": "dialogue_prologue_cave_cleared_001",
+      "speaker_id": "npc_hunter_fighter",
+      "text": "Dọn sạch hết cả hai nhánh rồi... Nhưng khoan đã! Sao Cổng hầm ngục vẫn chưa bắt đầu đóng lại?!",
+      "trigger": "prologue_cave_cleared"
+    },
+    {
+      "id": "dialogue_prologue_cave_cleared_002",
       "speaker_id": "npc_hunter_leader",
-      "text": "Khoan đã... Phía cuối hang lại có thêm một cánh cửa đá khổng lồ! Không lẽ đây là Hầm Ngục Kép (Double Dungeon) trong truyền thuyết?! Cả nhóm, tiến vào xem thử!",
-      "trigger": "prologue_hidden_gate"
+      "text": "Nhìn phía cuối hang kìa — một đường hầm tối sâu hun hút vừa lộ ra! Không lẽ đây là 'Hầm Ngục Kép' (Double Dungeon) hiếm gặp trong truyền thuyết sao?",
+      "trigger": "prologue_cave_cleared"
+    },
+    {
+      "id": "dialogue_prologue_cave_cleared_003",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Đội trưởng... linh cảm của em thấy rất bất an. Hay mình báo cáo Hiệp hội rồi rút lui đi?",
+      "trigger": "prologue_cave_cleared"
+    },
+    {
+      "id": "dialogue_prologue_cave_cleared_004",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Nếu lùi bước thì đội khác tới cũng cuỗm sạch phần thưởng. Cả 7 người biểu quyết nhé — đa số đồng ý tiến vào rồi! Mọi người theo tôi vào đường hầm phía trước!",
+      "trigger": "prologue_cave_cleared"
+    },
+    {
+      "id": "dialogue_temple_door_001",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Trời ơi... Những ngọn nến và đuốc cổ này tự cháy sáng dọc hành lang... Bên trong này là ngôi đền nào vậy?",
+      "trigger": "temple_corridor_door"
+    },
+    {
+      "id": "dialogue_temple_door_002",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Một cánh cửa đá cổ khổng lồ khắc ký tự ma thuật... Đứng trước nó thôi mà áp lực ma lực đã nặng trĩu. Cẩn thận nhé mọi người — đẩy cửa bước vào xem sao!",
+      "trigger": "temple_corridor_door"
     },
     {
       "id": "dialogue_hapjeong_key_box",
@@ -860,30 +1043,274 @@
       "speaker_id": "char_sung_jinwoo",
       "text": "Hạ được nó rồi... Cơ thể mình mạnh hơn trước rất nhiều. Phía trên có Cổng Thoát Xanh — cuối cùng cũng có thể rời khỏi đây!",
       "trigger": "hapjeong_victory"
+    },
+    {
+      "id": "dialogue_hapjeong_return_yard",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Xong rồi... Mình thực sự đã sống sót và mạnh hơn trước rất nhiều. Xuất viện thôi, chắc Jin-Ah ở nhà đang lo lắm, về nhà với em ấy trước đã.",
+      "trigger": "hapjeong_return_yard"
+    },
+    {
+      "id": "dialogue_c4_jinah_shock",
+      "speaker_id": "npc_sister",
+      "text": "Ơ... Anh hai?! Sao hôm nay trông anh khỏe khoắn mà khí chất khác hẳn bình thường thế? Lại còn cao hơn nữa chứ?!",
+      "trigger": "c4_apartment_dinner"
+    },
+    {
+      "id": "dialogue_c4_jinwoo_dinner",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Chỉ là dạo này anh chịu khó rèn luyện sức khỏe hơn chút thôi. Đồ ăn nóng hổi thơm quá, cảm ơn em nhé Jin-Ah.",
+      "trigger": "c4_apartment_dinner"
+    },
+    {
+      "id": "dialogue_c4_phone_call",
+      "speaker_id": "phone_broker",
+      "speakerName": "[ CUỘC GỌI ĐẾN — MÔI GIỚI ĐỘT KÍCH ]",
+      "text": "Alo, Thợ săn Sung Jin-Woo phải không? Đội đột kích Cổng Cấp C của Hwang Dong-Suk tại công trường phía Tây đang thiếu 1 người lấp chỗ cho đủ quân số. Chỉ cần ký giấy vào cùng, thù lao 2 triệu won trả ngay — anh nhận chứ?",
+      "trigger": "c4_apartment_call"
+    },
+    {
+      "id": "dialogue_c4_jinwoo_accept_call",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "2 triệu won cho một chuyến đi... Đúng lúc đang cần kiểm tra sức mạnh mới và trả tiền viện phí cho mẹ. Được, tôi đồng ý — tôi sẽ tới công trường ngay.",
+      "trigger": "c4_apartment_call"
+    },
+    {
+      "id": "dialogue_c4_gate_greet_1",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Chào mọi người, tôi là Sung Jin-Woo, người được gọi tới lấp chỗ trống cho đội đột kích hôm nay.",
+      "trigger": "c4_gate_meeting"
+    },
+    {
+      "id": "dialogue_c4_gate_hwang_scorn",
+      "speaker_id": "npc_hwang_dongsuk",
+      "text": "...Hạng E 'yếu nhất nhân loại' sao? Chậc, thôi kệ — chỉ cần ký giấy miễn trừ trách nhiệm là đủ quân số bước vào Cổng Cấp C rồi.",
+      "trigger": "c4_gate_meeting"
+    },
+    {
+      "id": "dialogue_c4_gate_jinho_sweat",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Xin... xin chào anh! Tôi là Yoo Jin-Ho, hạng D, đây là lần đầu tiên tôi đi raid Cổng Cấp C nên mong được anh chỉ giáo ạ!",
+      "trigger": "c4_gate_meeting"
+    },
+    {
+      "id": "dialogue_c4_gate_hwang_order",
+      "speaker_id": "npc_hwang_dongsuk",
+      "text": "Thỏa thuận chia đều phần thưởng đã xong. Cả đội theo tôi tiến thẳng vào Cổng Cấp C phía trước!",
+      "trigger": "c4_gate_meeting"
+    },
+    {
+      "id": "dialogue_c4_tunnel_enter",
+      "speaker_id": "npc_hwang_dongsuk",
+      "text": "Hang Tinh Thể này chứa đầy đá ma thuật cao cấp! Cẩn thận bầy Nhện Hang đang tràn ra kìa, dọn sạch rồi tiến sâu vào trong!",
+      "trigger": "c4_tunnel_enter"
+    },
+    {
+      "id": "dialogue_c4_tunnel_cleared",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Tuyệt vời! Phía trên là căn phòng rộng hơn — chắc chắn hang ổ tinh thể và con Boss nằm ở bên trong!",
+      "trigger": "c4_tunnel_cleared"
+    },
+    {
+      "id": "dialogue_c4_boss_sleep",
+      "speaker_id": "npc_hwang_dongsuk",
+      "text": "Ồ... Nhìn kìa! Con Nhện Khổng Lồ đang ngủ say giữa đống tinh thể khổng lồ. Mấy cậu... lùi ra phía cửa ngay.",
+      "trigger": "c4_boss_betrayal_start"
+    },
+    {
+      "id": "dialogue_c4_jinho_angry",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Lũ khốn nạn!! Các người cố tình kích nổ bom nhốt chúng tôi lại để cướp tinh thể sao?! Mở cửa ra đồ súc sinh!!",
+      "trigger": "c4_after_bomb"
+    },
+    {
+      "id": "dialogue_c4_jinwoo_calm",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Bình tĩnh đi. Đập đá lúc này vô ích thôi — lo con quái vật phía sau trước đã.",
+      "trigger": "c4_after_bomb"
+    },
+    {
+      "id": "dialogue_c4_boss_awaken",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Á!! Tiếng nổ đánh thức con Boss Nhện mất rồi!! Anh Jin-Woo cẩn thận, tôi sẽ lùi về góc yểm trợ!",
+      "trigger": "c4_boss_awaken"
+    },
+    {
+      "id": "dialogue_c4_jinho_false_ranker",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Một mình anh ấy... hạ gục Boss Cấp C?! Không thể nào là Hạng E được... Chẳng lẽ anh ấy là 'Kẻ Mạo Cấp' (False Ranker) giấu thực lực thật sao?!",
+      "trigger": "c4_false_ranker"
+    },
+    {
+      "id": "dialogue_c4_hwang_return_shock",
+      "speaker_id": "npc_hwang_dongsuk",
+      "text": "Cái quái gì thế này?! Cả hai đứa chúng mày vẫn còn sống?! Không thể nào... Con Boss Nhện đâu rồi?!",
+      "trigger": "c4_hwang_return"
+    },
+    {
+      "id": "dialogue_c4_hwang_kill_intent",
+      "speaker_id": "npc_hwang_dongsuk",
+      "text": "Chết tiệt... Nếu để tin này lọt ra ngoài thì bọn tao tiêu đời. Tụi bây đâu, xử gọn cả hai thằng này bịt đầu mối cho tao!!",
+      "trigger": "c4_hwang_return"
+    },
+    {
+      "id": "dialogue_c4_emergency_alert",
+      "speaker_id": "system",
+      "text": "[CẢNH BÁO KHẨN CẤP] Sát ý hướng về Người chơi đã được phát hiện. Nếu không tiêu diệt kẻ địch, trái tim Người chơi sẽ ngừng đập.",
+      "trigger": "c4_emergency_alert"
+    },
+    {
+      "id": "dialogue_c4_jinho_bigbro",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Chúng ta sống sót thật rồi!! Đại ca đỉnh quá đi mất!! Từ hôm nay em nhất định sẽ theo đại ca! Cổng Thoát Cấp C phía trên vừa mở sáng rồi, mình mau rời khỏi đây thôi!",
+      "trigger": "c4_victory"
+    },
+    {
+      "id": "dialogue_c5_inspector_001",
+      "speaker_id": "npc_association_inspector",
+      "text": "Khoan đã! Toàn bộ 8 thợ săn nhóm Hwang Dong-Suk vào cùng hai cậu đâu? Cả bọn họ đều thiệt mạng bên trong Cổng Cấp C này sao?!",
+      "trigger": "c5_post_c4_inspector"
+    },
+    {
+      "id": "dialogue_c5_inspector_002",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Bọn họ phản bội kích nổ bom rồi quay lại định giết bịt đầu mối tụi tôi! May mà tôi có bộ trang bị cao cấp bố mua cho nên mới bảo vệ được anh Jin-Woo và thoát ra ngoài!",
+      "trigger": "c5_post_c4_inspector"
+    },
+    {
+      "id": "dialogue_c5_inspector_003",
+      "speaker_id": "npc_association_inspector",
+      "text": "...Ra là vậy. Tên Hwang Dong-Suk vốn có tiền án giết người cướp hầm ngục. Hai người có thể về nghỉ ngơi — Hiệp hội sẽ ghi nhận biên bản.",
+      "trigger": "c5_post_c4_inspector"
+    },
+    {
+      "id": "dialogue_c5_inspector_004",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Phù... hú vía luôn đại ca! Em có chuyện cực kỳ quan trọng muốn bàn riêng với đại ca — mình tới quán cà phê quen ở trung tâm Seoul nói chuyện nhé!",
+      "trigger": "c5_post_c4_inspector"
+    },
+    {
+      "id": "dialogue_c5_cafe_cashier",
+      "speaker_id": "npc_cafe_cashier",
+      "text": "Xin chào quý khách! Bạn của anh đang ngồi đợi ở bàn góc trong phía tay phải kia ạ!",
+      "trigger": "c5_cafe_cashier"
+    },
+    {
+      "id": "dialogue_c5_cafe_jinho_001",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Đại ca ngồi đây uống cà phê đi ạ! Hôm nay em có lời đề nghị nghiêm túc muốn nhờ đại ca giúp một tay!",
+      "trigger": "c5_cafe_meeting"
+    },
+    {
+      "id": "dialogue_c5_cafe_jinho_002",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Bố em sắp thành lập Hội Yoojin, theo luật cần tự thân dọn đủ 20 hầm ngục. Giờ em đã qua 1 cổng rồi, chỉ còn 19 Cổng Hạng C nữa thôi...",
+      "trigger": "c5_cafe_meeting"
+    },
+    {
+      "id": "dialogue_c5_cafe_jinho_003",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Nếu đại ca giúp em dọn nốt 19 Cổng Hạng C và làm Hội trưởng danh nghĩa, em xin chuyển nhượng thẳng tòa nhà 30 tỷ Won ngay quận trung tâm cho đại ca!!",
+      "trigger": "c5_cafe_meeting"
+    },
+    {
+      "id": "dialogue_c5_cafe_jinho_004",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "(30 tỷ Won sao...? Đủ dư dả trả viện phí và lo cả đời cho Jin-Ah lẫn mẹ...) Được thôi, nhưng trước tiên tôi còn một việc riêng cần xử lý. Hôm nào bắt đầu đi Cổng, tôi sẽ gọi cậu.",
+      "trigger": "c5_cafe_meeting"
+    },
+    {
+      "id": "dialogue_c5_cafe_jinho_005",
+      "speaker_id": "npc_yoo_jinho",
+      "text": "Vâng ạ!! Em luôn sẵn sàng nghe lệnh đại ca bất cứ lúc nào!",
+      "trigger": "c5_cafe_meeting"
+    },
+    {
+      "id": "dialogue_c5_system_key_001",
+      "speaker_id": "system",
+      "text": "[PHẦN THƯỞNG NHÂN ĐÔI NHIỆM VỤ HẰNG NGÀY: RƯƠNG NGẪU NHIÊN] Bạn vừa nhận được [Chìa Khóa Hạng S: Lâu Đài Quỷ]!",
+      "trigger": "c5_system_key"
+    },
+    {
+      "id": "dialogue_c5_system_key_002",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "'Công thức Thánh Thủy Sự Sống — chữa khỏi bách bệnh'? Nếu nguyên liệu nằm trong Lâu Đài Quỷ... mình nhất định phải vào xem thử! Mở Kho đồ [I] kích hoạt chìa khóa thôi.",
+      "trigger": "c5_system_key"
+    },
+    {
+      "id": "dialogue_c5_castle_enter",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Sức nóng khủng khiếp quá... Toàn bộ nền đá đều nứt toác nham thạch. Trước cánh cổng khổng lồ kia là gì vậy?!",
+      "trigger": "c5_castle_enter"
+    },
+    {
+      "id": "dialogue_c5_cerberus_alert",
+      "speaker_id": "system",
+      "text": "[CẢNH BÁO!] Phát hiện Boss Hầm Ngục [CERBERUS — NGƯỜI GÁC CỔNG ĐỊA NGỤC — HẠNG S]. Sức mạnh đối phương vượt xa cấp độ hiện tại!",
+      "trigger": "c5_cerberus_alert"
+    },
+    {
+      "id": "dialogue_c5_cerberus_defeated",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Hộc... hộc... Đáng sợ thật! Nếu không kịp lùi né chiêu Cuồng Nộ của nó thì mình đã chết chắc rồi! Vòng cổ Hạng A và Chìa khóa rơi ra kìa — mau nhặt lại!",
+      "trigger": "c5_cerberus_defeated"
+    },
+    {
+      "id": "dialogue_c5_gate_retreat",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Mới chỉ là con chó gác cổng ngoài rìa mà đã suýt bỏ mạng... Bên trong Lâu Đài Quỷ chắc chắn toàn quái vật Hạng S. Mình cần rút lui cày thêm cấp rồi mới quay lại lấy Thánh Thủy Sự Sống cho mẹ!",
+      "trigger": "c5_gate_retreat"
+    },
+    {
+      "id": "dialogue_c5_ch6_teaser",
+      "speaker_id": "system",
+      "text": "[TIN NHẮN HIỆP HỘI THỢ SĂN] Cổng Hạng D khẩn cấp vừa xuất hiện — Thanh tra Kang Tae-Shik yêu cầu Sung Jin-Woo tham gia đoàn áp giải tù nhân... (Đón chờ Chương 6!)",
+      "trigger": "c5_ch6_teaser"
     }
   ],
 
   "npcs": [
     {
       "id": "npc_hunter_leader",
-      "name": "Hunter Leader",
-      "name_vi": "Đội trưởng Hunter",
+      "name": "Song Chi-Yul",
+      "name_vi": "Song Chi-Yul",
       "role": "story_npc",
-      "description": "Người dẫn đầu nhóm Hunter trong nhiệm vụ Double Dungeon."
+      "description": "Pháp sư Hỏa Hạng C kỳ cựu dẫn đoàn trong nhiệm vụ Đền Cartenon."
     },
     {
       "id": "npc_hunter_fighter",
-      "name": "Hunter Fighter",
-      "name_vi": "Nữ Hunter Cận chiến",
+      "name": "Kim Sang-Shik",
+      "name_vi": "Kim Sang-Shik",
       "role": "story_npc",
-      "description": "Kiếm sĩ tóc vàng dũng cảm trong tổ đột kích hạng E."
+      "description": "Thợ săn trung niên cầm kiếm ngắn trong tổ đột kích Đền Cartenon."
     },
     {
       "id": "npc_hunter_healer",
-      "name": "Hunter Healer",
-      "name_vi": "Nữ Hunter Hồi máu",
+      "name": "Lee Joo-Hee",
+      "name_vi": "Lee Joo-Hee",
       "role": "story_npc",
-      "description": "Healer tốt bụng luôn động viên và hỗ trợ Sung Jin-Woo."
+      "description": "Trị liệu sư Hạng B tốt bụng luôn đi sát hỗ trợ và lo lắng cho Sung Jin-Woo."
+    },
+    {
+      "id": "npc_raid_hunter_1",
+      "name": "Axe Hunter",
+      "name_vi": "Thợ Săn Rìu",
+      "role": "story_npc",
+      "description": "Thợ săn phụ dùng rìu trong tổ đột kích Đền Cartenon."
+    },
+    {
+      "id": "npc_raid_hunter_2",
+      "name": "Blue Jacket Hunter",
+      "name_vi": "Thợ Săn Áo Xanh",
+      "role": "story_npc",
+      "description": "Thợ săn trẻ mặc áo xanh trong tổ đột kích Đền Cartenon."
+    },
+    {
+      "id": "npc_raid_hunter_3",
+      "name": "Red Cloak Hunter",
+      "name_vi": "Nữ Thợ Săn Áo Đỏ",
+      "role": "story_npc",
+      "description": "Nữ thợ săn mặc áo choàng đỏ trong tổ đột kích Đền Cartenon."
     },
     {
       "id": "npc_system",
@@ -912,6 +1339,48 @@
       "name_vi": "Sung Jin-Ah",
       "role": "story_npc",
       "description": "Em gái của Sung Jin-Woo, luôn lo lắng cho mẹ và anh trai."
+    },
+    {
+      "id": "npc_hwang_dongsuk",
+      "name": "Hwang Dong-Suk",
+      "name_vi": "Hwang Dong-Suk",
+      "role": "raid_leader",
+      "description": "Thủ lĩnh đội đột kích Cổng Cấp C, kẻ tàn nhẫn chuyên gài bẫy giết người cướp bóc."
+    },
+    {
+      "id": "npc_yoo_jinho",
+      "name": "Yoo Jin-Ho",
+      "name_vi": "Yoo Jin-Ho",
+      "role": "story_ally",
+      "description": "Thợ săn hạng D mặc bộ giáp đắt tiền, luôn lễ phép và kính phục Sung Jin-Woo."
+    },
+    {
+      "id": "npc_hwang_squad",
+      "name": "Hwang Squad Member",
+      "name_vi": "Đàn em nhóm Hwang",
+      "role": "raid_member",
+      "description": "Đồng bọn trong tổ đột kích của Hwang Dong-Suk."
+    },
+    {
+      "id": "npc_association_inspector",
+      "name": "Association Inspector",
+      "name_vi": "Thanh tra Hiệp Hội Thợ Săn",
+      "role": "story_npc",
+      "description": "Cán bộ điều tra của Cục Giám sát Hiệp Hội Thợ Săn có mặt ngoài Cổng Cấp C."
+    },
+    {
+      "id": "npc_cafe_cashier",
+      "name": "Cafe Cashier",
+      "name_vi": "Thu ngân Quán Cà Phê",
+      "role": "story_npc",
+      "description": "Nhân viên đứng quầy thu ngân chào đón khách tại quán cà phê Seoul."
+    },
+    {
+      "id": "npc_cafe_server",
+      "name": "Cafe Barista",
+      "name_vi": "Nhân viên Pha chế",
+      "role": "story_npc",
+      "description": "Nhân viên pha chế và phục vụ cà phê trong quán."
     }
   ],
 
@@ -929,15 +1398,15 @@
           "id": "obj_clear_prologue_goblins",
           "type": "kill",
           "target": "enemy_goblin_scout",
-          "count": 3,
-          "description": "Đi theo tổ chiến đấu dọn đám Goblin."
+          "count": 6,
+          "description": "Cùng tổ đội tiêu diệt bầy Goblin trong hang động."
         },
         {
           "id": "obj_enter_hidden_gate",
           "type": "reach_location",
           "target": "hidden_stone_gate",
           "count": 1,
-          "description": "Tiến tới cánh cửa đá bí ẩn ở cuối hang."
+          "description": "Tiến sâu qua đường hầm bí mật tới cánh cửa Đền Cartenon."
         }
       ],
       "rewards": {
@@ -1201,41 +1670,123 @@
     },
     {
       "id": "quest_dungeon_raid",
-      "title": "Dangerous Raid",
-      "title_vi": "Cuộc đột kích nguy hiểm",
+      "title": "Dangerous Raid — Crystal Cavern",
+      "title_vi": "Đột kích Cổng Cấp C — Hang Nhện Tinh Thể",
       "type": "main",
       "chapter_id": "chapter_4",
-      "description": "Tham gia một cuộc đột kích và bảo vệ đồng đội.",
+      "description": "Về nhà ăn cơm cùng Jin-Ah, tham gia đội đột kích Cổng Cấp C của Hwang Dong-Suk và sống sót qua cái bẫy phản bội.",
       "requirements": [
-        "quest_goblin_cave"
+        "quest_hapjeong_station"
       ],
       "objectives": [
         {
-          "id": "obj_enter_raid",
+          "id": "obj_c4_dinner",
+          "type": "interact",
+          "target": "jin_ah_apartment",
+          "count": 1,
+          "description": "Ăn cơm cùng Jin-Ah tại căn hộ và nhận cuộc gọi đột kích."
+        },
+        {
+          "id": "obj_c4_gate",
           "type": "reach_location",
-          "target": "raid_dungeon",
+          "target": "construction_site",
           "count": 1,
-          "description": "Tiến vào dungeon."
+          "description": "Tới Công trường hoàng hôn tập kết cùng nhóm Hwang & Yoo Jin-Ho."
         },
         {
-          "id": "obj_protect_party",
-          "type": "protect_npc",
-          "target": "hunter_party",
-          "count": 1,
-          "description": "Bảo vệ nhóm Hunter."
-        },
-        {
-          "id": "obj_defeat_commander",
+          "id": "obj_c4_tunnel",
           "type": "kill",
-          "target": "dungeon_commander",
+          "target": "crystal_tunnel_spiders",
           "count": 1,
-          "description": "Đánh bại chỉ huy dungeon."
+          "description": "Phối hợp cả đội dọn sạch bầy Nhện Con trong Đường Hầm Tinh Thể."
+        },
+        {
+          "id": "obj_c4_boss",
+          "type": "kill_boss",
+          "target": "boss_giant_spider",
+          "count": 1,
+          "description": "Sinh tồn khỏi vụ nổ bom và tiêu diệt Boss Nhện Độc Khổng Lồ."
+        },
+        {
+          "id": "obj_c4_emergency",
+          "type": "kill",
+          "target": "hwang_betrayers",
+          "count": 1,
+          "description": "[NHIỆM VỤ KHẨN CẤP] Hạ gục Hwang Dong-Suk và 4 tên đồng bọn."
+        },
+        {
+          "id": "obj_c4_exit",
+          "type": "reach_location",
+          "target": "c4_exit_gate",
+          "count": 1,
+          "description": "Bước qua Cổng Thoát Cấp C rời khỏi hầm ngục."
         }
       ],
       "rewards": {
-        "exp": 500,
-        "gold": 250,
-        "items": []
+        "exp": 600,
+        "gold": 400,
+        "items": [
+          {
+            "item_id": "item_c_rank_mana_crystal",
+            "quantity": 1
+          }
+        ]
+      },
+      "next_quest": "quest_chapter5_cerberus"
+    },
+    {
+      "id": "quest_chapter5_cerberus",
+      "title": "Demon Castle Gatekeeper",
+      "title_vi": "Lâu Đài Quỷ & Khuyển Địa Ngục Cerberus",
+      "type": "main",
+      "chapter_id": "chapter_5",
+      "description": "Gặp gỡ Yoo Jin-Ho tại quán cà phê Seoul, kích hoạt Chìa Khóa Hạng S tiến vào cổng Lâu Đài Quỷ và hạ gục Boss Cerberus.",
+      "requirements": [
+        "quest_chapter4_spider_raid"
+      ],
+      "objectives": [
+        {
+          "id": "obj_c5_cafe_meet",
+          "type": "dialogue",
+          "target": "yoo_jinho_cafe",
+          "count": 1,
+          "description": "Ngồi vào ghế đối diện Yoo Jin-Ho bàn chuyện (nhấn [E] trước ghế trống)."
+        },
+        {
+          "id": "obj_c5_open_red_gate",
+          "type": "reach_location",
+          "target": "demon_castle_red_gate",
+          "count": 1,
+          "description": "Mở Kho đồ [I], dùng Chìa Khóa Hạng S rồi bước vào Cổng Đỏ."
+        },
+        {
+          "id": "obj_c5_defeat_cerberus",
+          "type": "kill_boss",
+          "target": "boss_cerberus",
+          "count": 1,
+          "description": "Đánh bại Cerberus — Người Gác Cổng Địa Ngục [RANK S]."
+        },
+        {
+          "id": "obj_c5_loot_and_retreat",
+          "type": "reach_location",
+          "target": "c5_exit_gate",
+          "count": 1,
+          "description": "Nhặt Vòng Cổ [E], kiểm tra Cổng Lâu Đài Quỷ & rút lui qua Cổng Thoát."
+        }
+      ],
+      "rewards": {
+        "exp": 1100,
+        "gold": 850,
+        "items": [
+          {
+            "item_id": "item_gatekeeper_necklace",
+            "quantity": 1
+          },
+          {
+            "item_id": "item_demon_castle_entry_key",
+            "quantity": 1
+          }
+        ]
       },
       "next_quest": "quest_job_change"
     },

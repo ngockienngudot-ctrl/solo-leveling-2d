@@ -16,6 +16,7 @@ export class Dungeon {
     this.doorSealed = false;
     this.doorInspected = false;
     this.altarUnlocked = false;
+    this.altarFlamesLit = 0;
     this.bossSmiling = false;
     this.bossDepartedThrone = false;
     this.statuesAwakened = false;
@@ -133,6 +134,7 @@ export class Dungeon {
     this.doorSealed = false; // Starts OPEN during entrance walk-in!
     this.doorInspected = false;
     this.altarUnlocked = false;
+    this.altarFlamesLit = 0;
     this.bossSmiling = false;
     this.bossDepartedThrone = false;
     this.statuesAwakened = false;
@@ -283,41 +285,22 @@ export class Dungeon {
       ctx.restore();
     }
 
-    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    // Glowing arcane/portal Instant Dungeon gate outside Hospital south iron gate
     if (this.portalActive) {
       const px = Math.round(ox + this.exitDoor.x);
-      const py = Math.round(oy + this.exitDoor.y - 34);
-      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      const py = Math.round(oy + this.exitDoor.y - 24);
+      if (vfx?.drawPortal) {
+        vfx.drawPortal(ctx, camera, this.exitDoor.x, this.exitDoor.y - 4, time, 'blue', 1.35);
+      }
       ctx.save();
-      // Stepped pixel outer glow
-      for (const [rx, ry, col] of [
-        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
-        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
-        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
-      ]) {
-        ctx.fillStyle = col;
-        for (let dy = -ry; dy <= ry; dy += 4) {
-          for (let dx = -rx; dx <= rx; dx += 4) {
-            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
-              ctx.fillRect(px + dx, py + dy, 4, 4);
-            }
-          }
-        }
-      }
-      // Rising pixel portal spire + swirling sparks
-      for (let i = 0; i < 8; i++) {
-        const lift = ((time * 38 + i * 9) % 52);
-        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
-        const sy = Math.round(py - lift);
-        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
-        ctx.fillRect(sx - 2, sy - 2, 4, 4);
-      }
       ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      const label = 'CỔNG XANH — GA HAPJEONG';
+      const tw = Math.ceil(ctx.measureText(label).width);
+      ctx.fillStyle = 'rgba(5, 11, 24, 0.85)';
+      ctx.fillRect(px - Math.round(tw / 2) - 8, py - 58, tw + 16, 18);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#090b10';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
       ctx.fillStyle = '#7dd3fc';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.fillText(label, px, py - 45);
       ctx.restore();
     }
 
@@ -399,6 +382,36 @@ export class Dungeon {
     ctx.fillRect(ax - 11, ay - 15, 22, 3);
     ctx.fillRect(ax - 9, ay - 9, 18, 3);
     ctx.fillRect(ax - 11, ay - 3, 22, 3);
+
+    // Phase 3 Altar blue flames (4 -> 3 -> 1 as named survivors escape)
+    if (this.altarFlamesLit > 0) {
+      const flameOffsets = [
+        [-42, -28],
+        [42, -28],
+        [-42, 28],
+        [42, 28],
+      ];
+      for (let i = 0; i < Math.min(4, this.altarFlamesLit); i++) {
+        const [fxOff, fyOff] = flameOffsets[i];
+        const fx = ax + fxOff;
+        const fy = ay + fyOff;
+        const flick = Math.sin(time * 12 + i * 1.9) * 2.5;
+        const fGrad = ctx.createRadialGradient(fx, fy - 4, 2, fx, fy - 4, 24);
+        fGrad.addColorStop(0, 'rgba(56, 189, 248, 0.72)');
+        fGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = fGrad;
+        ctx.beginPath();
+        ctx.arc(fx, fy - 4, 24, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(fx - 4, Math.round(fy - 10 + flick * 0.4), 8, 10);
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(fx - 2, Math.round(fy - 14 + flick * 0.7), 4, 10);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(fx - 1, Math.round(fy - 11 + flick * 0.5), 2, 5);
+      }
+    }
     ctx.restore();
   }
 
@@ -450,41 +463,22 @@ export class Dungeon {
       }
     }
 
-    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    // Glowing arcane/portal Instant Dungeon gate outside Hospital south iron gate
     if (this.portalActive) {
       const px = Math.round(ox + this.exitDoor.x);
-      const py = Math.round(oy + this.exitDoor.y - 34);
-      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      const py = Math.round(oy + this.exitDoor.y - 24);
+      if (vfx?.drawPortal) {
+        vfx.drawPortal(ctx, camera, this.exitDoor.x, this.exitDoor.y - 4, time, 'blue', 1.35);
+      }
       ctx.save();
-      // Stepped pixel outer glow
-      for (const [rx, ry, col] of [
-        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
-        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
-        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
-      ]) {
-        ctx.fillStyle = col;
-        for (let dy = -ry; dy <= ry; dy += 4) {
-          for (let dx = -rx; dx <= rx; dx += 4) {
-            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
-              ctx.fillRect(px + dx, py + dy, 4, 4);
-            }
-          }
-        }
-      }
-      // Rising pixel portal spire + swirling sparks
-      for (let i = 0; i < 8; i++) {
-        const lift = ((time * 38 + i * 9) % 52);
-        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
-        const sy = Math.round(py - lift);
-        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
-        ctx.fillRect(sx - 2, sy - 2, 4, 4);
-      }
       ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      const label = 'CỔNG XANH — GA HAPJEONG';
+      const tw = Math.ceil(ctx.measureText(label).width);
+      ctx.fillStyle = 'rgba(5, 11, 24, 0.85)';
+      ctx.fillRect(px - Math.round(tw / 2) - 8, py - 58, tw + 16, 18);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#090b10';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
       ctx.fillStyle = '#7dd3fc';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.fillText(label, px, py - 45);
       ctx.restore();
     }
 
@@ -527,41 +521,22 @@ export class Dungeon {
     }
 
     ctx.restore();
-    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    // Glowing arcane/portal Instant Dungeon gate outside Hospital south iron gate
     if (this.portalActive) {
       const px = Math.round(ox + this.exitDoor.x);
-      const py = Math.round(oy + this.exitDoor.y - 34);
-      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      const py = Math.round(oy + this.exitDoor.y - 24);
+      if (vfx?.drawPortal) {
+        vfx.drawPortal(ctx, camera, this.exitDoor.x, this.exitDoor.y - 4, time, 'blue', 1.35);
+      }
       ctx.save();
-      // Stepped pixel outer glow
-      for (const [rx, ry, col] of [
-        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
-        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
-        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
-      ]) {
-        ctx.fillStyle = col;
-        for (let dy = -ry; dy <= ry; dy += 4) {
-          for (let dx = -rx; dx <= rx; dx += 4) {
-            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
-              ctx.fillRect(px + dx, py + dy, 4, 4);
-            }
-          }
-        }
-      }
-      // Rising pixel portal spire + swirling sparks
-      for (let i = 0; i < 8; i++) {
-        const lift = ((time * 38 + i * 9) % 52);
-        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
-        const sy = Math.round(py - lift);
-        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
-        ctx.fillRect(sx - 2, sy - 2, 4, 4);
-      }
       ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      const label = 'CỔNG XANH — GA HAPJEONG';
+      const tw = Math.ceil(ctx.measureText(label).width);
+      ctx.fillStyle = 'rgba(5, 11, 24, 0.85)';
+      ctx.fillRect(px - Math.round(tw / 2) - 8, py - 58, tw + 16, 18);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#090b10';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
       ctx.fillStyle = '#7dd3fc';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.fillText(label, px, py - 45);
       ctx.restore();
     }
 
@@ -602,41 +577,22 @@ export class Dungeon {
     }
 
     ctx.restore();
-    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    // Glowing arcane/portal Instant Dungeon gate outside Hospital south iron gate
     if (this.portalActive) {
       const px = Math.round(ox + this.exitDoor.x);
-      const py = Math.round(oy + this.exitDoor.y - 34);
-      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      const py = Math.round(oy + this.exitDoor.y - 24);
+      if (vfx?.drawPortal) {
+        vfx.drawPortal(ctx, camera, this.exitDoor.x, this.exitDoor.y - 4, time, 'blue', 1.35);
+      }
       ctx.save();
-      // Stepped pixel outer glow
-      for (const [rx, ry, col] of [
-        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
-        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
-        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
-      ]) {
-        ctx.fillStyle = col;
-        for (let dy = -ry; dy <= ry; dy += 4) {
-          for (let dx = -rx; dx <= rx; dx += 4) {
-            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
-              ctx.fillRect(px + dx, py + dy, 4, 4);
-            }
-          }
-        }
-      }
-      // Rising pixel portal spire + swirling sparks
-      for (let i = 0; i < 8; i++) {
-        const lift = ((time * 38 + i * 9) % 52);
-        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
-        const sy = Math.round(py - lift);
-        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
-        ctx.fillRect(sx - 2, sy - 2, 4, 4);
-      }
       ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      const label = 'CỔNG XANH — GA HAPJEONG';
+      const tw = Math.ceil(ctx.measureText(label).width);
+      ctx.fillStyle = 'rgba(5, 11, 24, 0.85)';
+      ctx.fillRect(px - Math.round(tw / 2) - 8, py - 58, tw + 16, 18);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#090b10';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
       ctx.fillStyle = '#7dd3fc';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.fillText(label, px, py - 45);
       ctx.restore();
     }
 
@@ -1548,7 +1504,7 @@ export class HospitalYardMap {
     return Math.hypot(x - this.exitDoor.x, y - this.exitDoor.y) <= 78;
   }
 
-  renderFloor(ctx, camera, time) {
+  renderFloor(ctx, camera, time, _cleared = false, vfx = null) {
     const ox = -Math.round(camera.x);
     const oy = -Math.round(camera.y);
     const prevSmooth = ctx.imageSmoothingEnabled;
@@ -1582,41 +1538,22 @@ export class HospitalYardMap {
       ctx.restore();
     }
 
-    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    // Glowing arcane/portal Instant Dungeon gate outside Hospital south iron gate
     if (this.portalActive) {
       const px = Math.round(ox + this.exitDoor.x);
-      const py = Math.round(oy + this.exitDoor.y - 34);
-      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      const py = Math.round(oy + this.exitDoor.y - 24);
+      if (vfx?.drawPortal) {
+        vfx.drawPortal(ctx, camera, this.exitDoor.x, this.exitDoor.y - 4, time, 'blue', 1.35);
+      }
       ctx.save();
-      // Stepped pixel outer glow
-      for (const [rx, ry, col] of [
-        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
-        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
-        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
-      ]) {
-        ctx.fillStyle = col;
-        for (let dy = -ry; dy <= ry; dy += 4) {
-          for (let dx = -rx; dx <= rx; dx += 4) {
-            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
-              ctx.fillRect(px + dx, py + dy, 4, 4);
-            }
-          }
-        }
-      }
-      // Rising pixel portal spire + swirling sparks
-      for (let i = 0; i < 8; i++) {
-        const lift = ((time * 38 + i * 9) % 52);
-        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
-        const sy = Math.round(py - lift);
-        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
-        ctx.fillRect(sx - 2, sy - 2, 4, 4);
-      }
       ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      const label = 'CỔNG XANH — GA HAPJEONG';
+      const tw = Math.ceil(ctx.measureText(label).width);
+      ctx.fillStyle = 'rgba(5, 11, 24, 0.85)';
+      ctx.fillRect(px - Math.round(tw / 2) - 8, py - 58, tw + 16, 18);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#090b10';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
       ctx.fillStyle = '#7dd3fc';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.fillText(label, px, py - 45);
       ctx.restore();
     }
 
@@ -1758,117 +1695,423 @@ export class PortalPlazaMap {
  * Scene 0C: E-Rank Normal Cave leading to the Ancient Hidden Stone Gate.
  * Uses assets/sprites/goblin.png for Goblins with animations & hit flash.
  */
+function resolveColliderRects(entity, width, height, colliders) {
+  const r = entity.radius || 14;
+  entity.x = Math.max(r, Math.min(width - r, entity.x));
+  entity.y = Math.max(r, Math.min(height - r, entity.y));
+
+  for (const box of colliders) {
+    const nearestX = Math.max(box.x, Math.min(entity.x, box.x + box.w));
+    const nearestY = Math.max(box.y, Math.min(entity.y, box.y + box.h));
+    const dx = entity.x - nearestX;
+    const dy = entity.y - nearestY;
+    const distSq = dx * dx + dy * dy;
+    if (distSq < r * r) {
+      if (distSq > 0.0001) {
+        const dist = Math.sqrt(distSq);
+        entity.x += (dx / dist) * (r - dist);
+        entity.y += (dy / dist) * (r - dist);
+      } else {
+        const leftPen = entity.x - box.x;
+        const rightPen = box.x + box.w - entity.x;
+        const topPen = entity.y - box.y;
+        const botPen = box.y + box.h - entity.y;
+        const minPen = Math.min(leftPen, rightPen, topPen, botPen);
+        if (minPen === topPen) entity.y = box.y - r;
+        else if (minPen === botPen) entity.y = box.y + box.h + r;
+        else if (minPen === leftPen) entity.x = box.x - r;
+        else entity.x = box.x + box.w + r;
+      }
+    }
+  }
+}
+
+function renderZoneDebugOverlay(
+  ctx,
+  camera,
+  zoneId,
+  width,
+  height,
+  { colliders = [], stairZones = [], foregroundZones = [], portals = [] },
+  mouseWorld = { x: 0, y: 0 }
+) {
+  const ox = -Math.round(camera.x);
+  const oy = -Math.round(camera.y);
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.font = 'bold 11px "Consolas", monospace';
+
+  const drawBoxes = (arr, strokeCol, fillCol, tag) => {
+    ctx.strokeStyle = strokeCol;
+    ctx.fillStyle = fillCol;
+    for (const b of arr) {
+      ctx.fillRect(ox + b.x, oy + b.y, b.w, b.h);
+      ctx.strokeRect(ox + b.x, oy + b.y, b.w, b.h);
+    }
+    if (arr.length > 0 && tag) {
+      ctx.fillStyle = strokeCol;
+      ctx.fillText(tag, ox + arr[0].x + 4, oy + arr[0].y + 13);
+    }
+  };
+
+  drawBoxes(colliders, '#ef4444', 'rgba(239, 68, 68, 0.18)', 'COLLIDER');
+  drawBoxes(stairZones, '#facc15', 'rgba(250, 204, 21, 0.22)', 'STAIR');
+  drawBoxes(foregroundZones, '#a855f7', 'rgba(168, 85, 247, 0.20)', 'FG_2.5D');
+  drawBoxes(portals, '#38bdf8', 'rgba(56, 189, 248, 0.24)', 'PORTAL');
+
+  const nx = Math.max(0, Math.min(1, mouseWorld.x / width));
+  const ny = Math.max(0, Math.min(1, mouseWorld.y / height));
+  const banner = `[DEBUG F9] ${zoneId.toUpperCase()} | Mouse nx=${nx.toFixed(3)}, ny=${ny.toFixed(3)} (${Math.round(mouseWorld.x)}, ${Math.round(mouseWorld.y)}) | Đỏ:Collider Vàng:CầuThang Tím:CheKhuất2.5D Xanh:Portal`;
+  ctx.fillStyle = 'rgba(7, 14, 29, 0.88)';
+  ctx.fillRect(16, camera.height - 68, Math.min(camera.width - 32, 820), 26);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.strokeRect(16, camera.height - 68, Math.min(camera.width - 32, 820), 26);
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillText(banner, 24, camera.height - 51);
+  ctx.restore();
+}
+
 export class PrologueCaveMap {
   constructor() {
-    this.width = 960;
-    this.height = 1320;
-    this.wallMargin = 148;
+    this.zoneId = 'ch1_goblin_cave';
+    this.width = 1376;
+    this.height = 768;
 
-    this.spawnPoint = { x: 480, y: 1180 };
-    this.hiddenGatePos = { x: 480, y: 125 };
+    this.bgImage = new Image();
+    this.bgLoaded = false;
+    this.bgImage.onload = () => {
+      this.bgLoaded = true;
+    };
+    this.bgImage.src = './assets/maps/ch1_goblin_cave.png?v=13';
 
     this.goblinSprite = new Image();
     this.goblinLoaded = false;
     this.goblinSprite.onload = () => {
       this.goblinLoaded = true;
     };
-    this.goblinSprite.src = './assets/sprites/goblin.png';
+    this.goblinSprite.src = './assets/sprites/goblin_warrior.png?v=13';
 
-    this.doorSprite = new Image();
-    this.doorLoaded = false;
-    this.doorSprite.onload = () => {
-      this.doorLoaded = true;
+    this.spawnPoint = {
+      x: Math.round(0.50 * this.width),
+      y: Math.round(0.835 * this.height),
     };
-    this.doorSprite.src = './assets/sprites/double_dungeon_door.png';
+    this.hiddenGatePos = {
+      x: Math.round(0.50 * this.width),
+      y: Math.round(0.22 * this.height),
+    };
     this.playerNearGate = false;
 
-    // Decorative glowing mana crystals & torches along cave walls
-    this.crystals = [
-      { x: 168, y: 1020, color: '#38bdf8' },
-      { x: 792, y: 920, color: '#a855f7' },
-      { x: 168, y: 660, color: '#a855f7' },
-      { x: 792, y: 540, color: '#38bdf8' },
-      { x: 168, y: 310, color: '#38bdf8' },
-      { x: 792, y: 270, color: '#a855f7' },
+    const toPx = (r) => ({
+      x: Math.round(r.nx * this.width),
+      y: Math.round(r.ny * this.height),
+      w: Math.round(r.nw * this.width),
+      h: Math.round(r.nh * this.height),
+    });
+
+    // Normalized (0.0 -> 1.0) 2.5D colliders: rock walls, props (crates, barrels, spikes), tunnel flank
+    this.colliders = [
+      { nx: 0.0, ny: 0.0, nw: 0.435, nh: 0.25 },
+      { nx: 0.565, ny: 0.0, nw: 0.435, nh: 0.25 },
+      { nx: 0.435, ny: 0.0, nw: 0.13, nh: 0.175 },
+      { nx: 0.0, ny: 0.0, nw: 0.14, nh: 0.48 },
+      { nx: 0.0, ny: 0.48, nw: 0.115, nh: 0.52 },
+      { nx: 0.86, ny: 0.0, nw: 0.14, nh: 0.48 },
+      { nx: 0.885, ny: 0.48, nw: 0.115, nh: 0.52 },
+      { nx: 0.0, ny: 0.865, nw: 0.405, nh: 0.135 },
+      { nx: 0.595, ny: 0.865, nw: 0.405, nh: 0.135 },
+      { nx: 0.405, ny: 0.945, nw: 0.19, nh: 0.055 },
+      // Cave interior props: upper crates/spikes & lower barrels
+      { nx: 0.195, ny: 0.248, nw: 0.145, nh: 0.112 },
+      { nx: 0.655, ny: 0.248, nw: 0.165, nh: 0.112 },
+      { nx: 0.115, ny: 0.675, nw: 0.088, nh: 0.16 },
+      { nx: 0.805, ny: 0.68, nw: 0.095, nh: 0.16 },
+    ].map(toPx);
+
+    this.stairZones = [{ nx: 0.44, ny: 0.19, nw: 0.12, nh: 0.09 }].map(toPx);
+    this.foregroundZones = [];
+    this.portals = [
+      {
+        ...toPx({ nx: 0.435, ny: 0.175, nw: 0.13, nh: 0.11 }),
+        id: 'ch1_enter_corridor',
+        targetScene: 'temple_corridor',
+        requiresClear: true,
+        label: '[E] Tiến sâu vào đường hầm bí mật',
+        cx: Math.round(0.50 * this.width),
+        cy: Math.round(0.225 * this.height),
+      },
     ];
 
-    // 3 weak Goblins blocking the cave path
-    this.enemies = [
-      { id: 'gob_1', name: 'Goblin', x: 420, y: 780, hp: 35, prevHp: 35, maxHp: 35, radius: 14, atkCd: 0, facing: -1, walkTime: 0, hitFlash: 0 },
-      { id: 'gob_2', name: 'Goblin', x: 540, y: 690, hp: 35, prevHp: 35, maxHp: 35, radius: 14, atkCd: 0, facing: 1, walkTime: 0, hitFlash: 0 },
-      { id: 'gob_3', name: 'Goblin', x: 480, y: 510, hp: 35, prevHp: 35, maxHp: 35, radius: 14, atkCd: 0, facing: -1, walkTime: 0, hitFlash: 0 },
+    // 4 measured wall torches on ch1_goblin_cave.png
+    this.torches = [
+      { x: Math.round(0.3532 * this.width), y: Math.round(0.192 * this.height), phase: 0.0, scale: 0.72 },
+      { x: Math.round(0.6452 * this.width), y: Math.round(0.194 * this.height), phase: 0.7, scale: 0.72 },
+      { x: Math.round(0.0988 * this.width), y: Math.round(0.542 * this.height), phase: 1.3, scale: 0.82 },
+      { x: Math.round(0.9016 * this.width), y: Math.round(0.542 * this.height), phase: 1.9, scale: 0.82 },
     ];
+
+    // 3 shallow cave floor puddles (animated ripples + water splash audio/FX)
+    this.puddles = [
+      { nx: 0.25, ny: 0.415, nw: 0.125, nh: 0.072 },
+      { nx: 0.605, ny: 0.422, nw: 0.125, nh: 0.072 },
+      { nx: 0.20, ny: 0.635, nw: 0.135, nh: 0.088 },
+    ].map(toPx);
+
+    this.enemies = [];
+    this.reset();
+  }
+
+  reset() {
+    this.playerNearGate = false;
+    const spots = [
+      { id: 'gob_1', nx: 0.365, ny: 0.56, facing: 1 },
+      { id: 'gob_2', nx: 0.63, ny: 0.565, facing: -1 },
+      { id: 'gob_3', nx: 0.50, ny: 0.47, facing: -1 },
+      { id: 'gob_4', nx: 0.36, ny: 0.385, facing: 1 },
+      { id: 'gob_5', nx: 0.64, ny: 0.39, facing: -1 },
+      { id: 'gob_6', nx: 0.50, ny: 0.325, facing: 1 },
+    ];
+    this.enemies = spots.map((s, idx) => ({
+      id: s.id,
+      name: 'Goblin Hang Động',
+      aggroRole: idx < 3 ? 'player_hunter' : 'flanker',
+      x: Math.round(s.nx * this.width),
+      y: Math.round(s.ny * this.height),
+      hp: 64,
+      prevHp: 64,
+      maxHp: 64,
+      radius: 15,
+      drawHeight: 50,
+      atkCd: 0.35 + (idx % 3) * 0.25,
+      counterCd: 0,
+      reactiveReady: true,
+      facing: s.facing,
+      walkTime: Math.random() * 2,
+      hitFlash: 0,
+      lungeTimer: 0,
+      lungeX: 0,
+      lungeY: 0,
+      aiState: 'chase', // 'chase' | 'flank' | 'telegraph' | 'counter_slash' | 'backstep' | 'recover'
+      aiTimer: 0,
+      aimAngle: 0,
+      slashHitApplied: false,
+      isCounter: false,
+      strafeDir: idx % 2 === 0 ? 1 : -1,
+      deathPopped: false,
+    }));
   }
 
   allGoblinsCleared() {
     return this.enemies.every((e) => e.hp <= 0);
   }
 
+  isOnStairs(x, y) {
+    for (const st of this.stairZones) {
+      if (x >= st.x && x <= st.x + st.w && y >= st.y && y <= st.y + st.h) return true;
+    }
+    return false;
+  }
+
+  isNearWaterSplash(x, y) {
+    for (const pz of this.puddles) {
+      if (x >= pz.x && x <= pz.x + pz.w && y >= pz.y && y <= pz.y + pz.h) return true;
+    }
+    return false;
+  }
+
   isNearHiddenGate(x, y) {
     const dx = x - this.hiddenGatePos.x;
     const dy = y - this.hiddenGatePos.y;
-    return dx * dx + dy * dy <= 115 * 115;
+    return dx * dx + dy * dy <= 76 * 76;
   }
 
-  updateEnemies(dt, player, vfx = null, allies = []) {
-    this.playerNearGate = Math.hypot(player.x - this.hiddenGatePos.x, player.y - this.hiddenGatePos.y) <= 230;
+  resolveCollision(entity) {
+    resolveColliderRects(entity, this.width, this.height, this.colliders);
+  }
+
+  updateEnemies(dt, player, vfx = null, allies = [], callbacks = {}) {
+    this.playerNearGate = Math.hypot(player.x - this.hiddenGatePos.x, player.y - this.hiddenGatePos.y) <= 185;
     const targets = [player, ...allies];
 
     for (const e of this.enemies) {
-      if (e.hp < e.prevHp) {
-        e.hitFlash = 0.18;
+      const wasHit = e.hp < e.prevHp;
+      if (wasHit) {
+        e.hitFlash = 0.16;
         e.prevHp = e.hp;
       }
-      if (e.hitFlash > 0) {
-        e.hitFlash = Math.max(0, e.hitFlash - dt);
-      }
-      if (e.lungeTimer > 0) {
-        e.lungeTimer = Math.max(0, e.lungeTimer - dt);
-      }
-      if (e.hp <= 0) continue;
-      if (e.atkCd > 0) e.atkCd -= dt;
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+      if (e.lungeTimer > 0) e.lungeTimer = Math.max(0, e.lungeTimer - dt);
 
-      // Melee chaser AI: pursue nearest Hunter (player or ally)
+      if (e.hp <= 0) {
+        if (!e.deathPopped) {
+          e.deathPopped = true;
+          vfx?.spawnGravityDebris(e.x, e.y - 8, ['#4d7c0f', '#84cc16', '#334155'], 12);
+          vfx?.playFx('poof', e.x, e.y - 8, { scale: 0.9 });
+        }
+        continue;
+      }
+      if (e.atkCd > 0) e.atkCd = Math.max(0, e.atkCd - dt);
+      if (e.counterCd > 0) e.counterCd = Math.max(0, e.counterCd - dt);
+
+      const playerDist = Math.hypot(player.x - e.x, player.y - e.y);
+
+      // Reactive Telegraphed Counter Slash when struck near Jin-Woo
+      if (
+        wasHit &&
+        (e.aiState === 'chase' || e.aiState === 'flank') &&
+        playerDist <= 145 &&
+        e.counterCd <= 0 &&
+        (e.reactiveReady || Math.random() < 0.65)
+      ) {
+        e.reactiveReady = false;
+        e.aiState = 'telegraph';
+        e.aiTimer = 0.35;
+        e.isCounter = true;
+        e.aimAngle = Math.atan2(player.y - e.y, player.x - e.x);
+        e.slashHitApplied = false;
+        e.counterCd = 1.6;
+        e.facing = player.x >= e.x ? 1 : -1;
+        vfx?.spawnPixelSparks(e.x, e.y - 16, '#ef4444', 5, 0.7);
+        continue;
+      }
+
+      // Target split: 'player_hunter' Goblins prioritize Jin-Woo; 'flanker' engages nearest Hunter
       let target = player;
-      let bestDist = Math.hypot(player.x - e.x, player.y - e.y);
-      for (const u of targets) {
-        const d = Math.hypot(u.x - e.x, u.y - e.y);
-        if (d < bestDist) {
-          bestDist = d;
-          target = u;
+      let bestDist = playerDist;
+      if (e.aggroRole !== 'player_hunter') {
+        for (const u of targets) {
+          const d = Math.hypot(u.x - e.x, u.y - e.y);
+          if (d < bestDist) {
+            bestDist = d;
+            target = u;
+          }
+        }
+      } else {
+        for (const u of allies) {
+          const d = Math.hypot(u.x - e.x, u.y - e.y);
+          if (d < 34 && d < bestDist - 24) {
+            bestDist = d;
+            target = u;
+          }
         }
       }
 
       const dx = target.x - e.x;
       const dy = target.y - e.y;
-      if (Math.abs(dx) > 2) {
-        e.facing = dx >= 0 ? 1 : -1;
-      }
 
-      if (bestDist < 360 && bestDist > 34) {
-        const speed = 92;
-        e.x += (dx / bestDist) * speed * dt;
-        e.y += (dy / bestDist) * speed * dt;
+      if (e.aiState === 'chase') {
+        if (Math.abs(dx) > 2) e.facing = dx >= 0 ? 1 : -1;
+        if (bestDist <= 74 && e.atkCd <= 0) {
+          e.aiState = 'telegraph';
+          e.aiTimer = 0.35;
+          e.isCounter = false;
+          e.aimAngle = Math.atan2(dy, dx);
+          e.slashHitApplied = false;
+        } else if (bestDist > 74 && bestDist <= 170 && Math.random() < dt * 0.7) {
+          e.aiState = 'flank';
+          e.aiTimer = 0.62;
+        } else if (bestDist < 480 && bestDist > 34) {
+          const speed = e.aggroRole === 'player_hunter' ? 112 : 98;
+          e.x += (dx / (bestDist || 1)) * speed * dt;
+          this.resolveCollision(e);
+          e.y += (dy / (bestDist || 1)) * speed * dt;
+          this.resolveCollision(e);
+          e.walkTime += dt;
+        }
+      } else if (e.aiState === 'flank') {
+        if (Math.abs(dx) > 2) e.facing = dx >= 0 ? 1 : -1;
+        e.aiTimer -= dt;
+        const baseAng = Math.atan2(dy, dx);
+        const flankAng = baseAng + e.strafeDir * 1.08;
+        const speed = 114;
+        e.x += Math.cos(flankAng) * speed * dt;
+        this.resolveCollision(e);
+        e.y += Math.sin(flankAng) * speed * dt;
+        this.resolveCollision(e);
         e.walkTime += dt;
-      } else if (bestDist <= 38 && e.atkCd <= 0) {
-        e.atkCd = 1.25;
-        const ang = Math.atan2(dy, dx);
-        e.lungeX = Math.cos(ang) * 9;
-        e.lungeY = Math.sin(ang) * 9;
-        e.lungeTimer = 0.14;
-        vfx?.spawnGoblinSlash(e.x, e.y - 6, ang);
-        if (target === player) {
-          if (player.takeDamage(5, 1, false)) {
-            vfx?.spawnFloatingText(player.x, player.y - 28, '-5', '#ef4444');
+        if (bestDist <= 66 && e.atkCd <= 0) {
+          e.aiState = 'telegraph';
+          e.aiTimer = 0.35;
+          e.isCounter = false;
+          e.aimAngle = Math.atan2(dy, dx);
+          e.slashHitApplied = false;
+        } else if (e.aiTimer <= 0) {
+          e.aiState = 'chase';
+        }
+      } else if (e.aiState === 'telegraph') {
+        e.aiTimer -= dt;
+        e.facing = Math.cos(e.aimAngle) >= 0 ? 1 : -1;
+        if (e.aiTimer <= 0) {
+          e.aiState = 'counter_slash';
+          e.aiTimer = 0.18;
+          e.slashHitApplied = false;
+          vfx?.playFx('claw_swipe', e.x + Math.cos(e.aimAngle) * 26, e.y - 6, {
+            angle: e.aimAngle,
+            scale: 1.05,
+          });
+          vfx?.spawnGoblinSlash(e.x, e.y - 6, e.aimAngle);
+        }
+      } else if (e.aiState === 'counter_slash') {
+        e.aiTimer -= dt;
+        const lungeSpd = e.isCounter ? 345 : 310;
+        const stepX = (Math.cos(e.aimAngle) * lungeSpd * dt) / 2;
+        const stepY = (Math.sin(e.aimAngle) * lungeSpd * dt) / 2;
+        for (let s = 0; s < 2; s++) {
+          e.x += stepX;
+          this.resolveCollision(e);
+          e.y += stepY;
+          this.resolveCollision(e);
+        }
+
+        if (!e.slashHitApplied) {
+          const hitDist = Math.hypot(target.x - e.x, target.y - e.y);
+          if (hitDist <= e.radius + (target.radius || 14) + 18) {
+            e.slashHitApplied = true;
+            if (target === player) {
+              const dmg = e.isCounter ? 14 : 11;
+              if (player.takeDamage(dmg, 1, false)) {
+                player.applyKnockback(e.aimAngle, 22, this);
+                vfx?.playFx('hit_spark', player.x, player.y - 8, { scale: 1.0 });
+                vfx?.spawnFloatingText(player.x, player.y - 30, `-${dmg}`, '#ef4444');
+                callbacks.onPlayerHit?.(e, dmg);
+              }
+            } else {
+              target.hp = Math.max(12, target.hp - 6);
+              vfx?.spawnFloatingText(target.x, target.y - 28, '-6', '#ef4444');
+            }
           }
-        } else {
-          target.hp = Math.max(10, target.hp - 6);
-          vfx?.spawnFloatingText(target.x, target.y - 28, '-6', '#ef4444');
+        }
+
+        if (e.aiTimer <= 0) {
+          e.atkCd = 1.25;
+          if (Math.random() < 0.52) {
+            e.aiState = 'backstep';
+            e.aiTimer = 0.22;
+          } else {
+            e.aiState = 'recover';
+            e.aiTimer = 0.36;
+          }
+        }
+      } else if (e.aiState === 'backstep') {
+        e.aiTimer -= dt;
+        const retreatSpd = 215;
+        e.x -= Math.cos(e.aimAngle) * retreatSpd * dt;
+        this.resolveCollision(e);
+        e.y -= Math.sin(e.aimAngle) * retreatSpd * dt;
+        this.resolveCollision(e);
+        e.walkTime += dt;
+        if (e.aiTimer <= 0) {
+          e.strafeDir = -e.strafeDir;
+          e.aiState = 'flank';
+          e.aiTimer = 0.55;
+        }
+      } else if (e.aiState === 'recover') {
+        e.aiTimer -= dt;
+        if (e.aiTimer <= 0) {
+          e.aiState = 'chase';
         }
       }
     }
 
-    // Soft separation between alive Goblins
     const alive = this.enemies.filter((e) => e.hp > 0);
     for (let i = 0; i < alive.length; i++) {
       for (let j = i + 1; j < alive.length; j++) {
@@ -1881,101 +2124,108 @@ export class PrologueCaveMap {
           alive[i].y += (dy / d) * push;
           alive[j].x -= (dx / d) * push;
           alive[j].y -= (dy / d) * push;
+          this.resolveCollision(alive[i]);
+          this.resolveCollision(alive[j]);
         }
       }
     }
   }
 
-  resolveCollision(entity) {
-    const r = entity.radius;
-    entity.x = Math.max(this.wallMargin + r, Math.min(this.width - this.wallMargin - r, entity.x));
-    entity.y = Math.max(96 + r, Math.min(this.height - 56 - r, entity.y));
+  renderFloorTelegraphs(ctx, camera) {
+    const blink = Math.floor(performance.now() / 75) % 2 === 0;
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || e.aiState !== 'telegraph') continue;
+      const sx = Math.round(e.x - camera.x);
+      const sy = Math.round(e.y - camera.y);
+      const cosA = Math.cos(e.aimAngle);
+      const sinA = Math.sin(e.aimAngle);
+      const perpX = -sinA;
+      const perpY = cosA;
+      const laneLen = e.isCounter ? 76 : 66;
+
+      ctx.save();
+      for (let d = 14; d <= laneLen; d += 7) {
+        const cx = sx + cosA * d;
+        const cy = sy + sinA * d;
+        const halfW = 6 + (d / laneLen) * 8;
+        for (let lat = -halfW; lat <= halfW; lat += 6) {
+          const px = Math.round((cx + perpX * lat) / 3) * 3;
+          const py = Math.round((cy + perpY * lat) / 3) * 3;
+          const isEdge = Math.abs(lat) >= halfW - 5 || d >= laneLen - 7;
+          ctx.fillStyle = isEdge
+            ? blink ? '#fecaca' : '#ef4444'
+            : 'rgba(220, 38, 38, 0.36)';
+          ctx.fillRect(px - 2, py - 2, 4, 4);
+        }
+      }
+      ctx.restore();
+    }
+    ctx.imageSmoothingEnabled = prevSmooth;
   }
 
-  renderFloor(ctx, camera, time) {
+  renderFloor(ctx, camera, time, zoneCleared = false, vfx = null) {
     const ox = -Math.round(camera.x);
     const oy = -Math.round(camera.y);
-    ctx.save();
-    ctx.translate(ox, oy);
-
-    // Deep cave rock background
-    ctx.fillStyle = '#090c12';
-    ctx.fillRect(0, 0, this.width, this.height);
-
-    // Jagged rocky side walls
-    for (let y = 0; y < this.height; y += 36) {
-      const jitterL = ((y * 13) % 18) - 6;
-      const jitterR = ((y * 19) % 18) - 6;
-      ctx.fillStyle = '#181e2b';
-      ctx.fillRect(0, y, this.wallMargin + jitterL, 38);
-      ctx.fillRect(this.width - this.wallMargin - jitterR, y, this.wallMargin + jitterR, 38);
-
-      ctx.fillStyle = '#263044';
-      ctx.fillRect(this.wallMargin + jitterL - 10, y, 10, 38);
-      ctx.fillRect(this.width - this.wallMargin - jitterR, y, 10, 38);
-    }
-
-    // Natural rough stone cave floor
-    const floorW = this.width - this.wallMargin * 2;
-    for (let y = 72; y < this.height - 40; y += 48) {
-      for (let x = this.wallMargin; x < this.width - this.wallMargin; x += 48) {
-        const hash = (x * 31 + y * 17) % 7;
-        ctx.fillStyle = hash < 2 ? '#1c2230' : hash < 5 ? '#1f2636' : '#242c3d';
-        ctx.fillRect(x, y, 48, 48);
-        if (hash === 0) {
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
-          ctx.fillRect(x + 12, y + 18, 10, 6);
-        }
-      }
-    }
-
-    // Glowing magic crystals along the cave walls
-    for (const c of this.crystals) {
-      const pulse = 0.55 + Math.sin(time * 3.5 + c.y) * 0.25;
-      const glow = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, 65);
-      glow.addColorStop(0, c.color === '#38bdf8' ? `rgba(56,189,248,${pulse * 0.45})` : `rgba(168,85,247,${pulse * 0.45})`);
-      glow.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(c.x, c.y, 65, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = c.color;
-      ctx.beginPath();
-      ctx.moveTo(c.x, c.y - 14);
-      ctx.lineTo(c.x + 8, c.y);
-      ctx.lineTo(c.x, c.y + 8);
-      ctx.lineTo(c.x - 8, c.y);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Ancient Double Dungeon Stone Door sprite at end of cave
-    const gx = this.hiddenGatePos.x;
-    const gy = this.hiddenGatePos.y;
     const prevSmooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
 
-    if (this.doorLoaded && this.doorSprite.naturalHeight > 0) {
-      const doorH = 210;
-      const doorW = Math.round(doorH * (this.doorSprite.naturalWidth / this.doorSprite.naturalHeight));
-      ctx.drawImage(this.doorSprite, Math.round(gx - doorW / 2), Math.round(gy - doorH + 56), doorW, doorH);
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#090c12';
+      ctx.fillRect(0, 0, camera.width, camera.height);
     }
 
-    // Blue-violet light leaking from the door seam when player approaches
-    const leakAlpha = this.playerNearGate ? 0.55 + Math.sin(time * 4) * 0.2 : 0.22;
-    const seamGlow = ctx.createRadialGradient(gx, gy + 10, 4, gx, gy + 10, 95);
-    seamGlow.addColorStop(0, `rgba(139, 92, 246, ${leakAlpha})`);
-    seamGlow.addColorStop(0.5, `rgba(56, 189, 248, ${leakAlpha * 0.5})`);
-    seamGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = seamGlow;
-    ctx.beginPath();
-    ctx.arc(gx, gy + 10, 95, 0, Math.PI * 2);
-    ctx.fill();
+    // Subtle puddle water light ripples (3 puddles)
+    ctx.save();
+    for (let i = 0; i < this.puddles.length; i++) {
+      const pz = this.puddles[i];
+      for (let s = 0; s < 3; s++) {
+        const prog = (time * (0.24 + s * 0.07) + i * 0.31 + s * 0.25) % 1;
+        const sx = Math.round(ox + pz.x + 16 + prog * Math.max(18, pz.w - 36));
+        const sy = Math.round(oy + pz.y + pz.h * (0.3 + s * 0.22));
+        ctx.fillStyle = s % 2 === 0 ? 'rgba(186, 230, 253, 0.32)' : 'rgba(125, 211, 252, 0.24)';
+        ctx.fillRect(sx, sy, 8 + (s % 2) * 4, 2);
+      }
+    }
+    ctx.restore();
+
+    // Flickering wall torches (fire/torch FX + warm radial light pool)
+    for (const tc of this.torches) {
+      const tx = ox + tc.x;
+      const ty = oy + tc.y;
+      const flicker = 0.8 + Math.sin(time * 9.5 + tc.phase * 3.1) * 0.16;
+      const glow = ctx.createRadialGradient(tx, ty - 6, 4, tx, ty - 6, 86);
+      glow.addColorStop(0, `rgba(251, 146, 60, ${0.26 * flicker})`);
+      glow.addColorStop(0.55, `rgba(234, 88, 12, ${0.1 * flicker})`);
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(tx, ty - 6, 86, 0, Math.PI * 2);
+      ctx.fill();
+      if (vfx?.drawWallTorch) {
+        vfx.drawWallTorch(ctx, camera, tc.x, tc.y + 8, time + tc.phase, tc.scale);
+      }
+    }
+
+    // Secret top tunnel beckoning shimmer once Goblin clear & debate ends
+    if (zoneCleared) {
+      const gx = ox + this.hiddenGatePos.x;
+      const gy = oy + this.hiddenGatePos.y;
+      const pulse = 0.6 + Math.sin(time * 4.5) * 0.25;
+      const seamGlow = ctx.createRadialGradient(gx, gy, 6, gx, gy, 72);
+      seamGlow.addColorStop(0, `rgba(56, 189, 248, ${0.42 * pulse})`);
+      seamGlow.addColorStop(0.55, `rgba(139, 92, 246, ${0.22 * pulse})`);
+      seamGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = seamGlow;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 72, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.imageSmoothingEnabled = prevSmooth;
-
-    ctx.restore();
   }
 
   getYSortRenderables() {
@@ -1987,43 +2237,52 @@ export class PrologueCaveMap {
         draw: (ctx, camera) => {
           const lx = e.lungeTimer > 0 ? e.lungeX : 0;
           const ly = e.lungeTimer > 0 ? e.lungeY : 0;
-          const sx = Math.round(e.x + lx - camera.x);
+          const shakeX = e.aiState === 'telegraph' ? (Math.random() - 0.5) * 4 : 0;
+          const sx = Math.round(e.x + lx + shakeX - camera.x);
           const sy = Math.round(e.y + ly - camera.y);
           const bob = Math.abs(Math.sin(e.walkTime * 10)) * -3;
           const prevSmooth = ctx.imageSmoothingEnabled;
           ctx.imageSmoothingEnabled = false;
 
-          // Shadow
-          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.fillStyle = 'rgba(0,0,0,0.48)';
           ctx.beginPath();
-          ctx.ellipse(sx, sy + 12, 13, 5, 0, 0, Math.PI * 2);
+          ctx.ellipse(sx, sy + 12, 14, 5, 0, 0, Math.PI * 2);
           ctx.fill();
 
           if (this.goblinLoaded && this.goblinSprite.naturalHeight > 0) {
-            const drawH = 46;
+            const drawH = e.drawHeight;
             const drawW = Math.round(drawH * (this.goblinSprite.naturalWidth / this.goblinSprite.naturalHeight));
             ctx.save();
-            ctx.translate(sx, Math.round(sy - 8 + bob));
+            ctx.translate(sx, Math.round(sy - 10 + bob));
             ctx.scale(e.facing, 1);
-            if (e.hitFlash > 0) {
-              ctx.globalAlpha = 0.65;
-            }
+            if (e.hitFlash > 0) ctx.globalAlpha = 0.65;
             ctx.drawImage(this.goblinSprite, -drawW / 2, -drawH / 2, drawW, drawH);
             ctx.restore();
 
-            if (e.hitFlash > 0) {
-              ctx.fillStyle = 'rgba(255, 120, 120, 0.45)';
+            if (e.aiState === 'telegraph') {
+              ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
               ctx.beginPath();
-              ctx.arc(sx, sy - 8, 18, 0, Math.PI * 2);
+              ctx.arc(sx, sy - 10, 20, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.font = 'bold 13px "Consolas", monospace';
+              ctx.textAlign = 'center';
+              ctx.fillStyle = '#090d16';
+              ctx.fillText('!', sx + 1, sy - 44);
+              ctx.fillStyle = e.isCounter ? '#fde047' : '#ef4444';
+              ctx.fillText('!', sx, sy - 45);
+            } else if (e.hitFlash > 0) {
+              ctx.fillStyle = 'rgba(255, 120, 120, 0.42)';
+              ctx.beginPath();
+              ctx.arc(sx, sy - 10, 18, 0, Math.PI * 2);
               ctx.fill();
             }
           }
 
-          // HP bar above Goblin
-          ctx.fillStyle = '#0f172a';
-          ctx.fillRect(sx - 16, sy - 36, 32, 4);
+          // Crisp HP bar above Goblin
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(sx - 18, sy - 40, 36, 5);
           ctx.fillStyle = '#ef4444';
-          ctx.fillRect(sx - 16, sy - 36, 32 * (e.hp / e.maxHp), 4);
+          ctx.fillRect(sx - 17, sy - 39, Math.round(34 * Math.max(0, e.hp / e.maxHp)), 3);
 
           ctx.imageSmoothingEnabled = prevSmooth;
         },
@@ -2032,14 +2291,477 @@ export class PrologueCaveMap {
     return items;
   }
 
+  renderPortalLabels(ctx, camera, time = 0, zoneCleared = false) {
+    if (!zoneCleared || !this.portals?.length) return;
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    for (const p of this.portals) {
+      const px = ox + p.cx;
+      const py = oy + p.cy;
+      const bob = Math.round(Math.sin(time * 5.2) * 3);
+      ctx.save();
+      ctx.font = 'bold 11.5px "Segoe UI", sans-serif';
+      const tw = Math.ceil(ctx.measureText(p.label).width);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(5, 11, 24, 0.88)';
+      ctx.fillRect(px - Math.round(tw / 2) - 8, py - 42 + bob, tw + 16, 18);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px - Math.round(tw / 2) - 8, py - 42 + bob, tw + 16, 18);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText(p.label, px, py - 29 + bob);
+      ctx.restore();
+    }
+  }
+
   renderLighting(ctx, camera, player) {
     const px = player.x - camera.x;
     const py = player.y - camera.y;
-    const grad = ctx.createRadialGradient(px, py, 160, px, py, 540);
+    const grad = ctx.createRadialGradient(px, py, 200, px, py, 640);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(1, 'rgba(3,5,12,0.5)');
+    grad.addColorStop(1, 'rgba(3,5,12,0.44)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, camera.width, camera.height);
+  }
+
+  renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
+    renderZoneDebugOverlay(
+      ctx,
+      camera,
+      this.zoneId,
+      this.width,
+      this.height,
+      {
+        colliders: this.colliders,
+        stairZones: this.stairZones,
+        foregroundZones: this.foregroundZones,
+        portals: this.portals,
+      },
+      mouseWorld
+    );
+  }
+}
+
+export class TempleCorridorMap {
+  constructor() {
+    this.zoneId = 'ch1_temple_corridor';
+    this.width = 1376;
+    this.height = 768;
+
+    this.bgImage = new Image();
+    this.bgLoaded = false;
+    this.bgImage.onload = () => {
+      this.bgLoaded = true;
+    };
+    this.bgImage.src = './assets/maps/ch1_temple_corridor.png?v=13';
+
+    this.spawnPoint = {
+      x: Math.round(0.50 * this.width),
+      y: Math.round(0.815 * this.height),
+    };
+    this.doorInteractPos = {
+      x: Math.round(0.50 * this.width),
+      y: Math.round(0.355 * this.height),
+    };
+
+    const toPx = (r) => ({
+      x: Math.round(r.nx * this.width),
+      y: Math.round(r.ny * this.height),
+      w: Math.round(r.nw * this.width),
+      h: Math.round(r.nh * this.height),
+    });
+
+    // Normalized (0.0 -> 1.0) 2.5D colliders: stepped inner stone walls, giant pillars, stone door, 8 pedestal bases
+    this.colliders = [
+      // Left corridor inner walls (blocking outer staircases & alcoves cleanly along perspective edge)
+      { nx: 0.0, ny: 0.0, nw: 0.355, nh: 0.36 },
+      { nx: 0.0, ny: 0.36, nw: 0.332, nh: 0.21 },
+      { nx: 0.0, ny: 0.57, nw: 0.308, nh: 0.19 },
+      { nx: 0.0, ny: 0.76, nw: 0.285, nh: 0.24 },
+      // Right corridor inner walls
+      { nx: 0.645, ny: 0.0, nw: 0.355, nh: 0.36 },
+      { nx: 0.668, ny: 0.36, nw: 0.332, nh: 0.21 },
+      { nx: 0.692, ny: 0.57, nw: 0.308, nh: 0.19 },
+      { nx: 0.715, ny: 0.76, nw: 0.285, nh: 0.24 },
+      // 2 giant stone pillars flanking Cartenon Temple door
+      { nx: 0.355, ny: 0.0, nw: 0.062, nh: 0.355 },
+      { nx: 0.583, ny: 0.0, nw: 0.062, nh: 0.355 },
+      // Closed giant stone Cartenon door (stops player right on top of the stairs)
+      { nx: 0.415, ny: 0.0, nw: 0.17, nh: 0.292 },
+      // Bottom corridor boundary
+      { nx: 0.0, ny: 0.945, nw: 1.0, nh: 0.055 },
+      // 8 stone candle pedestal bases (4 left, 4 right)
+      { nx: 0.350, ny: 0.368, nw: 0.032, nh: 0.044 },
+      { nx: 0.335, ny: 0.510, nw: 0.034, nh: 0.046 },
+      { nx: 0.313, ny: 0.654, nw: 0.036, nh: 0.048 },
+      { nx: 0.284, ny: 0.818, nw: 0.038, nh: 0.050 },
+      { nx: 0.618, ny: 0.368, nw: 0.032, nh: 0.044 },
+      { nx: 0.631, ny: 0.510, nw: 0.034, nh: 0.046 },
+      { nx: 0.651, ny: 0.654, nw: 0.036, nh: 0.048 },
+      { nx: 0.678, ny: 0.818, nw: 0.038, nh: 0.050 },
+    ].map(toPx);
+
+    this.stairZones = [{ nx: 0.418, ny: 0.292, nw: 0.164, nh: 0.095 }].map(toPx);
+    this.foregroundZones = [];
+    this.portals = [
+      {
+        ...toPx({ nx: 0.422, ny: 0.292, nw: 0.156, nh: 0.095 }),
+        id: 'ch1_enter_cartenon',
+        targetScene: 'double_dungeon',
+        requiresClear: false,
+        label: '[E] Đẩy mở cánh cửa Đền Cartenon',
+        cx: Math.round(0.50 * this.width),
+        cy: Math.round(0.325 * this.height),
+      },
+    ];
+
+    // 8 fire/candle (#015) flames ordered bottom (pairIndex 0) -> top (pairIndex 3)
+    this.candles = [
+      { pairIndex: 3, x: Math.round(0.3660 * this.width), y: Math.round(0.3739 * this.height), phase: 0.0, scale: 0.78 },
+      { pairIndex: 2, x: Math.round(0.3519 * this.width), y: Math.round(0.5150 * this.height), phase: 0.6, scale: 0.84 },
+      { pairIndex: 1, x: Math.round(0.3310 * this.width), y: Math.round(0.6582 * this.height), phase: 1.2, scale: 0.90 },
+      { pairIndex: 0, x: Math.round(0.3024 * this.width), y: Math.round(0.8229 * this.height), phase: 1.8, scale: 0.96 },
+      { pairIndex: 3, x: Math.round(0.6340 * this.width), y: Math.round(0.3739 * this.height), phase: 0.3, scale: 0.78 },
+      { pairIndex: 2, x: Math.round(0.6481 * this.width), y: Math.round(0.5150 * this.height), phase: 0.9, scale: 0.84 },
+      { pairIndex: 1, x: Math.round(0.6690 * this.width), y: Math.round(0.6582 * this.height), phase: 1.5, scale: 0.90 },
+      { pairIndex: 0, x: Math.round(0.6976 * this.width), y: Math.round(0.8229 * this.height), phase: 2.1, scale: 0.96 },
+    ];
+
+    // 6 wall torch brackets ordered bottom (pairIndex 0) -> top (pairIndex 3)
+    this.wallTorches = [
+      { pairIndex: 3, x: Math.round(0.3433 * this.width), y: Math.round(0.382 * this.height), phase: 0.2, scale: 0.72 },
+      { pairIndex: 3, x: Math.round(0.6567 * this.width), y: Math.round(0.382 * this.height), phase: 0.8, scale: 0.72 },
+      { pairIndex: 2, x: Math.round(0.3169 * this.width), y: Math.round(0.576 * this.height), phase: 1.4, scale: 0.80 },
+      { pairIndex: 2, x: Math.round(0.6831 * this.width), y: Math.round(0.576 * this.height), phase: 2.0, scale: 0.80 },
+      { pairIndex: 0, x: Math.round(0.2875 * this.width), y: Math.round(0.758 * this.height), phase: 2.5, scale: 0.86 },
+      { pairIndex: 0, x: Math.round(0.7125 * this.width), y: Math.round(0.758 * this.height), phase: 3.1, scale: 0.86 },
+    ];
+
+    // Offscreen lighting canvas for destination-out vision cones & domino ignition
+    this.lightCanvas = document.createElement('canvas');
+    this.lightCtx = this.lightCanvas.getContext('2d');
+
+    // Drifting warm ember motes along the sacred corridor
+    this.embers = Array.from({ length: 28 }, (_, i) => ({
+      x: Math.round((0.30 + ((i * 37) % 40) * 0.01) * this.width),
+      y: Math.round(((i * 53) % 100) * 0.01 * this.height),
+      vy: -(14 + (i % 4) * 6),
+      vx: ((i % 3) - 1) * 7,
+      phase: i * 0.75,
+      size: i % 3 === 0 ? 3 : 2,
+    }));
+
+    this.reset();
+  }
+
+  reset() {
+    this.ignitionStage = 'dark'; // 'dark' | 'igniting' | 'lit'
+    this.ignitionTimer = 0;
+    this.litPairs = 0;
+    this.darknessAlpha = 0.94;
+    this.pairGlow = [0, 0, 0, 0];
+    this.pairFlash = [0, 0, 0, 0];
+  }
+
+  startDominoIgnition() {
+    if (this.ignitionStage !== 'dark') return;
+    this.ignitionStage = 'igniting';
+    this.ignitionTimer = 0;
+    this.litPairs = 0;
+  }
+
+  update(dt, callbacks = {}) {
+    if (this.litPairs > 0) {
+      for (const em of this.embers) {
+        em.phase += dt * 2.6;
+        em.x += (em.vx + Math.sin(em.phase) * 6) * dt;
+        em.y += em.vy * dt;
+        if (em.y < 40) {
+          em.y = this.height - 20;
+          em.x = Math.round((0.30 + Math.random() * 0.40) * this.width);
+        }
+      }
+    }
+
+    if (this.ignitionStage === 'igniting') {
+      this.ignitionTimer += dt;
+      const ignitionTimes = [0.0, 0.22, 0.44, 0.66];
+      while (this.litPairs < 4 && this.ignitionTimer >= ignitionTimes[this.litPairs]) {
+        const pairIdx = this.litPairs;
+        this.litPairs += 1;
+        this.pairFlash[pairIdx] = 0.34;
+        const pairLights = [
+          ...this.candles.filter((c) => c.pairIndex === pairIdx),
+          ...this.wallTorches.filter((wt) => wt.pairIndex === pairIdx),
+        ];
+        callbacks.onPairLit?.(pairIdx, pairLights);
+      }
+
+      for (let i = 0; i < 4; i++) {
+        if (i < this.litPairs) {
+          this.pairGlow[i] = Math.min(1, this.pairGlow[i] + dt * 4.2);
+        }
+        if (this.pairFlash[i] > 0) {
+          this.pairFlash[i] = Math.max(0, this.pairFlash[i] - dt * 1.1);
+        }
+      }
+
+      if (this.litPairs >= 4) {
+        this.darknessAlpha = Math.max(0.32, this.darknessAlpha - dt * 1.35);
+      }
+
+      if (this.ignitionTimer >= 1.2 && this.litPairs >= 4) {
+        this.ignitionStage = 'lit';
+        this.darknessAlpha = 0.32;
+        this.pairGlow = [1, 1, 1, 1];
+        callbacks.onAllLit?.();
+      }
+    } else if (this.ignitionStage === 'lit') {
+      this.darknessAlpha = 0.32;
+      for (let i = 0; i < 4; i++) {
+        this.pairGlow[i] = 1;
+        if (this.pairFlash[i] > 0) {
+          this.pairFlash[i] = Math.max(0, this.pairFlash[i] - dt * 1.1);
+        }
+      }
+    }
+  }
+
+  isOnStairs(x, y) {
+    for (const st of this.stairZones) {
+      if (x >= st.x && x <= st.x + st.w && y >= st.y && y <= st.y + st.h) return true;
+    }
+    return false;
+  }
+
+  isNearTempleDoor(x, y) {
+    const dx = x - this.doorInteractPos.x;
+    const dy = y - this.doorInteractPos.y;
+    return dx * dx + dy * dy <= 95 * 95;
+  }
+
+  resolveCollision(entity) {
+    resolveColliderRects(entity, this.width, this.height, this.colliders);
+  }
+
+  renderFloor(ctx, camera, time, _zoneCleared = true, vfx = null) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#0c101a';
+      ctx.fillRect(0, 0, camera.width, camera.height);
+    }
+
+    // Warm orange-gold radial glow pools ONLY for ignited candles + wall torches
+    for (const c of this.candles) {
+      if (c.pairIndex >= this.litPairs) continue;
+      const gAmt = this.pairGlow[c.pairIndex] ?? 1;
+      const fAmt = this.pairFlash[c.pairIndex] ?? 0;
+      const cx = ox + c.x;
+      const cy = oy + c.y - 6;
+      const flicker = 0.85 + Math.sin(time * 8 + c.phase * 2.7) * 0.15;
+      const r = (56 + fAmt * 95) * c.scale * Math.max(0.35, gAmt);
+      const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+      glow.addColorStop(0, `rgba(255, 206, 98, ${Math.min(0.65, (0.3 + fAmt * 0.85) * flicker * gAmt)})`);
+      glow.addColorStop(0.6, `rgba(249, 115, 22, ${(0.12 + fAmt * 0.35) * flicker * gAmt})`);
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const wt of this.wallTorches) {
+      if (wt.pairIndex >= this.litPairs) continue;
+      const gAmt = this.pairGlow[wt.pairIndex] ?? 1;
+      const fAmt = this.pairFlash[wt.pairIndex] ?? 0;
+      const tx = ox + wt.x;
+      const ty = oy + wt.y;
+      const flicker = 0.8 + Math.sin(time * 10 + wt.phase * 3.1) * 0.18;
+      const r = (78 + fAmt * 115) * wt.scale * Math.max(0.35, gAmt);
+      const glow = ctx.createRadialGradient(tx, ty - 8, 4, tx, ty - 8, r);
+      glow.addColorStop(0, `rgba(251, 146, 60, ${Math.min(0.7, (0.34 + fAmt * 0.9) * flicker * gAmt)})`);
+      glow.addColorStop(0.55, `rgba(220, 38, 38, ${(0.14 + fAmt * 0.35) * flicker * gAmt})`);
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(tx, ty - 8, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (vfx?.drawWallTorch) {
+        vfx.drawWallTorch(ctx, camera, wt.x, wt.y + 8, time + wt.phase, wt.scale);
+      }
+    }
+
+    // Subtle sacred blue-gold seam glow under Cartenon Temple doors once pair 4 ignites
+    if (this.litPairs >= 4) {
+      const dx = ox + 0.50 * this.width;
+      const dy = oy + 0.275 * this.height;
+      const seamPulse = (0.55 + Math.sin(time * 3.2) * 0.25) * (this.pairGlow[3] ?? 1);
+      const seam = ctx.createRadialGradient(dx, dy, 6, dx, dy, 92);
+      seam.addColorStop(0, `rgba(96, 165, 250, ${0.32 * seamPulse})`);
+      seam.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = seam;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 92, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  getYSortRenderables(_eyeGlow = 0, _cleared = true, vfx = null, time = 0) {
+    if (!vfx?.drawCandle || this.litPairs <= 0) return [];
+    return this.candles
+      .filter((c) => c.pairIndex < this.litPairs)
+      .map((c) => ({
+        baseY: c.y + 12,
+        draw: (ctx, camera, tNow = time) => {
+          vfx.drawCandle(ctx, camera, c.x, c.y, tNow + c.phase, c.scale);
+        },
+      }));
+  }
+
+  renderPortalLabels(ctx, camera, time = 0) {
+    if (this.ignitionStage !== 'lit' || !this.portals?.length) return;
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    for (const p of this.portals) {
+      const px = ox + p.cx;
+      const py = oy + p.cy;
+      const bob = Math.round(Math.sin(time * 4.8) * 3);
+      ctx.save();
+      ctx.font = 'bold 11.5px "Segoe UI", sans-serif';
+      const tw = Math.ceil(ctx.measureText(p.label).width);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(5, 11, 24, 0.88)';
+      ctx.fillRect(px - Math.round(tw / 2) - 8, py - 46 + bob, tw + 16, 18);
+      ctx.strokeStyle = 'rgba(168, 85, 247, 0.78)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px - Math.round(tw / 2) - 8, py - 46 + bob, tw + 16, 18);
+      ctx.fillStyle = '#e9d5ff';
+      ctx.fillText(p.label, px, py - 33 + bob);
+      ctx.restore();
+    }
+  }
+
+  renderLighting(ctx, camera, player, allies = []) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+
+    const w = Math.max(1, camera.width);
+    const h = Math.max(1, camera.height);
+    if (this.lightCanvas.width !== w || this.lightCanvas.height !== h) {
+      this.lightCanvas.width = w;
+      this.lightCanvas.height = h;
+    }
+
+    const lctx = this.lightCtx;
+    lctx.save();
+    lctx.globalCompositeOperation = 'source-over';
+    lctx.clearRect(0, 0, w, h);
+    lctx.fillStyle = `rgba(3, 5, 12, ${this.darknessAlpha.toFixed(3)})`;
+    lctx.fillRect(0, 0, w, h);
+
+    // Punch out player/ally dim vision cones & domino torch/candle light pools
+    lctx.globalCompositeOperation = 'destination-out';
+    const punchLight = (lx, ly, r, strength = 0.96) => {
+      if (r <= 2) return;
+      const grad = lctx.createRadialGradient(lx, ly, r * 0.14, lx, ly, r);
+      grad.addColorStop(0, `rgba(0, 0, 0, ${strength})`);
+      grad.addColorStop(0.55, `rgba(0, 0, 0, ${(strength * 0.58).toFixed(2)})`);
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      lctx.fillStyle = grad;
+      lctx.beginPath();
+      lctx.arc(lx, ly, r, 0, Math.PI * 2);
+      lctx.fill();
+    };
+
+    // Small dim halo around Sung Jin-Woo + very weak halos around party behind him
+    punchLight(player.x - camera.x, player.y - camera.y - 6, 114, 0.95);
+    for (const a of allies) {
+      punchLight(a.x - camera.x, a.y - camera.y - 6, 56, 0.58);
+    }
+
+    const timeNow = performance.now() * 0.001;
+    for (const c of this.candles) {
+      if (c.pairIndex >= this.litPairs) continue;
+      const gAmt = this.pairGlow[c.pairIndex] ?? 1;
+      const fAmt = this.pairFlash[c.pairIndex] ?? 0;
+      const wave = 1 + Math.sin(timeNow * 7 + c.phase * 2.5) * 0.06;
+      punchLight(ox + c.x, oy + c.y - 12, (132 + fAmt * 110) * c.scale * gAmt * wave, 0.98);
+    }
+
+    for (const wt of this.wallTorches) {
+      if (wt.pairIndex >= this.litPairs) continue;
+      const gAmt = this.pairGlow[wt.pairIndex] ?? 1;
+      const fAmt = this.pairFlash[wt.pairIndex] ?? 0;
+      const wave = 1 + Math.sin(timeNow * 9 + wt.phase * 3.0) * 0.07;
+      punchLight(ox + wt.x, oy + wt.y - 12, (168 + fAmt * 125) * wt.scale * gAmt * wave, 0.98);
+    }
+
+    if (this.litPairs >= 4) {
+      const revealG = this.pairGlow[3] ?? 1;
+      punchLight(ox + 0.50 * this.width, oy + 0.22 * this.height, 265 * revealG, 0.92);
+    }
+    lctx.restore();
+
+    ctx.drawImage(this.lightCanvas, 0, 0);
+
+    // Warm ignition burst overlay + floating embers once torches ignite
+    if (this.litPairs > 0) {
+      ctx.save();
+      for (let idx = 0; idx < 4; idx++) {
+        const fAmt = this.pairFlash[idx];
+        if (fAmt <= 0.01) continue;
+        for (const item of [...this.candles, ...this.wallTorches]) {
+          if (item.pairIndex !== idx) continue;
+          const ix = ox + item.x;
+          const iy = oy + item.y - 10;
+          const flareR = 72 * fAmt + 22;
+          const flareGrad = ctx.createRadialGradient(ix, iy, 2, ix, iy, flareR);
+          flareGrad.addColorStop(0, `rgba(255, 237, 160, ${(fAmt * 0.85).toFixed(2)})`);
+          flareGrad.addColorStop(0.5, `rgba(251, 146, 60, ${(fAmt * 0.42).toFixed(2)})`);
+          flareGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = flareGrad;
+          ctx.beginPath();
+          ctx.arc(ix, iy, flareR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      for (const em of this.embers) {
+        const alpha = 0.25 + 0.45 * (0.5 + Math.sin(em.phase) * 0.5);
+        ctx.fillStyle = `rgba(253, 186, 116, ${alpha.toFixed(2)})`;
+        ctx.fillRect(Math.round(ox + em.x), Math.round(oy + em.y), em.size, em.size);
+      }
+      ctx.restore();
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
+    renderZoneDebugOverlay(
+      ctx,
+      camera,
+      this.zoneId,
+      this.width,
+      this.height,
+      {
+        colliders: this.colliders,
+        stairZones: this.stairZones,
+        foregroundZones: this.foregroundZones,
+        portals: this.portals,
+      },
+      mouseWorld
+    );
   }
 }
 
@@ -2232,41 +2954,22 @@ export class FamilyHospitalRoomMap {
     ctx.textAlign = 'center';
     ctx.fillText('RA PHỐ [E]', doorX, doorY - 18);
 
-    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    // Glowing arcane/portal Instant Dungeon gate outside Hospital south iron gate
     if (this.portalActive) {
       const px = Math.round(ox + this.exitDoor.x);
-      const py = Math.round(oy + this.exitDoor.y - 34);
-      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      const py = Math.round(oy + this.exitDoor.y - 24);
+      if (vfx?.drawPortal) {
+        vfx.drawPortal(ctx, camera, this.exitDoor.x, this.exitDoor.y - 4, time, 'blue', 1.35);
+      }
       ctx.save();
-      // Stepped pixel outer glow
-      for (const [rx, ry, col] of [
-        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
-        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
-        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
-      ]) {
-        ctx.fillStyle = col;
-        for (let dy = -ry; dy <= ry; dy += 4) {
-          for (let dx = -rx; dx <= rx; dx += 4) {
-            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
-              ctx.fillRect(px + dx, py + dy, 4, 4);
-            }
-          }
-        }
-      }
-      // Rising pixel portal spire + swirling sparks
-      for (let i = 0; i < 8; i++) {
-        const lift = ((time * 38 + i * 9) % 52);
-        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
-        const sy = Math.round(py - lift);
-        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
-        ctx.fillRect(sx - 2, sy - 2, 4, 4);
-      }
       ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      const label = 'CỔNG XANH — GA HAPJEONG';
+      const tw = Math.ceil(ctx.measureText(label).width);
+      ctx.fillStyle = 'rgba(5, 11, 24, 0.85)';
+      ctx.fillRect(px - Math.round(tw / 2) - 8, py - 58, tw + 16, 18);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#090b10';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
       ctx.fillStyle = '#7dd3fc';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.fillText(label, px, py - 45);
       ctx.restore();
     }
 
@@ -2434,41 +3137,22 @@ export class StreetPlazaMap {
     ctx.fillRect(truckX - 72, truckY + 14, 16, 12);
     ctx.fillRect(truckX + 62, truckY + 14, 16, 12);
 
-    // Glowing blue Instant Dungeon portal outside Hospital south iron gate
+    // Glowing arcane/portal Instant Dungeon gate outside Hospital south iron gate
     if (this.portalActive) {
       const px = Math.round(ox + this.exitDoor.x);
-      const py = Math.round(oy + this.exitDoor.y - 34);
-      const pulse = 0.72 + Math.sin(time * 5) * 0.25;
+      const py = Math.round(oy + this.exitDoor.y - 24);
+      if (vfx?.drawPortal) {
+        vfx.drawPortal(ctx, camera, this.exitDoor.x, this.exitDoor.y - 4, time, 'blue', 1.35);
+      }
       ctx.save();
-      // Stepped pixel outer glow
-      for (const [rx, ry, col] of [
-        [44, 18, `rgba(37, 99, 235, ${0.42 * pulse})`],
-        [34, 13, `rgba(56, 189, 248, ${0.65 * pulse})`],
-        [22, 8, `rgba(224, 242, 254, ${0.85 * pulse})`],
-      ]) {
-        ctx.fillStyle = col;
-        for (let dy = -ry; dy <= ry; dy += 4) {
-          for (let dx = -rx; dx <= rx; dx += 4) {
-            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
-              ctx.fillRect(px + dx, py + dy, 4, 4);
-            }
-          }
-        }
-      }
-      // Rising pixel portal spire + swirling sparks
-      for (let i = 0; i < 8; i++) {
-        const lift = ((time * 38 + i * 9) % 52);
-        const sx = px + Math.round(Math.sin(time * 4 + i * 1.1) * 26);
-        const sy = Math.round(py - lift);
-        ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : '#bae6fd';
-        ctx.fillRect(sx - 2, sy - 2, 4, 4);
-      }
       ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      const label = 'CỔNG XANH — GA HAPJEONG';
+      const tw = Math.ceil(ctx.measureText(label).width);
+      ctx.fillStyle = 'rgba(5, 11, 24, 0.85)';
+      ctx.fillRect(px - Math.round(tw / 2) - 8, py - 58, tw + 16, 18);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#090b10';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px + 1, py - 24);
       ctx.fillStyle = '#7dd3fc';
-      ctx.fillText('CỔNG XANH — GA HAPJEONG', px, py - 25);
+      ctx.fillText(label, px, py - 45);
       ctx.restore();
     }
 
@@ -2863,7 +3547,7 @@ export class HapjeongSubwayMap {
     }
   }
 
-  renderFloor(ctx, camera, time, zoneCleared = false) {
+  renderFloor(ctx, camera, time, zoneCleared = false, vfx = null) {
     const ox = -Math.round(camera.x);
     const oy = -Math.round(camera.y);
     const prevSmooth = ctx.imageSmoothingEnabled;
@@ -2907,40 +3591,10 @@ export class HapjeongSubwayMap {
       ctx.restore();
     }
 
-    // Portal floor beacons
-    for (const p of this.portals) {
-      if (p.requiresBossClear && !zoneCleared) continue;
-      if (p.activeOnBossDefeat && !zoneCleared) continue;
-
-      const px = ox + p.cx;
-      const py = oy + p.cy;
-      const isGreenExit = Boolean(p.activeOnBossDefeat);
-      const pulse = 0.65 + Math.sin(time * 5) * 0.3;
-      const mainCol = isGreenExit ? `rgba(52, 211, 153, ${0.55 * pulse})` : `rgba(56, 189, 248, ${0.55 * pulse})`;
-      const coreCol = isGreenExit ? '#a7f3d0' : '#e0f2fe';
-
-      ctx.save();
-      ctx.fillStyle = mainCol;
-      ctx.fillRect(px - 34, py - 14, 68, 28);
-      ctx.fillStyle = coreCol;
-      ctx.fillRect(px - 20, py - 8, 40, 16);
-      for (let i = 0; i < 6; i++) {
-        const lift = (time * 32 + i * 7) % 36;
-        ctx.fillRect(px - 22 + i * 8, Math.round(py - lift), 3, 4);
-      }
-      ctx.font = 'bold 11px "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#090b10';
-      ctx.fillText(p.label, px + 1, py - 24);
-      ctx.fillStyle = isGreenExit ? '#6ee7b7' : '#7dd3fc';
-      ctx.fillText(p.label, px, py - 25);
-      ctx.restore();
-    }
-
     ctx.imageSmoothingEnabled = prevSmooth;
   }
 
-  getYSortRenderables() {
+  getYSortRenderables(_eyeGlow = 0, zoneCleared = false, vfx = null, time = 0) {
     const items = [];
     for (const fg of this.foregroundZones) {
       items.push({
@@ -2964,7 +3618,52 @@ export class HapjeongSubwayMap {
         },
       });
     }
+
+    for (const p of this.portals) {
+      if (p.requiresBossClear && !zoneCleared) continue;
+      if (p.activeOnBossDefeat && !zoneCleared) continue;
+      const isGreenExit = Boolean(p.activeOnBossDefeat);
+      items.push({
+        baseY: p.cy + 10,
+        draw: (ctx, camera, tNow = time) => {
+          if (vfx?.drawPortal) {
+            vfx.drawPortal(
+              ctx,
+              camera,
+              p.cx,
+              p.cy + 16,
+              tNow,
+              isGreenExit ? 'green' : 'blue',
+              isGreenExit ? 1.25 : 1.05
+            );
+          }
+        },
+      });
+    }
     return items;
+  }
+
+  renderPortalLabels(ctx, camera, _time = 0, zoneCleared = false) {
+    if (!this.portals?.length) return;
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    for (const p of this.portals) {
+      if (p.requiresBossClear && !zoneCleared) continue;
+      if (p.activeOnBossDefeat && !zoneCleared) continue;
+
+      const px = ox + p.cx;
+      const ly = Math.max(26, oy + p.cy - 33);
+      const isGreenExit = Boolean(p.activeOnBossDefeat);
+      ctx.save();
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      const tw = Math.ceil(ctx.measureText(p.label).width);
+      ctx.fillStyle = 'rgba(5, 11, 24, 0.85)';
+      ctx.fillRect(px - Math.round(tw / 2) - 8, ly - 13, tw + 16, 18);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isGreenExit ? '#6ee7b7' : '#7dd3fc';
+      ctx.fillText(p.label, px, ly);
+      ctx.restore();
+    }
   }
 
   renderLighting(ctx, camera) {
@@ -3226,5 +3925,1333 @@ export class DroppedItem {
     }
 
     ctx.imageSmoothingEnabled = prevSmooth;
+  }
+}
+
+/**
+ * Chapter 4 — 4 Seamless 2.5D Maps using normalized (0.0 -> 1.0) coordinates:
+ * - 'apartment': assets/maps/jinwoo_apartment.png (Jin-Ah NPC reusing sister.png, dining & call flow)
+ * - 'construction_site': assets/maps/construction_site_gate.png (2.5D obstacles + C-Rank Gate swirl)
+ * - 'crystal_cave_tunnel': assets/maps/crystal_cave_tunnel.png (30% pillar bases + 70% 2.5D occlusion + crystal glow)
+ * - 'spider_boss_room': assets/maps/spider_boss_room.png (Dynamic entrance boulder blockage + C-Rank Exit Gate)
+ */
+export class Chapter4Map {
+  constructor(mapId = 'apartment') {
+    this.mapId = mapId;
+    this.zoneId = `c4_${mapId}`;
+    this.width = 1376;
+    this.height = 768;
+
+    const FILE_MAP = {
+      apartment: 'jinwoo_apartment.png',
+      construction_site: 'construction_site_gate.png',
+      crystal_cave_tunnel: 'crystal_cave_tunnel.png',
+      spider_boss_room: 'spider_boss_room.png',
+    };
+    this.bgImage = new Image();
+    this.bgLoaded = false;
+    this.bgImage.onload = () => {
+      this.bgLoaded = true;
+    };
+    this.bgImage.src = `./assets/maps/${FILE_MAP[mapId] || 'jinwoo_apartment.png'}?v=4`;
+
+    this.entranceBlocked = false;
+    this.entranceBlockedCollider = null;
+
+    this.caveInSprite = null;
+    this.caveInLoaded = false;
+    if (mapId === 'spider_boss_room') {
+      this.caveInSprite = new Image();
+      this.caveInSprite.onload = () => {
+        this.caveInLoaded = true;
+      };
+      this.caveInSprite.src = './assets/sprites/cave_in_rocks.png?v=4';
+    }
+
+    // Optional Jin-Ah NPC in apartment (reusing Chương 1 sprite, scaled 0.84x Jin-Woo's 53px height -> 45px)
+    this.jinAhNpc = null;
+    if (mapId === 'apartment') {
+      const sisImg = new Image();
+      sisImg.onload = () => {
+        if (this.jinAhNpc) this.jinAhNpc.spriteLoaded = true;
+      };
+      sisImg.src = './assets/sprites/sister.png?v=4';
+      this.jinAhNpc = {
+        id: 'npc_sister',
+        name: 'Sung Jin-Ah',
+        x: Math.round(this.width * 0.378),
+        y: Math.round(this.height * 0.535),
+        drawHeight: 45,
+        facing: 1,
+        radius: 16,
+        sprite: sisImg,
+        spriteLoaded: false,
+      };
+    }
+
+    // C-Rank Gate pixel vortex particles for construction_site
+    this.sunsetMotes = Array.from({ length: 24 }, (_, i) => ({
+      x: Math.random() * this.width,
+      y: Math.random() * this.height,
+      vx: 10 + (i % 3) * 8,
+      vy: 6 + (i % 4) * 5,
+      size: i % 3 === 0 ? 3 : 2,
+    }));
+    this.sunsetPuddleZones =
+      mapId === 'construction_site'
+        ? [
+            this._toPxRect({ nx: 0.355, ny: 0.517, nw: 0.295, nh: 0.095 }),
+            this._toPxRect({ nx: 0.405, ny: 0.655, nw: 0.135, nh: 0.078 }),
+          ]
+        : [];
+    this.rockDustMotes = Array.from({ length: 16 }, (_, i) => ({
+      x: (i - 8) * 14,
+      y: Math.random() * 70,
+      phase: i * 0.8,
+      speed: 14 + (i % 3) * 6,
+    }));
+
+    // Glowing cave mana motes for tunnel & boss room
+    this.manaMotes = Array.from({ length: 34 }, (_, i) => ({
+      x: Math.random() * this.width,
+      y: Math.random() * this.height,
+      vy: -(12 + (i % 4) * 5),
+      vx: (Math.random() - 0.5) * 12,
+      phase: i * 0.7,
+      col: i % 2 === 0 ? '#7dd3fc' : '#c084fc',
+      size: i % 3 === 0 ? 3 : 2,
+    }));
+
+    const defs = this._getMapDefinitions(mapId);
+    this.spawnPoint = {
+      x: Math.round(defs.spawn.nx * this.width),
+      y: Math.round(defs.spawn.ny * this.height),
+    };
+    this.bossSpawnPoint = defs.bossSpawn
+      ? {
+          x: Math.round(defs.bossSpawn.nx * this.width),
+          y: Math.round(defs.bossSpawn.ny * this.height),
+        }
+      : null;
+
+    this.baseColliders = defs.colliders.map((r) => this._toPxRect(r));
+    this.colliders = [...this.baseColliders];
+    this.stairZones = (defs.stairZones || []).map((r) => this._toPxRect(r));
+    this.foregroundZones = (defs.foregroundZones || []).map((r) => ({
+      ...this._toPxRect(r),
+      baseY: Math.round((r.baseY ?? r.ny + r.nh) * this.height),
+    }));
+    this.portals = (defs.portals || []).map((p) => ({
+      ...this._toPxRect(p),
+      id: p.id,
+      targetScene: p.targetScene,
+      requiresClear: Boolean(p.requiresClear),
+      label: p.label,
+      style: p.style || 'blue',
+      portalScale: p.portalScale || null,
+      labelOffsetY: p.labelOffsetY || null,
+      cx: Math.round((p.nx + p.nw * 0.5) * this.width),
+      cy: Math.round((p.ny + p.nh * 0.5) * this.height),
+      portalFootY: p.portalFootNy
+        ? Math.round(p.portalFootNy * this.height)
+        : Math.round((p.ny + p.nh * 0.5) * this.height) + 24,
+    }));
+
+    if (mapId === 'spider_boss_room') {
+      this.blockColliderRect = this._toPxRect({ nx: 0.39, ny: 0.655, nw: 0.22, nh: 0.28 });
+    }
+  }
+
+  _toPxRect(r) {
+    return {
+      x: Math.round(r.nx * this.width),
+      y: Math.round(r.ny * this.height),
+      w: Math.round(r.nw * this.width),
+      h: Math.round(r.nh * this.height),
+    };
+  }
+
+  setEntranceBlocked(blocked) {
+    if (this.mapId !== 'spider_boss_room') return;
+    this.entranceBlocked = Boolean(blocked);
+    this.colliders = this.entranceBlocked
+      ? [...this.baseColliders, this.blockColliderRect]
+      : [...this.baseColliders];
+  }
+
+  _getMapDefinitions(mapId) {
+    if (mapId === 'apartment') {
+      return {
+        spawn: { nx: 0.50, ny: 0.725 },
+        colliders: [
+          // Outer dark walls & back room/kitchen/TV cabinets
+          { nx: 0.0, ny: 0.0, nw: 0.108, nh: 1.0 },
+          { nx: 0.875, ny: 0.0, nw: 0.125, nh: 1.0 },
+          { nx: 0.0, ny: 0.0, nw: 1.0, nh: 0.345 },
+          { nx: 0.298, ny: 0.30, nw: 0.062, nh: 0.068 }, // Fridge bottom edge
+          { nx: 0.675, ny: 0.28, nw: 0.165, nh: 0.105 }, // TV stand & bookshelf
+          // Left bathroom / sliding door block
+          { nx: 0.095, ny: 0.345, nw: 0.202, nh: 0.348 },
+          // Center dining table
+          { nx: 0.415, ny: 0.445, nw: 0.138, nh: 0.168 },
+          // Sofa + small right trash bin
+          { nx: 0.655, ny: 0.495, nw: 0.158, nh: 0.145 },
+          // Bottom walls, foyer shoe cabinets & SOLID CLOSED WOODEN DOOR (never walk on door!)
+          { nx: 0.0, ny: 0.76, nw: 0.388, nh: 0.24 },
+          { nx: 0.622, ny: 0.76, nw: 0.378, nh: 0.24 },
+          { nx: 0.382, ny: 0.735, nw: 0.045, nh: 0.24 },
+          { nx: 0.582, ny: 0.735, nw: 0.045, nh: 0.24 },
+          { nx: 0.41, ny: 0.785, nw: 0.18, nh: 0.215 },
+        ],
+        stairZones: [],
+        foregroundZones: [
+          { nx: 0.652, ny: 0.488, nw: 0.162, nh: 0.088, baseY: 0.635 },
+          { nx: 0.095, ny: 0.36, nw: 0.198, nh: 0.14, baseY: 0.695 },
+        ],
+        portals: [
+          {
+            id: 'c4_leave_apartment',
+            nx: 0.445,
+            ny: 0.71,
+            nw: 0.11,
+            nh: 0.065,
+            targetScene: 'chapter4_gate',
+            requiresClear: true,
+            label: 'Ra cửa tới Công trường tập kết',
+            style: 'mat_arrow',
+          },
+        ],
+      };
+    }
+
+    if (mapId === 'construction_site') {
+      return {
+        spawn: { nx: 0.49, ny: 0.84 },
+        colliders: [
+          // Top perimeter wire fence & side scaffolding towers
+          { nx: 0.0, ny: 0.0, nw: 0.368, nh: 0.16 },
+          { nx: 0.632, ny: 0.0, nw: 0.368, nh: 0.16 },
+          { nx: 0.365, ny: 0.0, nw: 0.27, nh: 0.075 },
+          { nx: 0.0, ny: 0.0, nw: 0.195, nh: 0.42 },
+          { nx: 0.805, ny: 0.0, nw: 0.195, nh: 0.42 },
+          { nx: 0.0, ny: 0.0, nw: 0.055, nh: 1.0 },
+          { nx: 0.945, ny: 0.0, nw: 0.055, nh: 1.0 },
+          { nx: 0.0, ny: 0.96, nw: 1.0, nh: 0.04 },
+          // Left concrete block & dirt mounds & cement mixer & bricks
+          { nx: 0.22, ny: 0.09, nw: 0.08, nh: 0.11 },
+          { nx: 0.145, ny: 0.23, nw: 0.235, nh: 0.185 },
+          { nx: 0.145, ny: 0.465, nw: 0.145, nh: 0.135 }, // Left gravel pile
+          { nx: 0.315, ny: 0.515, nw: 0.078, nh: 0.118 }, // Cement mixer
+          { nx: 0.13, ny: 0.625, nw: 0.145, nh: 0.115 }, // Left red brick stack
+          { nx: 0.0, ny: 0.66, nw: 0.245, nh: 0.34 }, // Bottom-left platform
+          { nx: 0.25, ny: 0.805, nw: 0.185, nh: 0.195 }, // Bottom-center gravel mound
+          // Right brick pile, planks, gravel pile, metal pipes, bottom-right scaffolding
+          { nx: 0.675, ny: 0.13, nw: 0.135, nh: 0.115 },
+          { nx: 0.625, ny: 0.24, nw: 0.155, nh: 0.075 },
+          { nx: 0.63, ny: 0.315, nw: 0.225, nh: 0.15 },
+          { nx: 0.865, ny: 0.37, nw: 0.135, nh: 0.13 },
+          { nx: 0.73, ny: 0.505, nw: 0.13, nh: 0.095 },
+          { nx: 0.56, ny: 0.655, nw: 0.145, nh: 0.13 }, // Plank pile
+          { nx: 0.64, ny: 0.62, nw: 0.36, nh: 0.38 }, // Bottom-right pipes + dirt + scaffold
+          // Flanking concrete/orange jersey barriers leaving central C-Rank Gate lane wide open
+          { nx: 0.355, ny: 0.175, nw: 0.085, nh: 0.075 },
+          { nx: 0.56, ny: 0.175, nw: 0.085, nh: 0.075 },
+        ],
+        stairZones: [],
+        foregroundZones: [],
+        portals: [
+          {
+            id: 'c4_enter_gate',
+            nx: 0.42,
+            ny: 0.12,
+            nw: 0.16,
+            nh: 0.145,
+            targetScene: 'chapter4_tunnel',
+            requiresClear: true,
+            label: 'Bước vào Cổng Hầm Ngục Cấp C',
+            style: 'gate_purple',
+            portalFootNy: 0.205,
+            portalScale: 1.42,
+            labelOffsetY: 108,
+          },
+        ],
+      };
+    }
+
+    if (mapId === 'crystal_cave_tunnel') {
+      return {
+        spawn: { nx: 0.50, ny: 0.88 },
+        colliders: [
+          // Outer cave walls & flanking giant crystal formations
+          { nx: 0.0, ny: 0.0, nw: 0.105, nh: 1.0 },
+          { nx: 0.895, ny: 0.0, nw: 0.105, nh: 1.0 },
+          { nx: 0.0, ny: 0.0, nw: 0.415, nh: 0.355 },
+          { nx: 0.585, ny: 0.0, nw: 0.415, nh: 0.355 },
+          { nx: 0.405, ny: 0.0, nw: 0.19, nh: 0.14 },
+          { nx: 0.0, ny: 0.755, nw: 0.428, nh: 0.245 },
+          { nx: 0.572, ny: 0.755, nw: 0.428, nh: 0.245 },
+          { nx: 0.415, ny: 0.96, nw: 0.17, nh: 0.04 },
+          // Props (minecarts, crates)
+          { nx: 0.145, ny: 0.34, nw: 0.11, nh: 0.105 },
+          { nx: 0.82, ny: 0.335, nw: 0.095, nh: 0.135 },
+          { nx: 0.085, ny: 0.685, nw: 0.078, nh: 0.095 },
+          { nx: 0.785, ny: 0.675, nw: 0.125, nh: 0.135 },
+          // Central pillars — ONLY bottom ~30% foot colliders so 2.5D walk-behind works!
+          { nx: 0.28, ny: 0.395, nw: 0.138, nh: 0.095 },
+          { nx: 0.588, ny: 0.395, nw: 0.138, nh: 0.095 },
+        ],
+        stairZones: [{ nx: 0.435, ny: 0.75, nw: 0.13, nh: 0.21 }],
+        foregroundZones: [
+          { nx: 0.262, ny: 0.05, nw: 0.155, nh: 0.35, baseY: 0.46 },
+          { nx: 0.583, ny: 0.05, nw: 0.155, nh: 0.35, baseY: 0.46 },
+        ],
+        portals: [
+          {
+            id: 'c4_to_boss_room',
+            nx: 0.435,
+            ny: 0.215,
+            nw: 0.13,
+            nh: 0.125,
+            targetScene: 'chapter4_boss_room',
+            requiresClear: true,
+            label: 'Tiến sâu vào Phòng Boss Hang Tinh Thể',
+            style: 'blue',
+            portalFootNy: 0.315,
+            portalScale: 1.2,
+            labelOffsetY: 92,
+          },
+        ],
+      };
+    }
+
+    // spider_boss_room
+    return {
+      spawn: { nx: 0.50, ny: 0.66 },
+      bossSpawn: { nx: 0.50, ny: 0.41 },
+      colliders: [
+        // Top & side cavern crystal walls (keeping oval arena roomy ~ nx 0.19..0.81, ny 0.19..0.71)
+        { nx: 0.0, ny: 0.0, nw: 1.0, nh: 0.155 },
+        { nx: 0.0, ny: 0.0, nw: 0.185, nh: 1.0 },
+        { nx: 0.815, ny: 0.0, nw: 0.185, nh: 1.0 },
+        { nx: 0.16, ny: 0.14, nw: 0.19, nh: 0.16 }, // Top-left crystal cluster
+        { nx: 0.65, ny: 0.14, nw: 0.19, nh: 0.16 }, // Top-right crystal cluster
+        { nx: 0.14, ny: 0.52, nw: 0.11, nh: 0.22 }, // Lower-left rim
+        { nx: 0.75, ny: 0.52, nw: 0.11, nh: 0.22 }, // Lower-right rim
+        // Bottom arena cliff left & right of southern tunnel archway (nx 0.43..0.57 stays open initially!)
+        { nx: 0.0, ny: 0.685, nw: 0.432, nh: 0.315 },
+        { nx: 0.568, ny: 0.685, nw: 0.432, nh: 0.315 },
+        { nx: 0.41, ny: 0.955, nw: 0.18, nh: 0.045 },
+      ],
+      stairZones: [],
+      foregroundZones: [],
+      portals: [
+        {
+          id: 'c4_exit_gate',
+          nx: 0.435,
+          ny: 0.225,
+          nw: 0.13,
+          nh: 0.125,
+          targetScene: 'c4_complete',
+          requiresClear: true,
+          label: 'Bước qua Cổng Thoát Cấp C',
+          style: 'green',
+          portalFootNy: 0.325,
+          portalScale: 1.3,
+          labelOffsetY: 98,
+        },
+      ],
+    };
+  }
+
+  getInnerBounds(radius = 14) {
+    return {
+      minX: radius + 8,
+      maxX: this.width - radius - 8,
+      minY: radius + 8,
+      maxY: this.height - radius - 8,
+    };
+  }
+
+  resolveCollision(entity) {
+    const r = entity.radius || 14;
+    entity.x = Math.max(r, Math.min(this.width - r, entity.x));
+    entity.y = Math.max(r, Math.min(this.height - r, entity.y));
+
+    for (const box of this.colliders) {
+      const nearestX = Math.max(box.x, Math.min(entity.x, box.x + box.w));
+      const nearestY = Math.max(box.y, Math.min(entity.y, box.y + box.h));
+      const dx = entity.x - nearestX;
+      const dy = entity.y - nearestY;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < r * r) {
+        if (distSq > 0.0001) {
+          const dist = Math.sqrt(distSq);
+          entity.x += (dx / dist) * (r - dist);
+          entity.y += (dy / dist) * (r - dist);
+        } else {
+          const leftPen = entity.x - box.x;
+          const rightPen = box.x + box.w - entity.x;
+          const topPen = entity.y - box.y;
+          const botPen = box.y + box.h - entity.y;
+          const minPen = Math.min(leftPen, rightPen, topPen, botPen);
+          if (minPen === topPen) entity.y = box.y - r;
+          else if (minPen === botPen) entity.y = box.y + box.h + r;
+          else if (minPen === leftPen) entity.x = box.x - r;
+          else entity.x = box.x + box.w + r;
+        }
+      }
+    }
+  }
+
+  isInSunsetPuddle(x, y) {
+    if (!this.sunsetPuddleZones?.length) return false;
+    for (const pz of this.sunsetPuddleZones) {
+      if (x >= pz.x && x <= pz.x + pz.w && y >= pz.y && y <= pz.y + pz.h) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  isOnStairs(x, y) {
+    for (const st of this.stairZones) {
+      if (x >= st.x && x <= st.x + st.w && y >= st.y && y <= st.y + st.h) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  getActivePortalNear(x, y, zoneCleared = false) {
+    for (const p of this.portals) {
+      if (p.requiresClear && !zoneCleared) continue;
+      if (Math.hypot(x - p.cx, y - p.cy) <= 72) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  update(dt) {
+    if (this.mapId === 'construction_site') {
+      for (const m of this.sunsetMotes) {
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+        if (m.x > this.width + 10) m.x = -10;
+        if (m.y > this.height + 10) m.y = -10;
+      }
+    } else if (this.mapId === 'crystal_cave_tunnel' || this.mapId === 'spider_boss_room') {
+      for (const m of this.manaMotes) {
+        m.phase += dt * 2.5;
+        m.x += (m.vx + Math.sin(m.phase) * 8) * dt;
+        m.y += m.vy * dt;
+        if (m.y < -12) {
+          m.y = this.height + 8;
+          m.x = Math.random() * this.width;
+        }
+      }
+    }
+  }
+
+  renderFloor(ctx, camera, time, zoneCleared = false, vfx = null) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(ox, oy, this.width, this.height);
+    }
+
+    // Construction site sunset puddles shimmer & subtle wind ripples
+    if (this.mapId === 'construction_site') {
+      ctx.save();
+      for (let i = 0; i < this.sunsetPuddleZones.length; i++) {
+        const pz = this.sunsetPuddleZones[i];
+        const shimmerCount = i === 0 ? 5 : 3;
+        for (let s = 0; s < shimmerCount; s++) {
+          const prog = (time * (0.28 + s * 0.07) + s * 0.23) % 1;
+          const sx = Math.round(ox + pz.x + 16 + prog * Math.max(24, pz.w - 44));
+          const sy = Math.round(oy + pz.y + pz.h * (0.25 + ((s * 0.21) % 0.55)));
+          const len = 10 + ((s + i) % 3) * 6;
+          ctx.fillStyle = s % 2 === 0 ? 'rgba(254, 240, 138, 0.52)' : 'rgba(253, 186, 116, 0.42)';
+          ctx.fillRect(sx, sy, len, 2);
+          const rx = Math.round(ox + pz.x + pz.w * (0.3 + s * 0.14));
+          const ry = Math.round(oy + pz.y + pz.h * 0.55 + Math.sin(time * 2 + s) * 3);
+          ctx.fillStyle = 'rgba(255, 237, 213, 0.34)';
+          ctx.fillRect(rx - 6, ry, 12, 1);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Crystal soft floor glow aura in tunnel & boss room
+    if (this.mapId === 'crystal_cave_tunnel' || this.mapId === 'spider_boss_room') {
+      const pulse = 0.55 + Math.sin(time * 2.8) * 0.2;
+      ctx.save();
+      ctx.fillStyle = `rgba(96, 165, 250, ${0.06 * pulse})`;
+      ctx.fillRect(ox + 180, oy + 150, 1010, 420);
+      ctx.restore();
+    }
+
+    // Collapsed boulder pile sprite (cave_in_rocks.png) sealing Spider Boss Room south entrance
+    if (this.mapId === 'spider_boss_room' && this.entranceBlocked) {
+      const bx = ox + Math.round(this.width * 0.5);
+      const by = oy + Math.round(this.height * 0.87);
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+      ctx.beginPath();
+      ctx.ellipse(bx, by - 4, 146, 30, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (this.caveInLoaded && this.caveInSprite && this.caveInSprite.naturalWidth > 0) {
+        const drawW = 294;
+        const drawH = Math.round(drawW * (this.caveInSprite.naturalHeight / this.caveInSprite.naturalWidth));
+        ctx.drawImage(this.caveInSprite, bx - Math.round(drawW / 2), by - drawH, drawW, drawH);
+      } else {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(bx - 120, by - 140, 240, 140);
+      }
+
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+      for (const rm of this.rockDustMotes) {
+        const dy = (time * rm.speed + rm.y) % 70;
+        const dx = Math.sin(time * 2 + rm.phase) * 6;
+        ctx.fillRect(Math.round(bx + rm.x + dx), Math.round(by - 20 - dy), 3, 3);
+      }
+      ctx.restore();
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  getYSortRenderables(_eyeGlow = 0, zoneCleared = false, vfx = null, time = 0) {
+    const items = [];
+    for (const fg of this.foregroundZones) {
+      items.push({
+        baseY: fg.baseY,
+        draw: (ctx, camera) => {
+          if (!this.bgLoaded || this.bgImage.naturalWidth === 0) return;
+          const prevSmooth = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            this.bgImage,
+            fg.x,
+            fg.y,
+            fg.w,
+            fg.h,
+            Math.round(fg.x - camera.x),
+            Math.round(fg.y - camera.y),
+            fg.w,
+            fg.h
+          );
+          ctx.imageSmoothingEnabled = prevSmooth;
+        },
+      });
+    }
+
+    const oxWorld = 0;
+    for (const p of this.portals) {
+      if (p.requiresClear && !zoneCleared) continue;
+      if (p.style === 'mat_arrow') {
+        items.push({
+          baseY: p.cy - 20,
+          draw: (ctx, camera, tNow = time) => {
+            const ox = -Math.round(camera.x);
+            const oy = -Math.round(camera.y);
+            const px = ox + p.cx;
+            const py = oy + p.cy;
+            const bob = Math.round(Math.sin(tNow * 5.5) * 4);
+            const ay = py - 18 + bob;
+            ctx.save();
+            ctx.fillStyle = '#090b10';
+            ctx.fillRect(px - 6, ay - 12, 12, 12);
+            ctx.fillRect(px - 10, ay - 2, 20, 4);
+            ctx.fillRect(px - 7, ay + 2, 14, 4);
+            ctx.fillRect(px - 4, ay + 6, 8, 4);
+            ctx.fillStyle = '#4ade80';
+            ctx.fillRect(px - 4, ay - 10, 8, 10);
+            ctx.fillRect(px - 8, ay - 1, 16, 3);
+            ctx.fillRect(px - 5, ay + 2, 10, 3);
+            ctx.fillRect(px - 2, ay + 5, 4, 3);
+            ctx.restore();
+          },
+        });
+      } else {
+        const portalStyle =
+          p.style === 'gate_purple' ? 'purple' : p.style === 'green' ? 'green' : 'blue';
+        const portalScale =
+          p.portalScale || (p.style === 'gate_purple' ? 1.42 : p.style === 'green' ? 1.3 : 1.2);
+        const footY = p.portalFootY ?? p.cy + 24;
+        items.push({
+          baseY: footY - 6 + oxWorld,
+          draw: (ctx, camera, tNow = time) => {
+            if (vfx?.drawPortal) {
+              vfx.drawPortal(ctx, camera, p.cx, footY, tNow, portalStyle, portalScale);
+            }
+          },
+        });
+      }
+    }
+
+    if (this.jinAhNpc) {
+      const npc = this.jinAhNpc;
+      items.push({
+        baseY: npc.y + 10,
+        draw: (ctx, camera) => {
+          const prevSmooth = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+          const sx = Math.round(npc.x - camera.x);
+          const sy = Math.round(npc.y - camera.y);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + 10, 14, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          if (npc.spriteLoaded && npc.sprite.naturalHeight > 0) {
+            const dh = npc.drawHeight;
+            const dw = Math.round(dh * (npc.sprite.naturalWidth / npc.sprite.naturalHeight));
+            ctx.drawImage(npc.sprite, sx - Math.round(dw / 2), sy - dh + 10, dw, dh);
+          } else {
+            ctx.fillStyle = '#f472b6';
+            ctx.fillRect(sx - 12, sy - 42, 24, 48);
+          }
+          ctx.font = 'bold 11px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#090b10';
+          ctx.fillText(npc.name, sx + 1, sy - npc.drawHeight + 2);
+          ctx.fillStyle = '#fbcfe8';
+          ctx.fillText(npc.name, sx, sy - npc.drawHeight + 1);
+          ctx.imageSmoothingEnabled = prevSmooth;
+        },
+      });
+    }
+
+    return items;
+  }
+
+  renderPortalLabels(ctx, camera, time = 0, zoneCleared = false) {
+    if (!this.portals?.length) return;
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    for (const p of this.portals) {
+      if (p.requiresClear && !zoneCleared) continue;
+      const px = ox + p.cx;
+      const py = oy + p.cy;
+
+      ctx.save();
+      ctx.font = 'bold 11.5px "Segoe UI", sans-serif';
+      const tw = Math.ceil(ctx.measureText(p.label).width);
+      ctx.textAlign = 'center';
+
+      if (p.style === 'mat_arrow') {
+        const bob = Math.round(Math.sin(time * 5.5) * 4);
+        const ay = py - 18 + bob;
+        ctx.fillStyle = 'rgba(5, 11, 24, 0.86)';
+        ctx.fillRect(px - Math.round(tw / 2) - 8, ay - 36, tw + 16, 18);
+        ctx.fillStyle = '#86efac';
+        ctx.fillText(p.label, px, ay - 23);
+      } else {
+        const portalStyle =
+          p.style === 'gate_purple' ? 'purple' : p.style === 'green' ? 'green' : 'blue';
+        const footY = p.portalFootY ?? p.cy + 24;
+        const rawLy = oy + footY - (p.labelOffsetY || 96);
+        const ly = Math.max(26, rawLy);
+        ctx.fillStyle = 'rgba(5, 11, 24, 0.86)';
+        ctx.fillRect(px - Math.round(tw / 2) - 8, ly - 13, tw + 16, 18);
+        ctx.fillStyle =
+          portalStyle === 'green' ? '#6ee7b7' : portalStyle === 'purple' ? '#d8b4fe' : '#7dd3fc';
+        ctx.fillText(p.label, px, ly);
+      }
+      ctx.restore();
+    }
+  }
+
+  renderLighting(ctx, camera) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.save();
+
+    if (this.mapId === 'construction_site') {
+      // Warm sunset dusk motes
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.34)';
+      for (const m of this.sunsetMotes) {
+        ctx.fillRect(Math.round(ox + m.x), Math.round(oy + m.y), m.size, m.size);
+      }
+    } else if (this.mapId === 'crystal_cave_tunnel' || this.mapId === 'spider_boss_room') {
+      for (const m of this.manaMotes) {
+        ctx.globalAlpha = 0.25 + 0.35 * (0.5 + Math.sin(m.phase) * 0.5);
+        ctx.fillStyle = m.col;
+        ctx.fillRect(Math.round(ox + m.x), Math.round(oy + m.y), m.size, m.size);
+      }
+    }
+
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.font = 'bold 11px "Consolas", monospace';
+
+    const drawBoxes = (arr, strokeCol, fillCol, tag) => {
+      ctx.strokeStyle = strokeCol;
+      ctx.fillStyle = fillCol;
+      for (const b of arr) {
+        ctx.fillRect(ox + b.x, oy + b.y, b.w, b.h);
+        ctx.strokeRect(ox + b.x, oy + b.y, b.w, b.h);
+      }
+      if (arr.length > 0 && tag) {
+        ctx.fillStyle = strokeCol;
+        ctx.fillText(tag, ox + arr[0].x + 4, oy + arr[0].y + 13);
+      }
+    };
+
+    drawBoxes(this.colliders, '#ef4444', 'rgba(239, 68, 68, 0.18)', 'COLLIDER');
+    drawBoxes(this.stairZones, '#facc15', 'rgba(250, 204, 21, 0.22)', 'STAIR');
+    drawBoxes(this.foregroundZones, '#a855f7', 'rgba(168, 85, 247, 0.20)', 'FG_2.5D');
+    drawBoxes(this.portals, '#38bdf8', 'rgba(56, 189, 248, 0.24)', 'PORTAL');
+
+    const nx = Math.max(0, Math.min(1, mouseWorld.x / this.width));
+    const ny = Math.max(0, Math.min(1, mouseWorld.y / this.height));
+    const banner = `[DEBUG F9] ${this.zoneId.toUpperCase()} | Mouse nx=${nx.toFixed(3)}, ny=${ny.toFixed(3)} (${Math.round(mouseWorld.x)}, ${Math.round(mouseWorld.y)}) | Đỏ:Collider Tím:CheKhuất2.5D Xanh:Portal`;
+    ctx.fillStyle = 'rgba(7, 14, 29, 0.88)';
+    ctx.fillRect(16, camera.height - 68, Math.min(camera.width - 32, 740), 26);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeRect(16, camera.height - 68, Math.min(camera.width - 32, 740), 26);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText(banner, 24, camera.height - 51);
+    ctx.restore();
+  }
+}
+
+/**
+ * Chapter 5 Scene 1: Living Seoul Cafe (seoul_cafe_meeting.png, 1360x765)
+ * - Full 2.5D colliders (barista bar, plants, booths, glass facade) & foregroundZones (counter ledge, tabletops, chairbacks).
+ * - Interactive Cashier, patrolling Barista Server, 4 seated Customers with rising coffee steam, and Yoo Jin-Ho at Booth 1.
+ * - Real chair-sitting interaction opposite Yoo Jin-Ho & S-Rank Demon Castle Red Portal.
+ */
+export class SeoulCafeMap {
+  constructor() {
+    this.zoneId = 'seoul_cafe';
+    this.width = 1360;
+    this.height = 765;
+
+    this.bgImage = new Image();
+    this.bgLoaded = false;
+    this.bgImage.onload = () => {
+      this.bgLoaded = true;
+    };
+    this.bgImage.src = './assets/maps/seoul_cafe_meeting.png?v=16';
+
+    this.sprites = {};
+    for (const [k, url] of Object.entries({
+      jinho: './assets/sprites/yoo_jinho.png?v=4',
+      barista: './assets/sprites/cafe_barista.png?v=16',
+      cust1: './assets/sprites/cafe_customer_1.png?v=16',
+      cust2: './assets/sprites/cafe_customer_2.png?v=16',
+    })) {
+      const img = new Image();
+      img.src = url;
+      this.sprites[k] = img;
+    }
+
+    this.spawnPoint = {
+      x: Math.round(0.50 * this.width),
+      y: Math.round(0.84 * this.height),
+    };
+    this.seatPos = {
+      x: Math.round(0.646 * this.width),
+      y: Math.round(0.352 * this.height),
+    };
+    this.standPos = {
+      x: Math.round(0.646 * this.width),
+      y: Math.round(0.422 * this.height),
+    };
+
+    const toPx = (r) => ({
+      x: Math.round(r.nx * this.width),
+      y: Math.round(r.ny * this.height),
+      w: Math.round(r.nw * this.width),
+      h: Math.round(r.nh * this.height),
+      ...(r.baseY !== undefined ? { baseY: Math.round(r.baseY * this.height) } : {}),
+    });
+
+    this.colliders = [
+      // Outer walls & doorway glass facade
+      { nx: 0.0, ny: 0.0, nw: 0.032, nh: 1.0 },
+      { nx: 0.968, ny: 0.0, nw: 0.032, nh: 1.0 },
+      { nx: 0.0, ny: 0.0, nw: 1.0, nh: 0.255 },
+      { nx: 0.0, ny: 0.742, nw: 0.422, nh: 0.258 },
+      { nx: 0.578, ny: 0.742, nw: 0.422, nh: 0.258 },
+      { nx: 0.41, ny: 0.94, nw: 0.18, nh: 0.06 },
+      // Barista counter, pastry showcase & potted plant
+      { nx: 0.024, ny: 0.23, nw: 0.462, nh: 0.222 },
+      { nx: 0.478, ny: 0.23, nw: 0.048, nh: 0.068 },
+      // Far-left tree & solo table
+      { nx: 0.025, ny: 0.43, nw: 0.065, nh: 0.295 },
+      // Two lower-left planter + cafe table clusters
+      { nx: 0.145, ny: 0.49, nw: 0.132, nh: 0.205 },
+      { nx: 0.295, ny: 0.49, nw: 0.128, nh: 0.205 },
+      // Upper-right Booth 1 (Jin-Ho bench + tabletop + right chair; left chair cleared for clean seated interact & stand-up)
+      { nx: 0.618, ny: 0.20, nw: 0.102, nh: 0.130 },
+      { nx: 0.674, ny: 0.335, nw: 0.042, nh: 0.045 },
+      // Booth 2 & Booth 3
+      { nx: 0.742, ny: 0.20, nw: 0.108, nh: 0.195 },
+      { nx: 0.87, ny: 0.20, nw: 0.105, nh: 0.195 },
+      // Right-wing planters & occupied tables
+      { nx: 0.592, ny: 0.455, nw: 0.118, nh: 0.19 },
+      { nx: 0.735, ny: 0.505, nw: 0.11, nh: 0.172 },
+      { nx: 0.875, ny: 0.445, nw: 0.102, nh: 0.23 },
+    ].map(toPx);
+
+    this.stairZones = [];
+    this.foregroundZones = [
+      // Counter front ledge (NPC Cashier stands naturally behind it)
+      { nx: 0.025, ny: 0.34, nw: 0.456, nh: 0.11, baseY: 0.452 },
+      // Booth 1, 2, 3 rear tabletop edges ONLY (tucks only bottom ~15% feet of rear booth characters; zero slicing on Jin-Woo or side customers!)
+      { nx: 0.620, ny: 0.270, nw: 0.095, nh: 0.048, baseY: 0.324 },
+      { nx: 0.748, ny: 0.270, nw: 0.096, nh: 0.048, baseY: 0.324 },
+      { nx: 0.875, ny: 0.270, nw: 0.095, nh: 0.048, baseY: 0.324 },
+      // Mid-right rear tabletop edge (tucks only bottom ~15% feet of rear customer)
+      { nx: 0.738, ny: 0.546, nw: 0.098, nh: 0.048, baseY: 0.600 },
+    ].map(toPx);
+
+    this.portals = [
+      {
+        id: 'c5_enter_demon_castle',
+        ...toPx({ nx: 0.44, ny: 0.77, nw: 0.12, nh: 0.115 }),
+        cx: Math.round(0.50 * this.width),
+        cy: Math.round(0.84 * this.height),
+        portalFootY: Math.round(0.855 * this.height),
+        portalScale: 1.28,
+        labelOffsetY: 96,
+        style: 'red',
+        label: 'Bước vào Cổng Đỏ Hạng S — Lâu Đài Quỷ',
+      },
+    ];
+
+    this.cashierNpc = {
+      id: 'cashier',
+      x: Math.round(0.270 * this.width),
+      y: Math.round(0.326 * this.height),
+      interactX: Math.round(0.270 * this.width),
+      interactY: Math.round(0.478 * this.height),
+      facing: 1,
+      drawHeight: 46,
+    };
+
+    this.serverNpc = {
+      id: 'server',
+      x: Math.round(0.505 * this.width),
+      y: Math.round(0.49 * this.height),
+      facing: 1,
+      drawHeight: 46,
+      walkTime: 0,
+      bubbleText: '',
+      bubbleTimer: 0,
+      patrolIdx: 0,
+      waitTimer: 0.8,
+    };
+    this.serverPatrol = [
+      { x: Math.round(0.495 * this.width), y: Math.round(0.49 * this.height) },
+      { x: Math.round(0.555 * this.width), y: Math.round(0.46 * this.height) },
+      { x: Math.round(0.540 * this.width), y: Math.round(0.61 * this.height) },
+      { x: Math.round(0.485 * this.width), y: Math.round(0.57 * this.height) },
+    ];
+
+    this.jinhoNpc = {
+      id: 'jinho_cafe',
+      x: Math.round(0.668 * this.width),
+      y: Math.round(0.254 * this.height),
+      facing: -1,
+      drawHeight: 46,
+      emote: null,
+    };
+
+    this.customers = [
+      { spriteKey: 'cust1', x: Math.round(0.796 * this.width), y: Math.round(0.254 * this.height), facing: 1, drawHeight: 46 },
+      { spriteKey: 'cust2', x: Math.round(0.922 * this.width), y: Math.round(0.254 * this.height), facing: -1, drawHeight: 44 },
+      { spriteKey: 'cust2', x: Math.round(0.168 * this.width), y: Math.round(0.664 * this.height), facing: 1, drawHeight: 44 },
+      { spriteKey: 'cust1', x: Math.round(0.764 * this.width), y: Math.round(0.520 * this.height), facing: 1, drawHeight: 46 },
+      { spriteKey: 'cust1', x: Math.round(0.392 * this.width), y: Math.round(0.664 * this.height), facing: -1, drawHeight: 45 },
+    ];
+
+    this.coffeeCups = [
+      { x: Math.round(0.646 * this.width), y: Math.round(0.295 * this.height), ph: 0.0 },
+      { x: Math.round(0.688 * this.width), y: Math.round(0.289 * this.height), ph: 1.4 },
+      { x: Math.round(0.805 * this.width), y: Math.round(0.294 * this.height), ph: 2.3 },
+      { x: Math.round(0.218 * this.width), y: Math.round(0.620 * this.height), ph: 0.8 },
+      { x: Math.round(0.812 * this.width), y: Math.round(0.575 * this.height), ph: 3.1 },
+    ];
+  }
+
+  resolveCollision(entity) {
+    const r = entity.radius;
+    entity.x = Math.max(r + 8, Math.min(this.width - r - 8, entity.x));
+    entity.y = Math.max(r + 8, Math.min(this.height - r - 8, entity.y));
+    for (const c of this.colliders) {
+      this._pushOutAABB(entity, c);
+    }
+  }
+
+  _pushOutAABB(entity, rect) {
+    const closestX = Math.max(rect.x, Math.min(entity.x, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(entity.y, rect.y + rect.h));
+    const dx = entity.x - closestX;
+    const dy = entity.y - closestY;
+    const distSq = dx * dx + dy * dy;
+    const r = entity.radius;
+    if (distSq >= r * r) return;
+
+    if (distSq > 0.0001) {
+      const dist = Math.sqrt(distSq);
+      entity.x += (dx / dist) * (r - dist);
+      entity.y += (dy / dist) * (r - dist);
+    } else {
+      const leftPen = Math.abs(entity.x - rect.x);
+      const rightPen = Math.abs(rect.x + rect.w - entity.x);
+      const topPen = Math.abs(entity.y - rect.y);
+      const botPen = Math.abs(rect.y + rect.h - entity.y);
+      const minPen = Math.min(leftPen, rightPen, topPen, botPen);
+      if (minPen === leftPen) entity.x = rect.x - r;
+      else if (minPen === rightPen) entity.x = rect.x + rect.w + r;
+      else if (minPen === topPen) entity.y = rect.y - r;
+      else entity.y = rect.y + rect.h + r;
+    }
+  }
+
+  isNearCashier(wx, wy, maxDist = 72) {
+    return Math.hypot(wx - this.cashierNpc.interactX, wy - this.cashierNpc.interactY) <= maxDist;
+  }
+
+  isNearMeetingSeat(wx, wy, maxDist = 90) {
+    return Math.hypot(wx - this.standPos.x, wy - this.standPos.y) <= maxDist;
+  }
+
+  getActivePortalNear(wx, wy, portalOpen = false) {
+    if (!portalOpen) return null;
+    const p = this.portals[0];
+    if (Math.hypot(wx - p.cx, wy - p.cy) <= 78) return p;
+    return null;
+  }
+
+  update(dt, player) {
+    const srv = this.serverNpc;
+    if (srv.bubbleTimer > 0) srv.bubbleTimer = Math.max(0, srv.bubbleTimer - dt);
+    if (srv.waitTimer > 0) {
+      srv.waitTimer -= dt;
+      return;
+    }
+    const target = this.serverPatrol[srv.patrolIdx];
+    const dx = target.x - srv.x;
+    const dy = target.y - srv.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 10) {
+      srv.patrolIdx = (srv.patrolIdx + 1) % this.serverPatrol.length;
+      srv.waitTimer = 1.8 + Math.random() * 1.4;
+      if (player && Math.hypot(player.x - srv.x, player.y - srv.y) < 180 && !srv.bubbleText) {
+        srv.bubbleText = 'Cà phê nóng đây ạ!';
+        srv.bubbleTimer = 2.4;
+      }
+    } else {
+      const step = Math.min(dist, 68 * dt);
+      srv.x += (dx / dist) * step;
+      srv.y += (dy / dist) * step;
+      srv.walkTime += dt;
+      if (Math.abs(dx) > 2) srv.facing = dx >= 0 ? 1 : -1;
+    }
+  }
+
+  renderFloor(ctx, camera, time, seatHighlight = false, redPortalOpen = false, vfx = null) {
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#1b1410';
+      ctx.fillRect(0, 0, camera.width, camera.height);
+    }
+
+    if (seatHighlight) {
+      const sx = ox + this.seatPos.x;
+      const sy = oy + this.seatPos.y + 8;
+      const pulse = 0.55 + Math.sin(time * 5) * 0.25;
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, 22, 11, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const bob = Math.round(Math.sin(time * 5.2) * 3);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(sx - 4, sy - 42 + bob, 8, 5);
+      ctx.fillRect(sx - 2, sy - 37 + bob, 4, 4);
+      ctx.restore();
+    }
+
+    if (redPortalOpen && vfx?.drawPortal) {
+      const p = this.portals[0];
+      vfx.drawPortal(ctx, camera, p.cx, p.portalFootY, time, 'red', p.portalScale);
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  _drawSpriteEntity(ctx, camera, sprite, x, y, drawHeight, facing = 1, bob = 0, isSeated = false) {
+    const sx = Math.round(x - camera.x);
+    const sy = Math.round(y - camera.y);
+    ctx.fillStyle = isSeated ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.38)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + (isSeated ? 12 : 11), isSeated ? 10 : 13, isSeated ? 3.5 : 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (sprite && sprite.complete && sprite.naturalHeight > 0) {
+      const aspect = sprite.naturalWidth / sprite.naturalHeight;
+      const dw = Math.round(drawHeight * aspect);
+      ctx.save();
+      ctx.translate(sx, Math.round(sy - 8 + bob));
+      ctx.scale(facing, 1);
+      ctx.drawImage(sprite, -dw / 2, -drawHeight / 2, dw, drawHeight);
+      ctx.restore();
+    }
+  }
+
+  getYSortRenderables() {
+    const items = [];
+    // Foreground occlusion slices (2.5D tabletops, counter ledge, chair backs)
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      for (const fg of this.foregroundZones) {
+        items.push({
+          baseY: fg.baseY,
+          draw: (ctx, cam) => {
+            const ox = -Math.round(cam.x);
+            const oy = -Math.round(cam.y);
+            ctx.drawImage(this.bgImage, fg.x, fg.y, fg.w, fg.h, ox + fg.x, oy + fg.y, fg.w, fg.h);
+          },
+        });
+      }
+    }
+
+    // Cashier behind bar counter
+    items.push({
+      baseY: this.cashierNpc.y + 12,
+      draw: (ctx, cam) =>
+        this._drawSpriteEntity(ctx, cam, this.sprites.barista, this.cashierNpc.x, this.cashierNpc.y, this.cashierNpc.drawHeight, this.cashierNpc.facing, 0, false),
+    });
+
+    // Patrolling Server
+    items.push({
+      baseY: this.serverNpc.y + 12,
+      draw: (ctx, cam) => {
+        const s = this.serverNpc;
+        const bob = s.waitTimer > 0 ? 0 : Math.abs(Math.sin(s.walkTime * 10)) * -3;
+        this._drawSpriteEntity(ctx, cam, this.sprites.barista, s.x, s.y, s.drawHeight, s.facing, bob, false);
+        if (s.bubbleTimer > 0 && s.bubbleText) {
+          const sx = Math.round(s.x - cam.x);
+          const sy = Math.round(s.y - cam.y) - 42;
+          ctx.save();
+          ctx.font = 'bold 10.5px "Segoe UI", sans-serif';
+          const tw = Math.ceil(ctx.measureText(s.bubbleText).width);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.fillRect(sx - Math.round(tw / 2) - 6, sy - 11, tw + 12, 18);
+          ctx.fillStyle = '#fde68a';
+          ctx.textAlign = 'center';
+          ctx.fillText(s.bubbleText, sx, sy + 2);
+          ctx.restore();
+        }
+      },
+    });
+
+    // Seated Yoo Jin-Ho (intact single sprite resting on Booth 1 cushion)
+    items.push({
+      baseY: this.jinhoNpc.y + 12,
+      draw: (ctx, cam) => {
+        const jh = this.jinhoNpc;
+        this._drawSpriteEntity(ctx, cam, this.sprites.jinho, jh.x, jh.y, jh.drawHeight, jh.facing, 1, true);
+      },
+    });
+
+    // 5 Seated Cafe Customers (intact sprites resting naturally on cushions/chairs)
+    for (const cu of this.customers) {
+      items.push({
+        baseY: cu.y + 12,
+        draw: (ctx, cam) =>
+          this._drawSpriteEntity(ctx, cam, this.sprites[cu.spriteKey], cu.x, cu.y, cu.drawHeight, cu.facing, 1, true),
+      });
+    }
+
+    return items;
+  }
+
+  renderLighting(ctx, camera, _player, _allies, timeSec = 0) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.save();
+    for (const cup of this.coffeeCups) {
+      for (let i = 0; i < 2; i++) {
+        const prog = ((timeSec * 0.55 + cup.ph + i * 0.5) % 1);
+        const wx = Math.round(ox + cup.x + Math.sin(prog * Math.PI * 2 + cup.ph) * 3);
+        const wy = Math.round(oy + cup.y - prog * 18);
+        ctx.globalAlpha = (1 - prog) * 0.42;
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(wx, wy, 2, 3);
+      }
+    }
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  renderPortalLabels(ctx, camera, time, portalOpen = false) {
+    if (!portalOpen) return;
+    const p = this.portals[0];
+    const px = Math.round(p.cx - camera.x);
+    const ly = Math.max(26, Math.round(p.portalFootY - camera.y - p.labelOffsetY));
+    ctx.save();
+    ctx.font = 'bold 11.5px "Segoe UI", sans-serif';
+    const tw = Math.ceil(ctx.measureText(p.label).width);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(24, 6, 12, 0.88)';
+    ctx.fillRect(px - Math.round(tw / 2) - 8, ly - 13, tw + 16, 18);
+    ctx.fillStyle = '#fda4af';
+    ctx.fillText(p.label, px, ly);
+    ctx.restore();
+  }
+
+  renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
+    Chapter4Map.prototype.renderDebugOverlay.call(this, ctx, camera, mouseWorld);
+  }
+}
+
+/**
+ * Chapter 5 Scene 2: S-Rank Demon Castle Entrance Arena (demon_castle_entrance.png, 1360x765)
+ * - 2.5D perimeter ruins, broken iron fence, demon gate, brazier colliders, and edge foregroundZones.
+ * - 5 fire/brazier flames (flameOnly: true) + drifting lava embers + crimson lava glow + Exit Portal.
+ */
+export class DemonCastleMap {
+  constructor() {
+    this.zoneId = 'demon_castle_entrance';
+    this.width = 1360;
+    this.height = 765;
+
+    this.bgImage = new Image();
+    this.bgLoaded = false;
+    this.bgImage.onload = () => {
+      this.bgLoaded = true;
+    };
+    this.bgImage.src = './assets/maps/demon_castle_entrance.png?v=16';
+
+    this.spawnPoint = {
+      x: Math.round(0.50 * this.width),
+      y: Math.round(0.76 * this.height),
+    };
+    this.gateInspectPos = {
+      x: Math.round(0.50 * this.width),
+      y: Math.round(0.365 * this.height),
+    };
+
+    const toPx = (r) => ({
+      x: Math.round(r.nx * this.width),
+      y: Math.round(r.ny * this.height),
+      w: Math.round(r.nw * this.width),
+      h: Math.round(r.nh * this.height),
+      ...(r.baseY !== undefined ? { baseY: Math.round(r.baseY * this.height) } : {}),
+    });
+
+    this.colliders = [
+      // Top Demon Castle walls & sealed Iron Gate
+      { nx: 0.0, ny: 0.0, nw: 1.0, nh: 0.34 },
+      // Side ruined castle walls & lava chasms
+      { nx: 0.0, ny: 0.0, nw: 0.165, nh: 1.0 },
+      { nx: 0.835, ny: 0.0, nw: 0.165, nh: 1.0 },
+      { nx: 0.16, ny: 0.32, nw: 0.095, nh: 0.10 },
+      { nx: 0.745, ny: 0.32, nw: 0.095, nh: 0.10 },
+      // Bottom perimeter walls & chasms (wide flat arena interior stays open)
+      { nx: 0.0, ny: 0.855, nw: 1.0, nh: 0.145 },
+      { nx: 0.15, ny: 0.72, nw: 0.125, nh: 0.16 },
+      { nx: 0.725, ny: 0.72, nw: 0.125, nh: 0.16 },
+      // Stone brazier bases
+      { nx: 0.36, ny: 0.305, nw: 0.046, nh: 0.048 },
+      { nx: 0.594, ny: 0.305, nw: 0.046, nh: 0.048 },
+      { nx: 0.158, ny: 0.445, nw: 0.048, nh: 0.055 },
+    ].map(toPx);
+
+    this.stairZones = [];
+    this.foregroundZones = [
+      // Low bottom wall ledges flanking the center exit (never touching center exit portal!)
+      { nx: 0.21, ny: 0.84, nw: 0.13, nh: 0.09, baseY: 0.94 },
+      { nx: 0.66, ny: 0.84, nw: 0.13, nh: 0.09, baseY: 0.94 },
+    ].map(toPx);
+
+    this.portals = [
+      {
+        id: 'c5_exit_dungeon',
+        ...toPx({ nx: 0.44, ny: 0.71, nw: 0.12, nh: 0.11 }),
+        cx: Math.round(0.50 * this.width),
+        cy: Math.round(0.775 * this.height),
+        portalFootY: Math.round(0.79 * this.height),
+        portalScale: 1.25,
+        labelOffsetY: 94,
+        style: 'green',
+        label: 'Bước qua Cổng Thoát — Rút lui cày cấp',
+      },
+    ];
+
+    this.braziers = [
+      { x: Math.round(0.382 * this.width), y: Math.round(0.326 * this.height), scale: 0.56 },
+      { x: Math.round(0.616 * this.width), y: Math.round(0.326 * this.height), scale: 0.56 },
+      { x: Math.round(0.181 * this.width), y: Math.round(0.472 * this.height), scale: 0.54 },
+      { x: Math.round(0.394 * this.width), y: Math.round(0.896 * this.height), scale: 0.60 },
+      { x: Math.round(0.605 * this.width), y: Math.round(0.896 * this.height), scale: 0.60 },
+    ];
+
+    this.embers = Array.from({ length: 34 }, (_, i) => ({
+      x: 160 + ((i * 197) % 1040),
+      y: 180 + ((i * 131) % 520),
+      vx: 28 + (i % 5) * 14,
+      vy: -22 - (i % 4) * 10,
+      size: i % 3 === 0 ? 3 : 2,
+      phase: i * 0.7,
+    }));
+  }
+
+  resolveCollision(entity) {
+    const r = entity.radius;
+    entity.x = Math.max(r + 12, Math.min(this.width - r - 12, entity.x));
+    entity.y = Math.max(r + 12, Math.min(this.height - r - 12, entity.y));
+    for (const c of this.colliders) {
+      SeoulCafeMap.prototype._pushOutAABB.call(this, entity, c);
+    }
+  }
+
+  isNearDemonGate(wx, wy, maxDist = 115) {
+    return Math.hypot(wx - this.gateInspectPos.x, wy - this.gateInspectPos.y) <= maxDist;
+  }
+
+  getActivePortalNear(wx, wy, exitOpen = false) {
+    if (!exitOpen) return null;
+    const p = this.portals[0];
+    if (Math.hypot(wx - p.cx, wy - p.cy) <= 78) return p;
+    return null;
+  }
+
+  update(dt) {
+    for (const em of this.embers) {
+      em.x += em.vx * dt;
+      em.y += em.vy * dt;
+      em.phase += dt * 3;
+      if (em.x > this.width - 60) em.x = 120;
+      if (em.y < 80) em.y = this.height - 60;
+    }
+  }
+
+  renderFloor(ctx, camera, time, exitOpen = false, vfx = null) {
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#180a08';
+      ctx.fillRect(0, 0, camera.width, camera.height);
+    }
+
+    // Flickering crimson lava glow at top gate & magma cracks
+    const pulse = 0.24 + Math.sin(time * 4.5) * 0.08;
+    const g = ctx.createRadialGradient(
+      ox + this.width * 0.5,
+      oy + this.height * 0.25,
+      14,
+      ox + this.width * 0.5,
+      oy + this.height * 0.25,
+      240
+    );
+    g.addColorStop(0, `rgba(239, 68, 68, ${(pulse + 0.14).toFixed(2)})`);
+    g.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(ox + this.width * 0.25, oy + 40, this.width * 0.5, 320);
+
+    if (exitOpen && vfx?.drawPortal) {
+      const p = this.portals[0];
+      vfx.drawPortal(ctx, camera, p.cx, p.portalFootY, time, 'green', p.portalScale);
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  getYSortRenderables(_bossEye, _cleared, vfx, timeSec = 0) {
+    const items = [];
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      for (const fg of this.foregroundZones) {
+        items.push({
+          baseY: fg.baseY,
+          draw: (ctx, cam) => {
+            const ox = -Math.round(cam.x);
+            const oy = -Math.round(cam.y);
+            ctx.drawImage(this.bgImage, fg.x, fg.y, fg.w, fg.h, ox + fg.x, oy + fg.y, fg.w, fg.h);
+          },
+        });
+      }
+    }
+
+    for (const br of this.braziers) {
+      items.push({
+        baseY: br.y + 4,
+        draw: (ctx, cam) => {
+          vfx?.drawBrazierFlame?.(ctx, cam, br.x, br.y, timeSec, br.scale);
+        },
+      });
+    }
+    return items;
+  }
+
+  renderLighting(ctx, camera) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.save();
+    for (const em of this.embers) {
+      ctx.globalAlpha = 0.45 + Math.sin(em.phase) * 0.35;
+      ctx.fillStyle = em.size > 2 ? '#fb923c' : '#fde047';
+      ctx.fillRect(Math.round(ox + em.x), Math.round(oy + em.y), em.size, em.size);
+    }
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  renderPortalLabels(ctx, camera, _time, exitOpen = false) {
+    if (!exitOpen) return;
+    const p = this.portals[0];
+    const px = Math.round(p.cx - camera.x);
+    const ly = Math.max(26, Math.round(p.portalFootY - camera.y - p.labelOffsetY));
+    ctx.save();
+    ctx.font = 'bold 11.5px "Segoe UI", sans-serif';
+    const tw = Math.ceil(ctx.measureText(p.label).width);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(5, 18, 14, 0.88)';
+    ctx.fillRect(px - Math.round(tw / 2) - 8, ly - 13, tw + 16, 18);
+    ctx.fillStyle = '#6ee7b7';
+    ctx.fillText(p.label, px, ly);
+    ctx.restore();
+  }
+
+  renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
+    Chapter4Map.prototype.renderDebugOverlay.call(this, ctx, camera, mouseWorld);
   }
 }

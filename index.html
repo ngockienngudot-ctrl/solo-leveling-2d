@@ -13,85 +13,88 @@
     <div id="hud-overlay">
       <section class="system-panel status-panel" aria-label="Trạng thái nhân vật">
         <div class="status-header">
-          <div class="identity-group">
-            <span class="system-tag">[ TRẠNG THÁI ]</span>
-            <span id="hud-player-name" class="player-name">Sung Jin-Woo</span>
-          </div>
+          <span id="hud-player-name" class="player-name">Sung Jin-Woo</span>
           <span id="hud-level" class="level-badge">LV. 1</span>
         </div>
 
-        <div class="stat-row">
-          <div class="stat-label-row">
-            <span class="stat-name">HP</span>
-            <span id="hud-hp-text" class="stat-value">100 / 100</span>
-          </div>
-          <div class="bar-track">
+        <div class="stat-row stat-row-inline">
+          <span class="stat-name stat-name-hp">HP</span>
+          <div class="bar-track hp-track">
+            <div id="hud-hp-delay" class="bar-delay hp-delay"></div>
             <div id="hud-hp-bar" class="bar-fill hp-fill"></div>
           </div>
+          <span id="hud-hp-text" class="stat-value">100 / 100</span>
         </div>
 
-        <div class="stat-row">
-          <div class="stat-label-row">
-            <span class="stat-name">MP</span>
-            <span id="hud-mp-text" class="stat-value">50 / 50</span>
-          </div>
-          <div class="bar-track">
+        <div class="stat-row stat-row-inline">
+          <span class="stat-name stat-name-mp">MP</span>
+          <div class="bar-track mp-track">
             <div id="hud-mp-bar" class="bar-fill mp-fill"></div>
           </div>
+          <span id="hud-mp-text" class="stat-value">50 / 50</span>
         </div>
 
-        <div class="exp-row">
-          <div class="exp-label-row">
-            <span class="exp-name">EXP</span>
-            <span id="hud-exp-text" class="exp-value">0 / 100</span>
-          </div>
-          <div class="exp-track">
+        <div class="exp-strip" id="hud-exp-strip" title="EXP: 0 / 100">
+          <span id="hud-exp-text" class="exp-micro-text">EXP 0 / 100</span>
+          <div class="exp-hairline-track">
             <div id="hud-exp-bar" class="exp-fill"></div>
-          </div>
-        </div>
-
-        <div class="dash-box">
-          <div class="dash-status">
-            <span class="dash-label">Né / Lướt <kbd>Space</kbd></span>
-            <span id="hud-dash-status" class="dash-ready">Sẵn sàng</span>
-          </div>
-          <div class="dash-track">
-            <div id="hud-dash-bar" class="dash-fill"></div>
           </div>
         </div>
       </section>
 
-      <aside class="system-panel quest-panel" aria-label="Thông báo Hệ Thống">
-        <div class="system-title">[ HỆ THỐNG — NHIỆM VỤ ]</div>
-        <div id="hud-quest-title" class="quest-title">Đang tải...</div>
-        <p id="hud-quest-desc" class="quest-desc"></p>
-        <ul id="hud-quest-objectives" class="quest-objectives"></ul>
-        <div id="hud-quest-timer" class="quest-timer hidden"></div>
+      <aside id="quest-panel" class="system-panel quest-panel collapsed" aria-label="Thông báo Hệ Thống">
+        <button
+          id="quest-toggle-bar"
+          type="button"
+          class="quest-toggle-bar"
+          aria-expanded="false"
+          title="Bấm hoặc nhấn [Tab] để mở rộng / thu gọn"
+        >
+          <span class="quest-bar-tag">[ NHIỆM VỤ ]</span>
+          <span id="hud-quest-summary" class="quest-bar-summary">Đang tải...</span>
+          <span id="hud-quest-mini-timer" class="quest-mini-timer hidden"></span>
+          <span id="quest-toggle-arrow" class="quest-toggle-arrow">▼</span>
+        </button>
+        <div id="quest-body" class="quest-body">
+          <div id="hud-quest-title" class="quest-title">Đang tải...</div>
+          <p id="hud-quest-desc" class="quest-desc"></p>
+          <ul id="hud-quest-objectives" class="quest-objectives"></ul>
+          <div id="hud-quest-timer" class="quest-timer hidden"></div>
+        </div>
       </aside>
     </div>
 
     <!-- Skill Hotbar (Bottom Right) -->
     <div id="skill-hotbar" class="skill-hotbar hud-hidden" aria-label="Thanh kỹ năng">
-      <div class="hotbar-slot" id="slot-dodge">
+      <div class="hotbar-slot" id="slot-attack" title="Đánh thường [J]">
+        <img class="slot-img" src="./assets/icons/skill_attack.png?v=12" alt="Đánh thường" />
+        <span class="slot-key">J</span>
+        <div class="slot-cd-overlay" id="hotbar-j-cd"></div>
+        <span class="slot-cd-text" id="hotbar-j-txt"></span>
+      </div>
+      <div class="hotbar-slot" id="slot-dodge" title="Lướt Bóng Tối [Space]">
+        <img class="slot-img" src="./assets/icons/skill_dash.png?v=12" alt="Lướt Bóng Tối" />
         <span class="slot-key">Space</span>
-        <span class="slot-icon">💨</span>
-        <span class="slot-name">Né</span>
-        <span class="slot-cost">0 MP</span>
         <div class="slot-cd-overlay" id="hotbar-dodge-cd"></div>
         <span class="slot-cd-text" id="hotbar-dodge-txt"></span>
       </div>
-      <div class="hotbar-slot locked" id="slot-heavy-slash">
+      <div class="hotbar-slot locked" id="slot-heavy-slash" title="Trảm Kích [Q]">
+        <img class="slot-img" src="./assets/icons/skill_slash.png?v=12" alt="Trảm Kích" />
         <span class="slot-key">Q</span>
-        <span class="slot-icon">⚔</span>
-        <span class="slot-name">Trảm Kích</span>
         <span class="slot-cost">15 MP</span>
         <div class="slot-cd-overlay" id="hotbar-q-cd"></div>
         <span class="slot-cd-text" id="hotbar-q-txt">LV.2</span>
       </div>
-      <div class="hotbar-slot hidden" id="slot-potion">
+      <div class="hotbar-slot hidden" id="slot-dash-strike" title="Đột kích [U]">
+        <img class="slot-img" src="./assets/icons/skill_charge.png?v=13" alt="Đột kích" />
+        <span class="slot-key">U</span>
+        <span class="slot-cost">12 MP</span>
+        <div class="slot-cd-overlay" id="hotbar-u-cd"></div>
+        <span class="slot-cd-text" id="hotbar-u-txt"></span>
+      </div>
+      <div class="hotbar-slot hidden" id="slot-potion" title="Bình Hồi Phục HP [1]">
+        <img class="slot-img" src="./assets/icons/skill_potion.png?v=12" alt="Bình HP" />
         <span class="slot-key">1</span>
-        <span class="slot-icon">🧪</span>
-        <span class="slot-name">Bình máu</span>
         <span class="slot-cost" id="hotbar-potion-qty">x1</span>
       </div>
     </div>
@@ -117,12 +120,16 @@
       </div>
     </div>
 
-    <div id="boss-bar-container" class="system-panel boss-bar-panel hidden" aria-label="Thanh máu Boss">
+    <div id="boss-bar-container" class="boss-bar-panel hidden" aria-label="Thanh máu Boss">
       <div class="boss-header">
-        <span id="boss-name-rank" class="boss-name">TƯỢNG THẦN — RANK: UNKNOWN</span>
-        <span id="boss-phase-label" class="boss-phase">Phase 1: Divine Judgment</span>
+        <div class="boss-title-group">
+          <span id="boss-name-rank" class="boss-name">TƯỢNG THẦN</span>
+          <span id="boss-rank-badge" class="boss-rank-badge">[RANK UNKNOWN]</span>
+        </div>
+        <span id="boss-phase-label" class="boss-phase">Giai đoạn 1</span>
       </div>
       <div class="bar-track boss-track">
+        <div id="boss-hp-delay" class="bar-delay boss-hp-delay"></div>
         <div id="boss-hp-bar" class="bar-fill boss-hp-fill"></div>
       </div>
       <div id="boss-hp-text" class="boss-hp-text">1000 / 1000</div>
@@ -280,6 +287,18 @@
               <span class="chapter-name">Ga Hapjeong</span>
               <span class="chapter-sub">Khóa — Hoàn thành Chương 2</span>
             </button>
+            <button type="button" class="chapter-card locked" data-chapter="4" role="radio" aria-checked="false" disabled>
+              <span class="chapter-lock" aria-hidden="true">🔒</span>
+              <span class="chapter-num">CHƯƠNG 4</span>
+              <span class="chapter-name">Hang Nhện Cấp C</span>
+              <span class="chapter-sub">Khóa — Hoàn thành Chương 3</span>
+            </button>
+            <button type="button" class="chapter-card locked" data-chapter="5" role="radio" aria-checked="false" disabled>
+              <span class="chapter-lock" aria-hidden="true">🔒</span>
+              <span class="chapter-num">CHƯƠNG 5</span>
+              <span class="chapter-name">Lâu Đài Quỷ</span>
+              <span class="chapter-sub">Khóa — Hoàn thành Chương 4</span>
+            </button>
           </div>
         </div>
 
@@ -330,9 +349,12 @@
     <div class="controls-hint">
       <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Di chuyển</span>
       <span class="hint-sep">·</span>
+      <span><kbd>J</kbd> Đánh thường</span>
+      <span class="hint-sep">·</span>
       <span><kbd>Space</kbd> Né</span>
       <span class="hint-sep">·</span>
       <span><kbd>Q</kbd> Trảm Kích</span>
+      <span id="hud-u-hint" class="hidden"><span class="hint-sep">·</span> <span><kbd>U</kbd> Đột kích</span></span>
       <span class="hint-sep">·</span>
       <span><kbd>C</kbd> Chỉ số</span>
       <span class="hint-sep">·</span>

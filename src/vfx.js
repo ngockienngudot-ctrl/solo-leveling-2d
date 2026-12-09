@@ -1,7 +1,580 @@
 /**
  * Pixel-grid VFX Manager (3x3 / 4x4 px blocks, crisp stepped arcs, projectiles,
- * healing circles, explosions, and floating damage/heal numbers).
+ * healing circles, explosions, floating damage/heal numbers) + Game-effect-main
+ * VfxSpritePlayer + Pixel Emotion Emote System (showEmote).
  */
+import {
+  createFrame,
+  clearFrame,
+  createFx,
+  composite,
+} from '../Game-effect-main/src/core/fx.js';
+import * as fxBigExplosion from '../Game-effect-main/src/fx/explosions/big-explosion.js';
+import * as fxDirtExplosion from '../Game-effect-main/src/fx/explosions/dirt-explosion.js';
+import * as fxSmallExplosion from '../Game-effect-main/src/fx/explosions/small-explosion.js';
+import * as fxPlasmaExplosion from '../Game-effect-main/src/fx/explosions/plasma-explosion.js';
+import * as fxDarkExplosion from '../Game-effect-main/src/fx/shadow/dark-explosion.js';
+import * as fxSwordSlash from '../Game-effect-main/src/fx/melee/sword-slash.js';
+import * as fxDaggerFlurry from '../Game-effect-main/src/fx/melee/dagger-flurry.js';
+import * as fxDoubleSlash from '../Game-effect-main/src/fx/melee/double-slash.js';
+import * as fxHeavyCleave from '../Game-effect-main/src/fx/melee/heavy-cleave.js';
+import * as fxHammerSmash from '../Game-effect-main/src/fx/melee/hammer-smash.js';
+import * as fxClawSwipe from '../Game-effect-main/src/fx/melee/claw-swipe.js';
+import * as fxHitSpark from '../Game-effect-main/src/fx/impacts/hit-spark.js';
+import * as fxCritHit from '../Game-effect-main/src/fx/impacts/crit-hit.js';
+import * as fxGroundSlam from '../Game-effect-main/src/fx/impacts/ground-slam.js';
+import * as fxShieldBlock from '../Game-effect-main/src/fx/impacts/shield-block.js';
+import * as fxBluntHit from '../Game-effect-main/src/fx/impacts/blunt-hit.js';
+import * as fxHeavyLanding from '../Game-effect-main/src/fx/impacts/heavy-landing.js';
+import * as fxAcidSplash from '../Game-effect-main/src/fx/nature/acid-splash.js';
+import * as fxToxicPuddle from '../Game-effect-main/src/fx/nature/toxic-puddle.js';
+import * as fxFireball from '../Game-effect-main/src/fx/fire/fireball.js';
+import * as fxCampfire from '../Game-effect-main/src/fx/fire/campfire.js';
+import * as fxCandle from '../Game-effect-main/src/fx/fire/candle.js';
+import * as fxTorch from '../Game-effect-main/src/fx/fire/torch.js';
+import * as fxBrazier from '../Game-effect-main/src/fx/fire/brazier.js';
+import * as fxFireBreath from '../Game-effect-main/src/fx/fire/fire-breath.js';
+import * as fxFireRing from '../Game-effect-main/src/fx/fire/fire-ring.js';
+import * as fxFireTornado from '../Game-effect-main/src/fx/fire/fire-tornado.js';
+import * as fxArrow from '../Game-effect-main/src/fx/projectiles/arrow.js';
+import * as fxPoof from '../Game-effect-main/src/fx/spawn/poof.js';
+import * as fxPortal from '../Game-effect-main/src/fx/arcane/portal.js';
+import * as fxHolySmite from '../Game-effect-main/src/fx/moves/holy-smite.js';
+import * as fxSmite from '../Game-effect-main/src/fx/holy/smite.js';
+import * as fxHolyPillar from '../Game-effect-main/src/fx/holy/holy-pillar.js';
+import * as fxLightningStrike from '../Game-effect-main/src/fx/lightning/lightning-strike.js';
+import * as fxEarthStomp from '../Game-effect-main/src/fx/moves/earth-stomp.js';
+import * as fxEarthSpike from '../Game-effect-main/src/fx/nature/earth-spike.js';
+import * as fxGroundPound from '../Game-effect-main/src/fx/moves/ground-pound.js';
+import * as fxDashStrike from '../Game-effect-main/src/fx/moves/dash-strike.js';
+import * as fxQuestComplete from '../Game-effect-main/src/fx/ui/quest-complete.js';
+import * as fxWarpOut from '../Game-effect-main/src/fx/scifi/warp-out.js';
+import * as fxWarpIn from '../Game-effect-main/src/fx/scifi/warp-in.js';
+
+const PORTAL_PALETTES = {
+  blue: ['#0a122a', '#162856', '#1e40af', '#2563eb', '#38bdf8', '#7dd3fc', '#bae6fd', '#ffffff'],
+  green: ['#06241b', '#0b4231', '#047857', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0', '#ffffff'],
+  purple: ['#120826', '#2e1065', '#4c1d95', '#6d28d9', '#8b5cf6', '#c084fc', '#e9d5ff', '#ffffff'],
+  red: ['#22040a', '#4c0519', '#881337', '#be123c', '#f43f5e', '#fb7185', '#fda4af', '#fff1f2'],
+};
+
+const VFX_LIBRARY = {
+  big_explosion: { mod: fxBigExplosion, scale: 1.9, cacheable: false, defaultSpeed: 1.35 },
+  dirt_explosion: { mod: fxDirtExplosion, scale: 1.85, cacheable: false, defaultSpeed: 1.2 },
+  small_explosion: { mod: fxSmallExplosion, scale: 1.35, cacheable: false, defaultSpeed: 1.3 },
+  plasma_explosion: { mod: fxPlasmaExplosion, scale: 1.45, cacheable: false, defaultSpeed: 1.25 },
+  dark_explosion: { mod: fxDarkExplosion, scale: 1.75, cacheable: false, defaultSpeed: 1.25 },
+  sword_slash: { mod: fxSwordSlash, scale: 1.15, cacheable: true, defaultSpeed: 1.35 },
+  dagger_flurry: { mod: fxDaggerFlurry, scale: 1.2, cacheable: true, defaultSpeed: 1.3 },
+  double_slash: { mod: fxDoubleSlash, scale: 1.2, cacheable: true, defaultSpeed: 1.3 },
+  heavy_cleave: { mod: fxHeavyCleave, scale: 1.4, cacheable: true, defaultSpeed: 1.35 },
+  hammer_smash: { mod: fxHammerSmash, scale: 1.35, cacheable: true, defaultSpeed: 1.25 },
+  claw_swipe: { mod: fxClawSwipe, scale: 1.2, cacheable: true, defaultSpeed: 1.35 },
+  hit_spark: { mod: fxHitSpark, scale: 1.05, cacheable: true, defaultSpeed: 1.3 },
+  crit_hit: { mod: fxCritHit, scale: 1.2, cacheable: true, defaultSpeed: 1.25 },
+  ground_slam: { mod: fxGroundSlam, scale: 1.65, cacheable: false, defaultSpeed: 1.25 },
+  shield_block: { mod: fxShieldBlock, scale: 1.1, cacheable: true, defaultSpeed: 1.25 },
+  blunt_hit: { mod: fxBluntHit, scale: 1.1, cacheable: true, defaultSpeed: 1.2 },
+  heavy_landing: { mod: fxHeavyLanding, scale: 1.05, cacheable: true, defaultSpeed: 1.35 },
+  acid_splash: { mod: fxAcidSplash, scale: 1.15, cacheable: false, defaultSpeed: 1.35 },
+  toxic_puddle: { mod: fxToxicPuddle, scale: 1.05, cacheable: false, defaultSpeed: 1.0 },
+  fireball: { mod: fxFireball, scale: 1.05, cacheable: true, defaultSpeed: 1.4 },
+  arrow: { mod: fxArrow, scale: 1.0, cacheable: true, defaultSpeed: 1.4 },
+  poof: { mod: fxPoof, scale: 0.95, cacheable: true, defaultSpeed: 1.4 },
+  portal: { mod: fxPortal, scale: 1.25, cacheable: true, defaultSpeed: 1.0 },
+  holy_smite: { mod: fxHolySmite, scale: 1.35, cacheable: false, defaultSpeed: 1.25 },
+  smite: { mod: fxSmite, scale: 1.4, cacheable: false, defaultSpeed: 1.3 },
+  holy_pillar: { mod: fxHolyPillar, scale: 1.35, cacheable: false, defaultSpeed: 1.3 },
+  lightning_strike: { mod: fxLightningStrike, scale: 1.3, cacheable: false, defaultSpeed: 1.35 },
+  earth_stomp: { mod: fxEarthStomp, scale: 1.25, cacheable: false, defaultSpeed: 1.25 },
+  earth_spike: { mod: fxEarthSpike, scale: 1.2, cacheable: false, defaultSpeed: 1.3 },
+  ground_pound: { mod: fxGroundPound, scale: 1.4, cacheable: false, defaultSpeed: 1.3 },
+  dash_strike: { mod: fxDashStrike, scale: 1.1, cacheable: true, defaultSpeed: 1.45 },
+  warp_out: { mod: fxWarpOut, scale: 1.55, cacheable: false, defaultSpeed: 1.45, fxOpts: { noActor: true } },
+  warp_in: { mod: fxWarpIn, scale: 1.55, cacheable: false, defaultSpeed: 1.45, fxOpts: { noActor: true } },
+  candle: { mod: fxCandle, scale: 0.9, cacheable: true, defaultSpeed: 1.0 },
+  wall_torch: { mod: fxTorch, scale: 0.85, cacheable: true, defaultSpeed: 1.0, fxOpts: { flameOnly: true } },
+  brazier_flame: { mod: fxBrazier, scale: 0.72, cacheable: true, defaultSpeed: 1.0, fxOpts: { flameOnly: true } },
+  campfire_flame: { mod: fxCampfire, scale: 0.62, cacheable: true, defaultSpeed: 1.05, fxOpts: { flameOnly: true } },
+  fire_breath: { mod: fxFireBreath, scale: 1.5, cacheable: true, defaultSpeed: 1.3 },
+  fire_ring: { mod: fxFireRing, scale: 1.6, cacheable: false, defaultSpeed: 1.4 },
+  fire_tornado: { mod: fxFireTornado, scale: 1.15, cacheable: true, defaultSpeed: 1.35, fxOpts: { flameOnly: true } },
+};
+
+/**
+ * Renders modular pixel-art effects from Game-effect-main (pixelfx) cleanly onto HTML5 Canvas
+ * with integer crispness (`imageSmoothingEnabled = false`), arbitrary rotation, horizontal flip,
+ * custom palette overrides, and lazy frame-sheet baking for fast combat effects.
+ */
+export class VfxSpritePlayer {
+  constructor() {
+    this.instances = [];
+    this.bakedSheets = new Map();
+    this.maxInstances = 36;
+  }
+
+  clear() {
+    this.instances = [];
+  }
+
+  _buildBakedKey(name, opts, entry) {
+    const pal = Array.isArray(opts.palette) ? opts.palette.join(',') : 'default';
+    const mergedFx = { ...(entry?.fxOpts || {}), ...(opts.fxOpts || {}) };
+    const extra = Object.keys(mergedFx).length ? JSON.stringify(mergedFx) : '';
+    return `${name}|${pal}|${extra}`;
+  }
+
+  _getBakedFrames(name, entry, opts) {
+    const key = this._buildBakedKey(name, opts, entry);
+    if (this.bakedSheets.has(key)) return this.bakedSheets.get(key);
+
+    const mod = entry.mod;
+    const meta = mod.meta || {};
+    const [w, h] = meta.size || [128, 128];
+    const [ox, oy] = meta.origin || [w >> 1, h >> 1];
+    const duration = meta.loop
+      ? Math.min(4.2, Math.max(0.25, meta.duration || 1.0))
+      : Math.min(2.6, Math.max(0.25, meta.duration || 0.8));
+    const fps = meta.loop && duration > 2.5 ? 16 : 24;
+    const frameCount = Math.max(4, Math.min(64, Math.ceil(duration * fps)));
+    const dt = duration / frameCount;
+
+    const fxOpts = { x: ox, y: oy, ...(entry.fxOpts || {}), ...(opts.fxOpts || {}) };
+    if (opts.palette) fxOpts.palette = opts.palette;
+    const fx = createFx(mod, fxOpts);
+    const frame = createFrame(w, h, 0, 0);
+    const frames = [];
+
+    for (let i = 0; i < frameCount; i++) {
+      clearFrame(frame);
+      fx.draw(frame);
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const cctx = canvas.getContext('2d');
+      const imgData = cctx.createImageData(w, h);
+      composite(frame, imgData.data, null, opts.light ?? 1.05);
+      cctx.putImageData(imgData, 0, 0);
+      frames.push(canvas);
+      fx.update(dt);
+    }
+
+    const sheet = { frames, w, h, ox, oy, duration, loop: Boolean(meta.loop) };
+    this.bakedSheets.set(key, sheet);
+    return sheet;
+  }
+
+  drawLoopingFx(ctx, camera, name, worldX, worldY, timeSec, opts = {}) {
+    const entry = VFX_LIBRARY[name];
+    if (!entry) return;
+    const sheet = this._getBakedFrames(name, entry, opts);
+    const speed = opts.speed ?? entry.defaultSpeed ?? 1;
+    const scale = opts.scale ?? entry.scale ?? 1;
+    const tNorm = ((Math.max(0, timeSec) * speed) % sheet.duration) / sheet.duration;
+    const idx = Math.max(0, Math.min(sheet.frames.length - 1, Math.floor(tNorm * sheet.frames.length)));
+    const sx = Math.round(worldX - camera.x);
+    const sy = Math.round(worldY - camera.y);
+
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.save();
+    ctx.globalAlpha = opts.alpha ?? 1;
+    ctx.translate(sx, sy);
+    if (opts.angle) ctx.rotate(opts.angle);
+    ctx.scale(opts.flipX ? -scale : scale, scale);
+    ctx.drawImage(sheet.frames[idx], -sheet.ox, -sheet.oy, sheet.w, sheet.h);
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  play(name, x, y, opts = {}) {
+    const entry = VFX_LIBRARY[name];
+    if (!entry) return null;
+
+    if (this.instances.length >= this.maxInstances) {
+      this.instances.shift();
+    }
+
+    const mod = entry.mod;
+    const meta = mod.meta || {};
+    const scale = opts.scale ?? entry.scale ?? 1;
+    const speed = opts.speed ?? entry.defaultSpeed ?? 1;
+    const layer = opts.layer || 'air'; // 'floor' | 'air'
+
+    if (entry.cacheable) {
+      const sheet = this._getBakedFrames(name, entry, opts);
+      const inst = {
+        mode: 'baked',
+        sheet,
+        x,
+        y,
+        angle: opts.angle || 0,
+        flipX: Boolean(opts.flipX),
+        scale,
+        speed,
+        layer,
+        alpha: opts.alpha ?? 1,
+        elapsed: 0,
+        maxLife: opts.duration ?? sheet.duration / speed,
+        done: false,
+      };
+      this.instances.push(inst);
+      return inst;
+    }
+
+    const [w, h] = meta.size || [240, 200];
+    const [ox, oy] = meta.origin || [w >> 1, h >> 1];
+    const fxOpts = { x: ox, y: oy, seed: ((Math.random() * 9999) | 0) + 1, ...(entry.fxOpts || {}), ...(opts.fxOpts || {}) };
+    if (opts.palette) fxOpts.palette = opts.palette;
+    const fx = createFx(mod, fxOpts);
+    const frame = createFrame(w, h, 0, 0);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const cctx = canvas.getContext('2d');
+    const imgData = cctx.createImageData(w, h);
+
+    const inst = {
+      mode: 'live',
+      fx,
+      frame,
+      canvas,
+      cctx,
+      imgData,
+      w,
+      h,
+      ox,
+      oy,
+      x,
+      y,
+      angle: opts.angle || 0,
+      flipX: Boolean(opts.flipX),
+      scale,
+      speed,
+      layer,
+      alpha: opts.alpha ?? 1,
+      light: opts.light ?? 1.05,
+      dirty: true,
+      maxLife: opts.duration ?? (meta.duration || 2.0) / speed,
+      elapsed: 0,
+      done: false,
+    };
+    this.instances.push(inst);
+    return inst;
+  }
+
+  update(dt) {
+    for (let i = this.instances.length - 1; i >= 0; i--) {
+      const inst = this.instances[i];
+      inst.elapsed += dt;
+      if (inst.elapsed >= inst.maxLife || inst.done) {
+        this.instances.splice(i, 1);
+        continue;
+      }
+      if (inst.mode === 'live') {
+        inst.fx.update(dt * inst.speed);
+        inst.dirty = true;
+        if (inst.fx.done()) {
+          inst.done = true;
+        }
+      }
+    }
+  }
+
+  render(ctx, camera, layer = 'air') {
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+
+    for (const inst of this.instances) {
+      if (inst.layer !== layer) continue;
+      const sx = Math.round(inst.x - camera.x);
+      const sy = Math.round(inst.y - camera.y);
+
+      let sourceCanvas = null;
+      let ox = 0;
+      let oy = 0;
+      let w = 0;
+      let h = 0;
+
+      if (inst.mode === 'baked') {
+        const s = inst.sheet;
+        const tNorm = s.loop
+          ? ((inst.elapsed * inst.speed) % s.duration) / s.duration
+          : Math.min(0.9999, (inst.elapsed * inst.speed) / s.duration);
+        const idx = Math.max(0, Math.min(s.frames.length - 1, Math.floor(tNorm * s.frames.length)));
+        sourceCanvas = s.frames[idx];
+        ox = s.ox;
+        oy = s.oy;
+        w = s.w;
+        h = s.h;
+      } else {
+        if (inst.dirty) {
+          clearFrame(inst.frame);
+          inst.fx.draw(inst.frame);
+          composite(inst.frame, inst.imgData.data, null, inst.light);
+          inst.cctx.putImageData(inst.imgData, 0, 0);
+          inst.dirty = false;
+        }
+        sourceCanvas = inst.canvas;
+        ox = inst.ox;
+        oy = inst.oy;
+        w = inst.w;
+        h = inst.h;
+      }
+
+      ctx.save();
+      ctx.globalAlpha = inst.alpha;
+      ctx.translate(sx, sy);
+      if (inst.angle) ctx.rotate(inst.angle);
+      ctx.scale(inst.flipX ? -inst.scale : inst.scale, inst.scale);
+      ctx.drawImage(sourceCanvas, -ox, -oy, w, h);
+      ctx.restore();
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+}
+
+/**
+ * Shared pixel emotion bubble helper (`showEmote(entity, type, duration)`):
+ * Supports 'SHOCK' (!!), 'ANGRY' (#), 'CALM' (...), 'THINK' (?!), 'SWEAT' (sweat drop).
+ */
+export function showEmote(entity, type = 'SHOCK', duration = 1.6, vfxManager = null) {
+  if (!entity) return;
+  const normType = String(type || 'SHOCK').toUpperCase();
+  entity.pixelEmote = {
+    type: normType,
+    duration: Math.max(0.2, duration),
+    timer: Math.max(0.2, duration),
+    age: 0,
+  };
+  if (normType === 'SHOCK' && typeof entity.triggerStartledHop === 'function') {
+    entity.triggerStartledHop(-10);
+  } else if (normType === 'SHOCK') {
+    entity.emoteHopTimer = 0.28;
+    entity.emoteHopDuration = 0.28;
+  }
+  vfxManager?.registerEmoteEntity?.(entity);
+}
+
+export function updateEntityEmote(entity, dt) {
+  if (!entity) return false;
+  if (entity.emoteHopTimer > 0) {
+    entity.emoteHopTimer = Math.max(0, entity.emoteHopTimer - dt);
+  }
+  if (!entity.pixelEmote) return false;
+  entity.pixelEmote.age += dt;
+  entity.pixelEmote.timer -= dt;
+  if (entity.pixelEmote.timer <= 0) {
+    entity.pixelEmote = null;
+    return false;
+  }
+  return true;
+}
+
+export function renderEntityEmote(ctx, entity, camera) {
+  if (!entity || !entity.pixelEmote) return;
+  const em = entity.pixelEmote;
+  const type = em.type;
+  const sx = Math.round(entity.x - camera.x);
+  const baseH = (entity.drawHeight || 62) * (entity.renderScale || 1);
+  const sy = Math.round(entity.y - camera.y);
+
+  const popT = Math.min(1, em.age / 0.16);
+  const popY = popT < 1 ? (1 - popT) * 12 : 0;
+  let jitterX = 0;
+  let jitterY = 0;
+  if (type === 'SHOCK') {
+    jitterX = Math.round(Math.sin(em.age * 46) * 2.2);
+    jitterY = Math.round(Math.cos(em.age * 38) * 1.5);
+  } else if (type === 'ANGRY') {
+    jitterX = Math.round(Math.sin(em.age * 36) * 1.6);
+    jitterY = Math.round(Math.sin(em.age * 28) * 1.2);
+  } else if (type === 'CALM' || type === 'THINK') {
+    jitterY = Math.round(Math.sin(em.age * 4.5) * 2.2);
+  } else if (type === 'SWEAT') {
+    jitterY = Math.round(((em.age * 16) % 8) - 2);
+  } else if (type === 'PHONE') {
+    jitterX = Math.round(Math.sin(em.age * 55) * 2.6);
+    jitterY = Math.round(Math.cos(em.age * 42) * 1.4);
+  } else if (type === 'CELEBRATE' || type === 'HAPPY') {
+    jitterY = Math.round(-Math.abs(Math.sin(em.age * 9)) * 4);
+  }
+
+  const bx = sx + jitterX;
+  const by = Math.round(sy - baseH * 0.72 - 26 + popY + jitterY);
+  const prevSmooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.save();
+
+  if (type === 'SWEAT') {
+    // Crisp pixel sweat drop next to head temple
+    const dx = sx + 22;
+    const dy = by + 16;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(dx - 5, dy - 7, 10, 14);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(dx - 3, dy - 5, 6, 10);
+    ctx.fillRect(dx - 1, dy - 8, 2, 3);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(dx - 2, dy - 3, 2, 5);
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
+    return;
+  }
+
+  if (type === 'PHONE') {
+    const ringPulse = Math.floor(em.age * 8) % 2 === 0;
+    const borderCol = ringPulse ? '#22c55e' : '#fde047';
+    const bw = 118;
+    const bh = 26;
+    const bxLeft = bx - Math.round(bw / 2);
+    const byTop = by - Math.round(bh / 2);
+
+    ctx.fillStyle = borderCol;
+    ctx.fillRect(bxLeft, byTop, bw, bh);
+    ctx.fillStyle = '#09111c';
+    ctx.fillRect(bxLeft + 2, byTop + 2, bw - 4, bh - 4);
+    ctx.fillStyle = borderCol;
+    ctx.fillRect(bx - 4, byTop + bh, 8, 2);
+    ctx.fillRect(bx - 2, byTop + bh + 2, 4, 2);
+    ctx.fillStyle = '#09111c';
+    ctx.fillRect(bx - 2, byTop + bh, 4, 2);
+
+    // Pixel phone handset icon on left + blinking ring waves
+    const px = bxLeft + 10;
+    const py = by;
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(px, py - 5, 4, 3);
+    ctx.fillRect(px - 1, py - 2, 3, 5);
+    ctx.fillRect(px, py + 3, 5, 3);
+    ctx.fillRect(px + 2, py - 4, 3, 2);
+    ctx.fillRect(px + 2, py + 2, 3, 2);
+    if (ringPulse) {
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(px + 7, py - 5, 2, 2);
+      ctx.fillRect(px + 9, py - 3, 2, 6);
+      ctx.fillRect(px + 7, py + 3, 2, 2);
+    }
+
+    ctx.font = 'bold 11px "Consolas", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#020617';
+    ctx.fillText('Reng... Reng...', px + 14, py + 1);
+    ctx.fillStyle = ringPulse ? '#fef08a' : '#86efac';
+    ctx.fillText('Reng... Reng...', px + 13, py);
+
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
+    return;
+  }
+
+  if (type === 'CELEBRATE' || type === 'HAPPY') {
+    const isFull = type === 'CELEBRATE';
+    const bw = isFull ? 52 : 38;
+    const bh = isFull ? 26 : 24;
+    const bxLeft = bx - Math.round(bw / 2);
+    const byTop = by - Math.round(bh / 2);
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(bxLeft, byTop, bw, bh);
+    ctx.fillStyle = '#1c1406';
+    ctx.fillRect(bxLeft + 2, byTop + 2, bw - 4, bh - 4);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(bxLeft + 2, byTop + 2, 3, 2);
+    ctx.fillRect(bxLeft + bw - 5, byTop + 2, 3, 2);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(bx - 4, byTop + bh, 8, 2);
+    ctx.fillRect(bx - 2, byTop + bh + 2, 4, 2);
+    ctx.fillStyle = '#1c1406';
+    ctx.fillRect(bx - 2, byTop + bh, 4, 2);
+
+    ctx.font = '900 13px "Consolas", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const txt = isFull ? '★ !!' : '★';
+    ctx.fillStyle = '#020617';
+    ctx.fillText(txt, bx + 1, by + 1);
+    ctx.fillStyle = isFull && Math.floor(em.age * 10) % 2 === 0 ? '#fde047' : '#fb923c';
+    ctx.fillText(txt, bx, by);
+
+    // Orbiting pixel confetti sparkles
+    const sparkCols = ['#fde047', '#fb923c', '#38bdf8', '#ffffff'];
+    const count = isFull ? 6 : 4;
+    for (let i = 0; i < count; i++) {
+      const a = em.age * 4.5 + (i / count) * Math.PI * 2;
+      const sxp = Math.round(bx + Math.cos(a) * (bw * 0.62));
+      const syp = Math.round(by + Math.sin(a * 1.3) * (bh * 0.72));
+      ctx.fillStyle = sparkCols[i % sparkCols.length];
+      ctx.fillRect(sxp - 1, syp - 1, 3, 3);
+    }
+
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
+    return;
+  }
+
+  const palettes = {
+    SHOCK: { border: '#ef4444', corner: '#fde047', text: '#fde047', label: '!!' },
+    ANGRY: { border: '#dc2626', corner: '#fca5a5', text: '#ef4444', label: '#' },
+    CALM: { border: '#38bdf8', corner: '#bae6fd', text: '#bae6fd', label: '...' },
+    THINK: { border: '#38bdf8', corner: '#fde047', text: '#fde047', label: '?!' },
+  };
+  const pal = palettes[type] || palettes.SHOCK;
+
+  // 38x24 pixel bubble
+  ctx.fillStyle = pal.border;
+  ctx.fillRect(bx - 19, by - 12, 38, 24);
+  ctx.fillStyle = '#070e1d';
+  ctx.fillRect(bx - 17, by - 10, 34, 20);
+
+  // Corner highlights
+  ctx.fillStyle = pal.corner;
+  ctx.fillRect(bx - 17, by - 10, 3, 2);
+  ctx.fillRect(bx + 14, by - 10, 3, 2);
+
+  if (type === 'THINK') {
+    // Thought bubble dots
+    ctx.fillStyle = pal.border;
+    ctx.fillRect(bx - 4, by + 14, 6, 5);
+    ctx.fillRect(bx - 6, by + 21, 4, 3);
+  } else {
+    // Speech tail
+    ctx.fillStyle = pal.border;
+    ctx.fillRect(bx - 4, by + 12, 8, 2);
+    ctx.fillRect(bx - 2, by + 14, 4, 2);
+    ctx.fillStyle = '#070e1d';
+    ctx.fillRect(bx - 2, by + 12, 4, 2);
+  }
+
+  if (type === 'ANGRY') {
+    // Crisp pulsing red anger vein symbol (#) drawn with pixel strokes
+    const pulse = Math.floor(em.age * 10) % 2 === 0;
+    ctx.fillStyle = pulse ? '#ef4444' : '#fca5a5';
+    // 4 bent crossbars forming manga vein mark
+    ctx.fillRect(bx - 8, by - 4, 5, 3);
+    ctx.fillRect(bx - 4, by - 8, 3, 5);
+    ctx.fillRect(bx + 3, by - 4, 5, 3);
+    ctx.fillRect(bx + 1, by - 8, 3, 5);
+    ctx.fillRect(bx - 8, by + 1, 5, 3);
+    ctx.fillRect(bx - 4, by + 3, 3, 5);
+    ctx.fillRect(bx + 3, by + 1, 5, 3);
+    ctx.fillRect(bx + 1, by + 3, 3, 5);
+  } else {
+    ctx.font = '900 14px "Consolas", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#020617';
+    ctx.fillText(pal.label, bx + 1, by + 1);
+    ctx.fillStyle = pal.text;
+    ctx.fillText(pal.label, bx, by);
+  }
+
+  ctx.restore();
+  ctx.imageSmoothingEnabled = prevSmooth;
+}
+
 export class VFXManager {
   constructor() {
     this.slashes = [];
@@ -18,9 +591,12 @@ export class VFXManager {
     this.shockwaves = [];
     this.waterRipples = [];
     this.slitherTrails = [];
+    this.spritePlayer = new VfxSpritePlayer();
+    this.emotedEntities = new Set();
+    this.questCompleteBanner = null;
   }
 
-  clear() {
+  clear(keepScreenFx = true) {
     this.slashes = [];
     this.particles = [];
     this.bolts = [];
@@ -35,6 +611,197 @@ export class VFXManager {
     this.shockwaves = [];
     this.waterRipples = [];
     this.slitherTrails = [];
+    this.spritePlayer.clear();
+    if (!keepScreenFx) {
+      this.questCompleteBanner = null;
+    }
+    for (const ent of this.emotedEntities) {
+      if (ent) ent.pixelEmote = null;
+    }
+    this.emotedEntities.clear();
+  }
+
+  playQuestComplete() {
+    const meta = fxQuestComplete.meta || {};
+    const [w, h] = meta.size || [204, 92];
+    const [ox, oy] = meta.origin || [w >> 1, h >> 1];
+    const fx = createFx(fxQuestComplete, { x: ox, y: oy, seed: 8 });
+    const frame = createFrame(w, h, 0, 0);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const cctx = canvas.getContext('2d');
+    const imgData = cctx.createImageData(w, h);
+    this.questCompleteBanner = {
+      fx,
+      frame,
+      canvas,
+      cctx,
+      imgData,
+      w,
+      h,
+      ox,
+      oy,
+      elapsed: 0,
+      maxLife: meta.duration || 2.6,
+      dirty: true,
+    };
+  }
+
+  playFx(name, x, y, opts = {}) {
+    return this.spritePlayer.play(name, x, y, opts);
+  }
+
+  drawPortal(ctx, camera, x, y, timeSec, style = 'blue', scale = 1.25) {
+    const palette = PORTAL_PALETTES[style] || PORTAL_PALETTES.blue;
+    this.spritePlayer.drawLoopingFx(ctx, camera, 'portal', x, y, timeSec, {
+      palette,
+      scale,
+      light: 1.15,
+    });
+  }
+
+  drawCandle(ctx, camera, x, y, timeSec, scale = 0.88) {
+    this.spritePlayer.drawLoopingFx(ctx, camera, 'candle', x, y, timeSec, {
+      scale,
+      light: 1.2,
+    });
+  }
+
+  drawWallTorch(ctx, camera, x, y, timeSec, scale = 0.85) {
+    this.spritePlayer.drawLoopingFx(ctx, camera, 'wall_torch', x, y, timeSec, {
+      scale,
+      light: 1.22,
+    });
+  }
+
+  drawBrazierFlame(ctx, camera, x, y, timeSec, scale = 0.58) {
+    this.spritePlayer.drawLoopingFx(ctx, camera, 'campfire_flame', x, y + 4, timeSec, {
+      scale,
+      light: 0.92,
+    });
+  }
+
+  drawFirePoolFlame(ctx, camera, x, y, timeSec, scale = 0.52, alpha = 1) {
+    this.spritePlayer.drawLoopingFx(ctx, camera, 'campfire_flame', x, y, timeSec, {
+      scale,
+      alpha,
+      light: 0.95,
+    });
+  }
+
+  spawnSunsetWaterRipple(x, y) {
+    if (this.waterRipples.length > 36) this.waterRipples.shift();
+    this.waterRipples.push({
+      x,
+      y,
+      maxRadius: 24 + Math.random() * 8,
+      life: 0.55,
+      maxLife: 0.55,
+      color: '#fdba74',
+    });
+    for (let i = 0; i < 4; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 28 + Math.random() * 44;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd * 0.45 - 24,
+        gravity: 95,
+        size: 2,
+        color: i % 2 === 0 ? '#fef08a' : '#fb923c',
+        life: 0.34,
+        maxLife: 0.34,
+      });
+    }
+  }
+
+  spawnCelebrationSparkles(x, y, count = 6) {
+    const colors = ['#fde047', '#fb923c', '#38bdf8', '#4ade80', '#ffffff'];
+    for (let i = 0; i < count; i++) {
+      const size = i % 2 === 0 ? 4 : 3;
+      const life = 0.55 + Math.random() * 0.3;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 26,
+        y: y + (Math.random() - 0.5) * 14,
+        vx: (Math.random() - 0.5) * 120,
+        vy: -(55 + Math.random() * 75),
+        gravity: 110,
+        size,
+        color: colors[i % colors.length],
+        life,
+        maxLife: life,
+      });
+    }
+  }
+
+  spawnDashStrikeTrail(x, y, angle, hasVenomFang = false) {
+    const backAng = angle + Math.PI;
+    const primary = hasVenomFang ? '#2dd4bf' : '#38bdf8';
+    const secondary = hasVenomFang ? '#99f6e4' : '#c084fc';
+    for (let i = 0; i < 6; i++) {
+      const spread = (Math.random() - 0.5) * 0.7;
+      const spd = 95 + Math.random() * 145;
+      const life = 0.16 + Math.random() * 0.12;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 14,
+        y: y - 8 + (Math.random() - 0.5) * 14,
+        vx: Math.cos(backAng + spread) * spd,
+        vy: Math.sin(backAng + spread) * spd,
+        gravity: 0,
+        size: i % 2 === 0 ? 4 : 3,
+        color: i === 0 ? '#ffffff' : i % 2 === 0 ? primary : secondary,
+        life,
+        maxLife: life,
+      });
+    }
+  }
+
+  /**
+   * Pure VFX extracted from PixelFX Studio moves/dash-strike (#002):
+   * slash crescent + critical starburst/broken-ring impact (ZERO dummy actor/target/ground).
+   */
+  playDashStrikeImpact(x, y, angle = 0, hasVenomFang = false) {
+    const flipX = Math.cos(angle) < 0;
+    const rotAngle = flipX ? angle + Math.PI : angle;
+    const slashPalette = hasVenomFang
+      ? ['#0f2e2b', '#0d9488', '#14b8a6', '#2dd4bf', '#99f6e4', '#ccfbf1', '#ffffff']
+      : ['#1e1b4b', '#312e81', '#4f46e5', '#38bdf8', '#a855f7', '#e0f2fe', '#ffffff'];
+    const impactPalette = hasVenomFang
+      ? ['#042f2e', '#0f766e', '#14b8a6', '#2dd4bf', '#5eead4', '#99f6e4', '#ccfbf1', '#ffffff']
+      : ['#1e1b4b', '#4c1d95', '#7c3aed', '#38bdf8', '#7dd3fc', '#e9d5ff', '#f0f9ff', '#ffffff'];
+
+    this.playFx('sword_slash', x + Math.cos(angle) * 16, y + 6, {
+      angle: rotAngle,
+      flipX,
+      scale: 1.15,
+      layer: 'air',
+      palette: slashPalette,
+    });
+    this.playFx('crit_hit', x + Math.cos(angle) * 26, y + 4, {
+      angle: rotAngle,
+      flipX,
+      scale: 0.92,
+      layer: 'air',
+      palette: impactPalette,
+    });
+    this.spawnPixelShockwave(
+      x + Math.cos(angle) * 20,
+      y - 6,
+      58,
+      hasVenomFang ? '#2dd4bf' : '#38bdf8',
+      hasVenomFang ? '#99f6e4' : '#c084fc'
+    );
+    this.spawnPixelSparks(x + Math.cos(angle) * 22, y - 8, hasVenomFang ? '#5eead4' : '#c084fc', 14, 1.3);
+  }
+
+  registerEmoteEntity(entity) {
+    if (entity) this.emotedEntities.add(entity);
+  }
+
+  showEmote(entity, type = 'SHOCK', duration = 1.6) {
+    showEmote(entity, type, duration, this);
   }
 
   spawnCeilingDebris(x, y, count = 6) {
@@ -574,9 +1341,49 @@ export class VFXManager {
         b.y += (dy / dist) * b.speed * dt;
       }
     }
+
+    this.spritePlayer.update(dt);
+    if (this.questCompleteBanner) {
+      const qb = this.questCompleteBanner;
+      qb.elapsed += dt;
+      qb.fx.update(dt);
+      qb.dirty = true;
+      if (qb.fx.done() || qb.elapsed >= qb.maxLife) {
+        this.questCompleteBanner = null;
+      }
+    }
+    for (const ent of Array.from(this.emotedEntities)) {
+      if (!updateEntityEmote(ent, dt) && (!ent || ent.emoteHopTimer <= 0)) {
+        this.emotedEntities.delete(ent);
+      }
+    }
+  }
+
+  renderScreenEffects(ctx, width, height) {
+    if (!this.questCompleteBanner) return;
+    const qb = this.questCompleteBanner;
+    if (qb.dirty) {
+      clearFrame(qb.frame);
+      qb.fx.draw(qb.frame);
+      composite(qb.frame, qb.imgData.data, null, 1.15);
+      qb.cctx.putImageData(qb.imgData, 0, 0);
+      qb.dirty = false;
+    }
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    const scale = Math.min(2.4, Math.max(1.8, width / 520));
+    const cx = Math.round(width * 0.5);
+    const cy = Math.max(96, Math.round(height * 0.21));
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    ctx.drawImage(qb.canvas, -qb.ox, -qb.oy, qb.w, qb.h);
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
   }
 
   renderFloor(ctx, camera) {
+    this.spritePlayer.render(ctx, camera, 'floor');
     if (this.slitherTrails.length === 0) return;
     const prevSmooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
@@ -778,8 +1585,8 @@ export class VFXManager {
       const prog = 1 - wr.life / wr.maxLife;
       const curR = 4 + prog * wr.maxRadius;
       ctx.save();
-      ctx.globalAlpha = Math.max(0, wr.life / wr.maxLife) * 0.72;
-      ctx.fillStyle = '#bae6fd';
+      ctx.globalAlpha = Math.max(0, wr.life / wr.maxLife) * 0.78;
+      ctx.fillStyle = wr.color || '#bae6fd';
       const steps = 16;
       for (let s = 0; s < steps; s++) {
         const a = (s / steps) * Math.PI * 2;
@@ -863,6 +1670,11 @@ export class VFXManager {
       ctx.fillText(ft.text, tx, ty);
     }
     ctx.restore();
+
+    this.spritePlayer.render(ctx, camera, 'air');
+    for (const ent of this.emotedEntities) {
+      renderEntityEmote(ctx, ent, camera);
+    }
 
     ctx.imageSmoothingEnabled = prevSmooth;
   }

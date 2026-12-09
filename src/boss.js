@@ -22,6 +22,7 @@ export class StatueOfGodBoss {
     this.phaseIndex = 0;
 
     this.phaseTimer = 0;
+    this.phase3EscapePaused = false;
     this.criticalDialogueTriggered = false;
     this.scriptedTriggered = false;
     this.scriptedChargeTimer = 0;
@@ -47,6 +48,7 @@ export class StatueOfGodBoss {
     this.finished = false;
     this.phaseIndex = 0;
     this.phaseTimer = 0;
+    this.phase3EscapePaused = false;
     this.criticalDialogueTriggered = false;
     this.scriptedTriggered = false;
     this.scriptedChargeTimer = 0;
@@ -62,17 +64,25 @@ export class StatueOfGodBoss {
     this.dungeon.statuesShaking = false;
 
     if (allyTeam) {
-      for (const a of allyTeam.allies) {
+      if (!allyTeam.redshirts || allyTeam.redshirts.length === 0) {
+        allyTeam.spawnDoubleDungeonRedshirts?.(this.dungeon.centerX, this.dungeon.centerY + 260);
+      }
+      for (const a of [...(allyTeam.allies || []), ...(allyTeam.redshirts || [])]) {
+        a.hidden = false;
         a.fallen = false;
         a.fled = false;
+        a.escaped = false;
+        a.injured = false;
         a.fleeTimer = 0;
       }
       allyTeam.setMode('flee');
     }
 
-    // Spawn 8 Living Guardian Statue bodies directly off their pedestals
+    // Spawn 8 Living Guardian Statue bodies directly off their pedestals with wide spread
     this.guardians = this.dungeon.subStatues.map((st, idx) => {
       vfx?.spawnPixelSparks(st.x, st.y, '#94a3b8', 14, 1.15);
+      const hunterAllyIdx = idx <= 1 ? 0 : idx <= 3 ? 1 : idx === 4 ? 2 : -1;
+      const coreAllyIdx = idx >= 5 ? idx - 5 : -1;
       return {
         id: st.id,
         x: st.x,
@@ -80,21 +90,22 @@ export class StatueOfGodBoss {
         radius: 26,
         drawHeight: st.drawHeight || 148,
         facing: st.x > this.dungeon.centerX ? -1 : 1,
-        hunterAllyIdx: idx === 2 ? 0 : idx === 3 ? 1 : idx === 7 ? 2 : -1,
+        hunterAllyIdx,
+        coreAllyIdx,
         state: 'chase', // 'chase' | 'windup' | 'strike' | 'recover'
         stateTimer: 0,
         stateMaxTimer: 0,
-        cooldown: 0.45 + (idx % 3) * 0.45,
+        cooldown: 0.4 + (idx % 4) * 0.38,
         walkTime: idx * 0.7,
         prevStepCycle: 0,
         attackKind: idx % 2 === 0 ? 'fan' : 'circle',
-        flankAngle: ((idx % 4) - 1.5) * 0.55,
+        flankAngle: ((idx / 7) - 0.5) * 2.25,
         aimAngle: 0,
         lungeX: 0,
         lungeY: 0,
         strikeImpactFired: false,
         isMoving: true,
-        targetType: 'player',
+        targetType: 'redshirt',
       };
     });
   }
@@ -169,32 +180,42 @@ export class StatueOfGodBoss {
       }
     }
 
-    // Update Living Guardian Statues (heavy stomping pursuit; encirclement in Phase 3)
+    // Update Living Guardian Statues (anti-clumping pursuit of NPCs in Phase 1-2; altar encirclement in Phase 3)
     if (!this.scriptedTriggered) {
-      const chaseSpeed = this.phaseIndex === 0 ? 152 : this.phaseIndex === 1 ? 182 : 168;
-      const windupDur = 0.45;
+      const chaseSpeed = this.phaseIndex === 0 ? 156 : this.phaseIndex === 1 ? 186 : 145;
+      const windupDur = 0.42;
       const allies = allyTeam?.allies || [];
-      let activeWindupsOnPlayer = this.guardians.filter(
-        (g) => g.state === 'windup' && g.targetType === 'player'
-      ).length;
+      const redshirts = (allyTeam?.redshirts || []).filter((r) => !r.hidden);
+      const standingReds = redshirts.filter((r) => !r.fallen);
+      const standingCores = allies.filter((a) => !a.fallen && !a.fled);
+      let activeWindups = this.guardians.filter((g) => g.state === 'windup').length;
+      const extraFatigueAt = {
+        raid_hunter_1: 1.0,
+        raid_hunter_2: 3.6,
+        raid_hunter_3: 6.4,
+      };
 
       for (let gi = 0; gi < this.guardians.length; gi++) {
         const g = this.guardians[gi];
         if (g.cooldown > 0) g.cooldown = Math.max(0, g.cooldown - dt);
 
-        if (this.phaseIndex === 2 && this.standingBoss.active) {
-          // Coordinated Phase 3 encirclement closing in around Jin-Woo alongside the standing Boss
-          const ringRadius = Math.max(125, 270 - this.phaseTimer * 22);
-          const ang = (gi / this.guardians.length) * Math.PI * 2 + this.phaseTimer * 0.25;
-          const tx = player.x + Math.cos(ang) * ringRadius;
-          const ty = player.y + Math.sin(ang) * ringRadius;
+        if (this.phaseIndex === 2 && (this.standingBoss.active || this.phase3EscapePaused)) {
+          // Coordinated Phase 3 encirclement around Altar / Jin-Woo without clumping
+          const focusCenter = this.phase3EscapePaused ? this.dungeon.altarCenter : player;
+          const ringRadius = this.phase3EscapePaused
+            ? 250
+            : Math.max(125, 270 - this.phaseTimer * 22);
+          const ang = (gi / this.guardians.length) * Math.PI * 2 + (this.phase3EscapePaused ? 0 : this.phaseTimer * 0.25);
+          const tx = focusCenter.x + Math.cos(ang) * ringRadius;
+          const ty = focusCenter.y + Math.sin(ang) * ringRadius;
           const dx = tx - g.x;
           const dy = ty - g.y;
           const dist = Math.hypot(dx, dy);
-          if (Math.abs(player.x - g.x) > 4) g.facing = player.x >= g.x ? 1 : -1;
+          if (Math.abs(focusCenter.x - g.x) > 4) g.facing = focusCenter.x >= g.x ? 1 : -1;
           if (dist > 14) {
-            g.x += (dx / dist) * chaseSpeed * dt;
-            g.y += (dy / dist) * chaseSpeed * dt;
+            const p3Speed = this.phase3EscapePaused ? 115 : chaseSpeed;
+            g.x += (dx / dist) * p3Speed * dt;
+            g.y += (dy / dist) * p3Speed * dt;
             g.walkTime += dt;
             g.isMoving = true;
             this._emitGuardianFootstep(g, callbacks, vfx);
@@ -204,17 +225,24 @@ export class StatueOfGodBoss {
           continue;
         }
 
-        let targetEntity = player;
-        let targetType = 'player';
-        if (g.hunterAllyIdx >= 0 && allies[g.hunterAllyIdx] && !allies[g.hunterAllyIdx].fallen) {
-          targetEntity = allies[g.hunterAllyIdx];
-          targetType = 'ally';
+        // Phase 1-2 Target Priority: Chase ONLY NPCs (extra hunters first, then pressure core 3 heroes), NEVER chase Jin-Woo!
+        let targetEntity = null;
+        let targetType = 'redshirt';
+        if (g.hunterAllyIdx >= 0 && redshirts[g.hunterAllyIdx] && !redshirts[g.hunterAllyIdx].fallen) {
+          targetEntity = redshirts[g.hunterAllyIdx];
+          targetType = 'redshirt';
+        } else if (g.coreAllyIdx >= 0 && allies[g.coreAllyIdx] && !allies[g.coreAllyIdx].fallen) {
+          targetEntity = allies[g.coreAllyIdx];
+          targetType = 'core_ally';
+        } else if (standingReds.length > 0) {
+          targetEntity = standingReds[gi % standingReds.length];
+          targetType = 'redshirt';
+        } else if (standingCores.length > 0) {
+          targetEntity = standingCores[gi % standingCores.length];
+          targetType = 'core_ally';
         } else {
-          const standingAlly = allies.find((a) => !a.fallen);
-          if (standingAlly && g.hunterAllyIdx >= 0) {
-            targetEntity = standingAlly;
-            targetType = 'ally';
-          }
+          targetEntity = player;
+          targetType = 'player';
         }
         g.targetType = targetType;
 
@@ -224,63 +252,63 @@ export class StatueOfGodBoss {
           const dist = Math.hypot(dx, dy);
           if (Math.abs(dx) > 3) g.facing = dx >= 0 ? 1 : -1;
 
-          const triggerRange = targetType === 'ally' ? 68 : 114;
-          if (
-            dist <= triggerRange &&
-            g.cooldown <= 0 &&
-            (targetType === 'ally' || activeWindupsOnPlayer < 2)
-          ) {
+          const triggerRange = 80;
+          if (dist <= triggerRange && g.cooldown <= 0 && activeWindups < 3) {
             g.state = 'windup';
-            g.stateMaxTimer = targetType === 'ally' ? 0.32 : windupDur;
-            g.stateTimer = g.stateMaxTimer;
+            g.stateMaxTimer = windupDur;
+            g.stateTimer = windupDur;
             g.aimAngle = Math.atan2(dy, dx);
             g.isMoving = false;
             g.lungeX = 0;
             g.lungeY = 0;
+            activeWindups += 1;
 
-            if (targetType === 'player') {
-              activeWindupsOnPlayer += 1;
-              this.hazards.push(
-                g.attackKind === 'fan'
-                  ? {
-                      kind: 'fan',
-                      x: g.x,
-                      y: g.y,
-                      r: 128,
-                      angle: g.aimAngle,
-                      spread: Math.PI * 0.52,
-                      warnTimer: g.stateTimer,
-                      warnMax: g.stateTimer,
-                      activeTimer: 0.22,
-                      damage: 24 + Math.floor(Math.random() * 5),
-                      hitApplied: false,
-                    }
-                  : {
-                      kind: 'circle',
-                      x: g.x + Math.cos(g.aimAngle) * 42,
-                      y: g.y + Math.sin(g.aimAngle) * 42,
-                      r: 92,
-                      warnTimer: g.stateTimer,
-                      warnMax: g.stateTimer,
-                      activeTimer: 0.22,
-                      damage: 26 + Math.floor(Math.random() * 5),
-                      hitApplied: false,
-                    }
-              );
-            }
-          } else if (dist > 32) {
+            this.hazards.push(
+              g.attackKind === 'fan'
+                ? {
+                    kind: 'fan',
+                    x: g.x,
+                    y: g.y,
+                    r: 112,
+                    angle: g.aimAngle,
+                    spread: Math.PI * 0.48,
+                    warnTimer: g.stateTimer,
+                    warnMax: g.stateTimer,
+                    activeTimer: 0.22,
+                    damage: 18 + Math.floor(Math.random() * 4),
+                    hitApplied: false,
+                  }
+                : {
+                    kind: 'circle',
+                    x: g.x + Math.cos(g.aimAngle) * 42,
+                    y: g.y + Math.sin(g.aimAngle) * 42,
+                    r: 82,
+                    warnTimer: g.stateTimer,
+                    warnMax: g.stateTimer,
+                    activeTimer: 0.22,
+                    damage: 18 + Math.floor(Math.random() * 4),
+                    hitApplied: false,
+                  }
+            );
+          } else if (dist > 34) {
             let steerX = dx;
             let steerY = dy;
-            // Spread out to flanked slots near Jin-Woo to avoid stacking onto a single tile
-            if (targetType === 'player' && dist < 185 && dist > triggerRange) {
-              const angFromPlayer = Math.atan2(g.y - targetEntity.y, g.x - targetEntity.x);
-              const flankTx = targetEntity.x + Math.cos(angFromPlayer + g.flankAngle) * 78;
-              const flankTy = targetEntity.y + Math.sin(angFromPlayer + g.flankAngle) * 78;
+            // Spread guardians out around the target in distinct arcs so they never clump into one ball
+            if (dist < 220 && dist > triggerRange) {
+              const angFromTarget = Math.atan2(g.y - targetEntity.y, g.x - targetEntity.x);
+              const flankTx = targetEntity.x + Math.cos(angFromTarget + g.flankAngle) * 72;
+              const flankTy = targetEntity.y + Math.sin(angFromTarget + g.flankAngle) * 72;
               steerX = flankTx - g.x;
               steerY = flankTy - g.y;
             }
             const steerDist = Math.hypot(steerX, steerY) || 1;
-            const speed = targetType === 'ally' ? chaseSpeed * 1.48 : chaseSpeed;
+            let speed = chaseSpeed;
+            if (targetType === 'redshirt' && this.phaseIndex === 1) {
+              const fatAt = extraFatigueAt[targetEntity.id] ?? 3.5;
+              speed = this.phaseTimer >= fatAt ? chaseSpeed * 1.45 : chaseSpeed * 1.05;
+            } else if (targetType === 'core_ally') {
+              speed = chaseSpeed * 0.92;
+            }
             g.x += (steerX / steerDist) * speed * dt;
             g.y += (steerY / steerDist) * speed * dt;
             g.walkTime += dt;
@@ -316,9 +344,20 @@ export class StatueOfGodBoss {
             g.strikeImpactFired = true;
             const ix = g.x + Math.cos(g.aimAngle) * 68;
             const iy = g.y + Math.sin(g.aimAngle) * 68;
-            if (targetType === 'ally' && !targetEntity.fallen) {
-              allyTeam?.strikeAllyDown(targetEntity, vfx);
-              callbacks.onGuardianSlashImpact?.(targetEntity.x, targetEntity.y);
+            if (targetType === 'redshirt' && !targetEntity.fallen) {
+              const fatAt = extraFatigueAt[targetEntity.id] ?? 3.5;
+              if (this.phaseIndex === 1 && this.phaseTimer >= fatAt && Math.hypot(targetEntity.x - g.x, targetEntity.y - g.y) <= 130) {
+                allyTeam?.strikeAllyDown(targetEntity, vfx);
+                callbacks.onGuardianSlashImpact?.(targetEntity.x, targetEntity.y);
+              } else {
+                vfx?.spawnPixelSparks(ix, iy, '#94a3b8', 8, 1.0);
+                callbacks.onGuardianSlashImpact?.(ix, iy);
+              }
+            } else if (targetType === 'core_ally') {
+              if (this.phaseIndex === 1 && targetEntity.role === 'leader' && !targetEntity.injured && this.phaseTimer >= 3.0) {
+                allyTeam?.triggerSongInjury(vfx);
+              }
+              callbacks.onGuardianSlashImpact?.(ix, iy);
             } else if (targetType === 'player') {
               callbacks.onGuardianSlashImpact?.(ix, iy);
             }
@@ -340,14 +379,14 @@ export class StatueOfGodBoss {
             g.lungeX = 0;
             g.lungeY = 0;
             g.state = 'chase';
-            g.cooldown = this.phaseIndex === 0 ? 1.05 : 0.78;
+            g.cooldown = this.phaseIndex === 0 ? 0.95 : 0.72;
           }
         }
       }
 
-      // 2-pass anti-clumping separation between guardians (minSep = 84px)
-      const minSep = 84;
-      for (let pass = 0; pass < 2; pass++) {
+      // 3-pass anti-clumping separation between guardians (minSep = 118px)
+      const minSep = 118;
+      for (let pass = 0; pass < 3; pass++) {
         for (let i = 0; i < this.guardians.length; i++) {
           for (let j = i + 1; j < this.guardians.length; j++) {
             const a = this.guardians[i];
@@ -379,8 +418,9 @@ export class StatueOfGodBoss {
         }
       }
 
-      // Clamp guardians above closed stone door
+      // Clamp guardians inside hall boundaries and clear of closed stone door
       for (const g of this.guardians) {
+        this.dungeon.resolveCollision(g);
         g.x = Math.max(170, Math.min(this.dungeon.width - 170, g.x));
         g.y = Math.max(410, Math.min(this.dungeon.doorColliderTopY - 26, g.y));
       }
@@ -433,29 +473,40 @@ export class StatueOfGodBoss {
       return;
     }
 
-    if (this.phaseIndex === 0 && this.phaseTimer >= 10.0) {
+    if (this.phaseIndex === 0 && this.phaseTimer >= 6.5) {
       callbacks.onObjectiveComplete?.('obj_survive_beam');
       this.phaseIndex = 1;
       this.phaseTimer = 0;
-    } else if (this.phaseIndex === 1 && this.phaseTimer >= 12.0) {
-      callbacks.onObjectiveComplete?.('obj_survive_statues');
-      this.phaseIndex = 2;
-      this.phaseTimer = 0;
-      this.hazards = [];
-      this.dungeon.bossDepartedThrone = true;
-      this.standingBoss = {
-        active: true,
-        x: this.dungeon.statueOfGodPos.x,
-        y: this.dungeon.statueOfGodPos.y + 18,
-        drawHeight: 335,
-        scaleY: 0.75,
-        riseTimer: 0,
-        stepTimer: 0.55,
-        walkTime: 0,
-        state: 'rising',
-      };
-      callbacks.onBossStandUp?.(this.standingBoss.x, this.standingBoss.y);
-    } else if (this.phaseIndex === 2 && !this.scriptedTriggered) {
+    } else if (this.phaseIndex === 1) {
+      const redshirts = (allyTeam?.redshirts || []).filter((r) => !r.hidden);
+      if (this.phaseTimer >= 10.2) {
+        for (const r of redshirts) {
+          if (!r.fallen) {
+            allyTeam?.strikeAllyDown(r, vfx);
+            callbacks.onGuardianSlashImpact?.(r.x, r.y);
+          }
+        }
+      }
+      const allExtrasFallen = redshirts.length === 0 || redshirts.every((r) => r.fallen);
+      if ((allExtrasFallen && this.phaseTimer >= 8.2) || this.phaseTimer >= 11.2) {
+        callbacks.onObjectiveComplete?.('obj_survive_statues');
+        this.phaseIndex = 2;
+        this.phaseTimer = 0;
+        this.hazards = [];
+        for (const g of this.guardians) {
+          g.state = 'chase';
+          g.stateTimer = 0;
+          g.lungeX = 0;
+          g.lungeY = 0;
+        }
+        if (callbacks.onPhase3AltarEscapeStart) {
+          this.phase3EscapePaused = true;
+          callbacks.onPhase3AltarEscapeStart();
+        } else {
+          this.resumePhase3FinalStand(callbacks);
+        }
+      }
+    } else if (this.phaseIndex === 2 && !this.phase3EscapePaused && !this.scriptedTriggered) {
       const distBoss = this.standingBoss.active
         ? Math.hypot(player.x - this.standingBoss.x, player.y - this.standingBoss.y)
         : 9999;
@@ -482,6 +533,27 @@ export class StatueOfGodBoss {
         ];
       }
     }
+  }
+
+  resumePhase3FinalStand(callbacks = {}) {
+    if (!this.active) return;
+    this.phase3EscapePaused = false;
+    this.phaseIndex = 2;
+    this.phaseTimer = 0;
+    this.hazards = [];
+    this.dungeon.bossDepartedThrone = true;
+    this.standingBoss = {
+      active: true,
+      x: this.dungeon.statueOfGodPos.x,
+      y: this.dungeon.statueOfGodPos.y + 18,
+      drawHeight: 335,
+      scaleY: 0.75,
+      riseTimer: 0,
+      stepTimer: 0.55,
+      walkTime: 0,
+      state: 'rising',
+    };
+    callbacks.onBossStandUp?.(this.standingBoss.x, this.standingBoss.y);
   }
 
   _emitGuardianFootstep(g, callbacks, vfx) {
@@ -1191,6 +1263,7 @@ export class KasakaBoss {
           vfx?.spawnPixelExplosion(seg.x, seg.y - 10, isHead ? 96 : 48, '#38bdf8', '#a855f7');
           vfx?.spawnPixelSparks(seg.x, seg.y - 10, '#c084fc', isHead ? 26 : 10, isHead ? 1.55 : 1.05);
           if (isHead) {
+            vfx?.playFx('dark_explosion', seg.x, seg.y - 12, { scale: 1.7 });
             vfx?.spawnPixelShockwave(seg.x, seg.y, 195, '#38bdf8', '#a855f7');
           }
           callbacks.onShake?.(isHead ? 19 : 5.5, isHead ? 0.5 : 0.14);
@@ -1247,13 +1320,17 @@ export class KasakaBoss {
         }
       }
       if (hitPlayer || pr.life <= 0) {
+        const px = Math.max(316, Math.min(1060, pr.x));
+        const py = Math.max(296, Math.min(638, pr.y));
         this.poisonPools.push({
-          x: Math.max(316, Math.min(1060, pr.x)),
-          y: Math.max(296, Math.min(638, pr.y)),
+          x: px,
+          y: py,
           r: 46,
           life: 3.5,
           maxLife: 3.5,
         });
+        vfx?.playFx('acid_splash', px, py - 4, { scale: 1.05 });
+        vfx?.playFx('toxic_puddle', px, py, { scale: 0.9, duration: 3.5, layer: 'floor' });
         vfx?.spawnPixelSparks(pr.x, pr.y, '#84cc16', 8, 0.9);
         this.projectiles.splice(i, 1);
       }
@@ -1464,6 +1541,7 @@ export class KasakaBoss {
             life: 1.5,
           });
         }
+        vfx?.playFx('acid_splash', mouthX, mouthY, { angle: this.aimAngle, scale: 1.15 });
         vfx?.spawnPixelSparks(mouthX, mouthY, '#a855f7', 12, 1.15);
         this.mouthOpenTimer = 0.28;
         this.state = 'slither';
@@ -1490,6 +1568,8 @@ export class KasakaBoss {
         this.state = 'slam_strike';
         this.stateMaxTimer = 0.34;
         this.stateTimer = 0.34;
+        vfx?.playFx('ground_pound', head.x, head.y + 8, { scale: 1.55 });
+        vfx?.playFx('ground_slam', head.x, head.y + 8, { scale: 1.45, layer: 'floor' });
         vfx?.spawnTailWhipArc(head.x, head.y, this.headAngle - 0.5, 192);
         vfx?.spawnPixelShockwave(head.x, head.y, 198, '#38bdf8', '#a855f7');
         vfx?.spawnGravityDebris(head.x, head.y, ['#64748b', '#94a3b8', '#38bdf8', '#bae6fd'], 26);
@@ -1745,6 +1825,1178 @@ export class KasakaBoss {
             this._drawSegmentSprite(ctx, sx, sy, key, sg.angle, sg.scale, flashOn, i === 0 ? eyeGlow : 0);
           }
 
+          ctx.imageSmoothingEnabled = prevSmooth;
+        },
+      },
+    ];
+  }
+}
+
+/**
+ * Chapter 4 Boss — Giant Venom Spider (boss_giant_spider) using 3 bottom-center
+ * synchronized pixel sprites (spider_boss_idle, spider_boss_slam, spider_boss_spit),
+ * parabolic Leap Crush with ground shadow separation, Twin Foreleg Cleave,
+ * Sticky Web Slow (3 web + 3 acid bolts -> toxic puddles), and <55% HP Summon.
+ */
+const SPIDER_BOSS_URLS = {
+  idle: './assets/sprites/spider_boss_idle.png?v=4',
+  slam: './assets/sprites/spider_boss_slam.png?v=4',
+  spit: './assets/sprites/spider_boss_spit.png?v=4',
+};
+let spiderBossCache = null;
+
+function getSpiderBossSprites() {
+  if (spiderBossCache) return spiderBossCache;
+  spiderBossCache = {};
+  for (const [k, url] of Object.entries(SPIDER_BOSS_URLS)) {
+    const img = new Image();
+    img.src = url;
+    spiderBossCache[k] = img;
+  }
+  return spiderBossCache;
+}
+
+export class SpiderBoss {
+  constructor(bossData, dungeonMap) {
+    this.data = bossData;
+    this.dungeon = dungeonMap;
+    this.name = bossData?.name_vi || 'Kẻ Canh Giữ Hang Tinh Thể — Nhện Độc Khổng Lồ';
+    this.rank = bossData?.rank || 'C';
+    this.maxHp = bossData?.stats?.hp ?? 1250;
+    this.hp = this.maxHp;
+    this.prevHp = this.maxHp;
+    this.damage = bossData?.stats?.attack ?? 28;
+    this.expReward = bossData?.rewards?.exp ?? 550;
+
+    this.x = dungeonMap?.bossSpawnPoint?.x ?? 688;
+    this.y = dungeonMap?.bossSpawnPoint?.y ?? 315;
+    this.radius = 68;
+    this.drawHeight = 204; // ~3.8x Jin-Woo
+    this.moveSpeed = 122;
+    this.facing = 1;
+
+    this.active = false;
+    this.sleeping = true;
+    this.defeated = false;
+    this.dissolving = false;
+    this.dissolveTimer = 0;
+
+    this.state = 'sleep'; // 'sleep' | 'chase' | 'leap_windup' | 'leap_air' | 'cleave_windup' | 'cleave_dash' | 'spit_windup' | 'recover'
+    this.stateTimer = 0;
+    this.attackCd = 1.1;
+    this.attackIndex = 0;
+    this.summonedWave = false;
+
+    this.heightOffset = 0;
+    this.leapStart = { x: this.x, y: this.y };
+    this.leapTarget = { x: this.x, y: this.y };
+    this.leapDuration = 0.72;
+    this.leapElapsed = 0;
+
+    this.cleaveChain = 0;
+    this.cleaveAngle = 0;
+    this.cleaveHit = false;
+
+    this.crawlTime = 0;
+    this.dustCd = 0;
+    this.hitFlash = 0;
+    this.paralyzeTimer = 0;
+    this.bleedTimer = 0;
+    this.bleedDps = 0;
+    this.bleedTickCd = 0;
+
+    this.projectiles = [];
+    this.acidPools = [];
+    this.afterimages = [];
+  }
+
+  reset(map = this.dungeon) {
+    if (map) this.dungeon = map;
+    this.x = this.dungeon?.bossSpawnPoint?.x ?? 688;
+    this.y = this.dungeon?.bossSpawnPoint?.y ?? 315;
+    this.hp = this.maxHp;
+    this.prevHp = this.maxHp;
+    this.active = false;
+    this.sleeping = true;
+    this.defeated = false;
+    this.dissolving = false;
+    this.dissolveTimer = 0;
+    this.state = 'sleep';
+    this.stateTimer = 0;
+    this.attackCd = 1.1;
+    this.attackIndex = 0;
+    this.summonedWave = false;
+    this.heightOffset = 0;
+    this.hitFlash = 0;
+    this.paralyzeTimer = 0;
+    this.bleedTimer = 0;
+    this.projectiles = [];
+    this.acidPools = [];
+    this.afterimages = [];
+  }
+
+  awaken() {
+    this.sleeping = false;
+    this.active = true;
+    this.defeated = false;
+    this.state = 'chase';
+    this.attackCd = 0.85;
+  }
+
+  getPhaseLabel() {
+    if (this.hp < this.maxHp * 0.55) {
+      return 'Giai đoạn 2: Cuồng Nộ Hang Tinh Thể (Triệu hồi Nhện Con)';
+    }
+    return 'Giai đoạn 1: Quái Vật Canh Giữ Hang Tinh Thể';
+  }
+
+  update(dt, player, activeMap, vfx, sceneManager, callbacks = {}) {
+    if (activeMap) this.dungeon = activeMap;
+    if (!this.active && !this.sleeping) return;
+
+    if (this.hp < this.prevHp) {
+      this.hitFlash = 0.14;
+      this.prevHp = this.hp;
+    }
+    if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
+    if (this.paralyzeTimer > 0) {
+      this.paralyzeTimer = Math.max(0, this.paralyzeTimer - dt);
+      if (Math.random() < 0.25) {
+        vfx?.spawnPixelSparks(this.x + (Math.random() - 0.5) * 80, this.y - 40, '#5eead4', 2, 0.6);
+      }
+    }
+    if (this.bleedTimer > 0 && this.hp > 0) {
+      this.bleedTimer = Math.max(0, this.bleedTimer - dt);
+      this.bleedTickCd -= dt;
+      if (this.bleedTickCd <= 0) {
+        this.bleedTickCd = 0.6;
+        const bleedDmg = Math.max(2, Math.round((this.bleedDps || 8) * 0.6));
+        this.hp = Math.max(0, this.hp - bleedDmg);
+        vfx?.spawnVenomHitParticles(this.x, this.y - 36, 5);
+        vfx?.spawnFloatingText(this.x, this.y - 95, `-${bleedDmg} Độc`, '#2dd4bf', 13);
+      }
+    }
+
+    // Update projectiles (webs & acid)
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.life -= dt;
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+
+      if (Math.hypot(player.x - pr.x, player.y - pr.y) <= player.radius + 16) {
+        if (pr.kind === 'web') {
+          player.applyWebSlow?.(1.5);
+          vfx?.spawnFloatingText(player.x, player.y - 36, 'TRÓI TƠ (-65% Tốc) [Space]', '#f8fafc', 13);
+          vfx?.spawnPixelSparks(player.x, player.y, '#e2e8f0', 8, 0.8);
+          if (player.takeDamage(10, 0, false)) {
+            callbacks.onPlayerHit?.(this);
+          }
+        } else {
+          vfx?.playFx('acid_splash', pr.x, pr.y, { scale: 0.9 });
+          this._spawnAcidPool(pr.x, pr.y, vfx);
+          if (player.takeDamage(18, 0, false)) {
+            vfx?.spawnFloatingText(player.x, player.y - 30, '-18 Axit', '#4ade80');
+            callbacks.onPlayerHit?.(this);
+          }
+        }
+        this.projectiles.splice(i, 1);
+      } else if (pr.life <= 0) {
+        if (pr.kind === 'acid') {
+          vfx?.playFx('acid_splash', pr.x, pr.y, { scale: 0.78 });
+          this._spawnAcidPool(pr.x, pr.y, vfx);
+        }
+        this.projectiles.splice(i, 1);
+      }
+    }
+
+    // Update bubbling toxic puddles
+    for (let i = this.acidPools.length - 1; i >= 0; i--) {
+      const pool = this.acidPools[i];
+      pool.life -= dt;
+      pool.tickCd -= dt;
+      if (pool.tickCd <= 0 && Math.hypot(player.x - pool.x, player.y - pool.y) <= pool.radius) {
+        pool.tickCd = 0.55;
+        if (player.takeDamage(9, 0, false)) {
+          vfx?.spawnFloatingText(player.x, player.y - 28, '-9 Độc', '#4ade80', 12);
+          callbacks.onPlayerHit?.(this);
+        }
+      }
+      if (pool.life <= 0) this.acidPools.splice(i, 1);
+    }
+
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      this.afterimages[i].alpha -= dt * 3.5;
+      if (this.afterimages[i].alpha <= 0) this.afterimages.splice(i, 1);
+    }
+
+    if (this.sleeping) return;
+
+    // Handle defeat dissolve
+    if (this.hp <= 0 && !this.dissolving && !this.defeated) {
+      this.dissolving = true;
+      this.dissolveTimer = 1.15;
+      this.projectiles = [];
+      this.acidPools = [];
+      vfx?.playFx('dark_explosion', this.x, this.y - 24, { scale: 1.5 });
+      vfx?.playFx('plasma_explosion', this.x, this.y - 28, { scale: 1.35 });
+      sceneManager?.triggerShake?.(16, 0.65);
+      vfx?.spawnGravityDebris(this.x, this.y - 30, ['#a855f7', '#38bdf8', '#e0f2fe', '#c084fc'], 28);
+      return;
+    }
+
+    if (this.dissolving) {
+      this.dissolveTimer -= dt;
+      if (this.dissolveTimer <= 0) {
+        this.dissolving = false;
+        this.defeated = true;
+        this.active = false;
+        callbacks.onDeath?.(this);
+      }
+      return;
+    }
+
+    if (!player) return;
+
+    // Phase 2 (< 55% HP): Summon Spiderlings once
+    if (!this.summonedWave && this.hp <= this.maxHp * 0.55) {
+      this.summonedWave = true;
+      vfx?.spawnFloatingText(this.x, this.y - 125, 'TRIỆU HỒI ĐÀN NHỆN!', '#c084fc', 16);
+      vfx?.playFx('plasma_explosion', this.x, this.y - 30, { scale: 1.0 });
+      callbacks.onSummonSpiders?.(this);
+    }
+
+    if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt);
+    const dx = player.x - this.x;
+    const dy = player.y - this.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (this.state === 'chase') {
+      if (Math.abs(dx) > 6) this.facing = dx >= 0 ? 1 : -1;
+
+      if (this.attackCd <= 0) {
+        const moveChoice = this.attackIndex % 3;
+        this.attackIndex += 1;
+        if (moveChoice === 0) {
+          // Skill 1: Parabolic Leap Crush
+          this.state = 'leap_windup';
+          this.stateTimer = 0.62;
+          this.leapStart = { x: this.x, y: this.y };
+          this.leapTarget = { x: player.x, y: player.y };
+          // Clamp leap target softly within arena bounds
+          this.leapTarget.x = Math.max(295, Math.min(1080, this.leapTarget.x));
+          this.leapTarget.y = Math.max(185, Math.min(495, this.leapTarget.y));
+        } else if (moveChoice === 1) {
+          // Skill 2: Twin Foreleg Cleave
+          this.state = 'cleave_windup';
+          this.stateTimer = 0.48;
+          this.cleaveChain = 2;
+          this.cleaveAngle = Math.atan2(dy, dx);
+          this.cleaveHit = false;
+        } else {
+          // Skill 3: Web + Acid Volley
+          this.state = 'spit_windup';
+          this.stateTimer = 0.55;
+        }
+        return;
+      }
+
+      const mul = this.paralyzeTimer > 0 ? 0.45 : 1;
+      if (dist > 72) {
+        this.x += (dx / (dist || 1)) * this.moveSpeed * mul * dt;
+        activeMap?.resolveCollision?.(this);
+        this.y += (dy / (dist || 1)) * this.moveSpeed * mul * dt;
+        activeMap?.resolveCollision?.(this);
+        this.crawlTime += dt;
+        this.dustCd -= dt;
+        if (this.dustCd <= 0) {
+          this.dustCd = 0.16;
+          vfx?.spawnGravityDebris(this.x + (Math.random() - 0.5) * 60, this.y + 4, ['#475569', '#64748b'], 3);
+        }
+      }
+    } else if (this.state === 'leap_windup') {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        this.state = 'leap_air';
+        this.leapElapsed = 0;
+        this.leapDuration = 0.68;
+      }
+    } else if (this.state === 'leap_air') {
+      this.leapElapsed += dt;
+      const t = Math.min(1, this.leapElapsed / this.leapDuration);
+      this.x = this.leapStart.x + (this.leapTarget.x - this.leapStart.x) * t;
+      this.y = this.leapStart.y + (this.leapTarget.y - this.leapStart.y) * t;
+      this.heightOffset = Math.sin(t * Math.PI) * 165;
+      if (t >= 1) {
+        this.heightOffset = 0;
+        activeMap?.resolveCollision?.(this);
+        vfx?.playFx('ground_slam', this.x, this.y + 8, { scale: 1.55 });
+        vfx?.spawnPixelShockwave(this.x, this.y + 4, 145, '#a855f7', '#38bdf8');
+        sceneManager?.triggerShake?.(15, 0.42);
+        if (Math.hypot(player.x - this.x, player.y - this.y) <= 135) {
+          if (player.takeDamage(Math.round(this.damage * 1.15), 0, false)) {
+            vfx?.spawnFloatingText(player.x, player.y - 34, `-${Math.round(this.damage * 1.15)} ĐẬP SÀN!`, '#ef4444', 16);
+            callbacks.onPlayerHit?.(this);
+          }
+        }
+        this.state = 'recover';
+        this.stateTimer = 0.65;
+        this.attackCd = 1.65;
+      }
+    } else if (this.state === 'cleave_windup') {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        this.state = 'cleave_dash';
+        this.stateTimer = 0.22;
+        this.cleaveHit = false;
+        this.cleaveAngle = Math.atan2(player.y - this.y, player.x - this.x);
+      }
+    } else if (this.state === 'cleave_dash') {
+      this.stateTimer -= dt;
+      const subDt = dt / 3;
+      for (let s = 0; s < 3; s++) {
+        this.x += Math.cos(this.cleaveAngle) * 520 * subDt;
+        activeMap?.resolveCollision?.(this);
+        this.y += Math.sin(this.cleaveAngle) * 520 * subDt;
+        activeMap?.resolveCollision?.(this);
+      }
+      this.afterimages.push({ x: this.x, y: this.y, facing: this.facing, alpha: 0.55 });
+      if (this.afterimages.length > 4) this.afterimages.shift();
+
+      if (!this.cleaveHit && Math.hypot(player.x - this.x, player.y - this.y) <= this.radius + player.radius + 32) {
+        this.cleaveHit = true;
+        vfx?.playFx('claw_swipe', player.x, player.y - 10, { angle: this.cleaveAngle, scale: 1.25 });
+        if (player.takeDamage(this.damage, 0, false)) {
+          vfx?.spawnFloatingText(player.x, player.y - 34, `-${this.damage} CÀO BỔ`, '#ef4444', 15);
+          callbacks.onPlayerHit?.(this);
+        }
+      }
+      if (this.stateTimer <= 0) {
+        this.cleaveChain -= 1;
+        if (this.cleaveChain > 0) {
+          this.state = 'cleave_windup';
+          this.stateTimer = 0.25;
+        } else {
+          this.state = 'recover';
+          this.stateTimer = 0.55;
+          this.attackCd = 1.5;
+        }
+      }
+    } else if (this.state === 'spit_windup') {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        const baseAng = Math.atan2(player.y - this.y, player.x - this.x);
+        const spreads = [-0.36, 0, 0.36];
+        for (const off of spreads) {
+          const wa = baseAng + off;
+          this.projectiles.push({
+            kind: 'web',
+            x: this.x,
+            y: this.y - 30,
+            vx: Math.cos(wa) * 340,
+            vy: Math.sin(wa) * 340,
+            life: 1.65,
+          });
+        }
+        for (const off of [-0.22, 0.08, 0.42]) {
+          const aa = baseAng + off;
+          this.projectiles.push({
+            kind: 'acid',
+            x: this.x,
+            y: this.y - 30,
+            vx: Math.cos(aa) * 280,
+            vy: Math.sin(aa) * 280,
+            life: 1.35,
+          });
+        }
+        vfx?.spawnVenomMist(this.x, this.y - 30, 10);
+        this.state = 'recover';
+        this.stateTimer = 0.6;
+        this.attackCd = 1.85;
+      }
+    } else if (this.state === 'recover') {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        this.state = 'chase';
+      }
+    }
+  }
+
+  _spawnAcidPool(x, y, vfx) {
+    if (this.acidPools.length > 6) this.acidPools.shift();
+    this.acidPools.push({ x, y, radius: 52, life: 4.0, tickCd: 0.25 });
+    vfx?.playFx('toxic_puddle', x, y, { scale: 0.9, duration: 3.8, layer: 'floor' });
+  }
+
+  renderFloorTelegraphs(ctx, camera) {
+    if ((!this.active && !this.sleeping) || this.hp <= 0) return;
+    ctx.save();
+    if (this.state === 'leap_windup' || this.state === 'leap_air') {
+      const tx = Math.round(this.leapTarget.x - camera.x);
+      const ty = Math.round(this.leapTarget.y - camera.y);
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.9)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 128, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (this.state === 'cleave_windup') {
+      const sx = Math.round(this.x - camera.x);
+      const sy = Math.round(this.y - camera.y);
+      ctx.translate(sx, sy);
+      ctx.rotate(this.cleaveAngle);
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+      ctx.fillRect(0, -40, 220, 80);
+      ctx.strokeStyle = '#fca5a5';
+      ctx.strokeRect(0, -40, 220, 80);
+    }
+    ctx.restore();
+  }
+
+  getYSortRenderables() {
+    if (!this.active && !this.sleeping) return [];
+    const sprites = getSpiderBossSprites();
+    return [
+      {
+        baseY: this.y + 18,
+        draw: (ctx, camera, time) => {
+          const prevSmooth = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+          const sx = Math.round(this.x - camera.x);
+          const sy = Math.round(this.y - camera.y);
+
+          // 1. Ground shadow separated dynamically by jump heightOffset
+          const heightScale = Math.max(0.45, 1 - this.heightOffset / 240);
+          ctx.fillStyle = `rgba(0, 0, 0, ${0.58 * heightScale})`;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + 10, Math.round(86 * heightScale), Math.round(28 * heightScale), 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          const poseKey =
+            this.state === 'leap_windup' ||
+            this.state === 'leap_air' ||
+            this.state === 'cleave_windup' ||
+            this.state === 'cleave_dash'
+              ? 'slam'
+              : this.state === 'spit_windup'
+                ? 'spit'
+                : 'idle';
+          const sprite = sprites[poseKey] || sprites.idle;
+
+          // Afterimages during twin cleave dash
+          if (sprites.slam && sprites.slam.complete && sprites.slam.naturalHeight > 0) {
+            const aspect = sprites.slam.naturalWidth / sprites.slam.naturalHeight;
+            const dh = this.drawHeight;
+            const dw = Math.round(dh * aspect);
+            for (const g of this.afterimages) {
+              ctx.save();
+              ctx.globalAlpha = g.alpha * 0.42;
+              ctx.drawImage(
+                sprites.slam,
+                Math.round(g.x - camera.x - dw / 2),
+                Math.round(g.y - camera.y - dh + 18),
+                dw,
+                dh
+              );
+              ctx.restore();
+            }
+          }
+
+          if (sprite && sprite.complete && sprite.naturalHeight > 0) {
+            const aspect = sprite.naturalWidth / sprite.naturalHeight;
+            const dh = this.drawHeight;
+            const dw = Math.round(dh * aspect);
+            let tilt = 0;
+            let squashX = 1;
+            let squashY = 1;
+            if (this.sleeping) {
+              squashY = 0.94 + Math.sin(time * 2.2) * 0.025;
+              squashX = 1.04 - Math.sin(time * 2.2) * 0.02;
+            } else if (this.state === 'chase') {
+              tilt = Math.sin(this.crawlTime * 15) * 0.07; // ~±4 deg
+              squashY = 1 + Math.sin(this.crawlTime * 15 * 2) * 0.03;
+              squashX = 1 / squashY;
+            } else if (this.state === 'leap_windup') {
+              squashY = 0.86;
+              squashX = 1.12;
+            }
+
+            ctx.save();
+            ctx.translate(sx, Math.round(sy + 18 - this.heightOffset));
+            ctx.rotate(tilt);
+            ctx.scale(squashX, squashY);
+            if (this.dissolving) ctx.globalAlpha = Math.max(0, this.dissolveTimer / 1.15);
+            else if (this.hitFlash > 0) ctx.globalAlpha = 0.58;
+            ctx.drawImage(sprite, -Math.round(dw / 2), -dh, dw, dh);
+            ctx.restore();
+          }
+
+          // Projectiles (white webs & green acid bolts)
+          for (const pr of this.projectiles) {
+            const px = Math.round(pr.x - camera.x);
+            const py = Math.round(pr.y - camera.y);
+            if (pr.kind === 'web') {
+              ctx.fillStyle = '#e2e8f0';
+              ctx.fillRect(px - 8, py - 3, 16, 6);
+              ctx.fillRect(px - 3, py - 8, 6, 16);
+            } else {
+              ctx.fillStyle = '#4ade80';
+              ctx.fillRect(px - 6, py - 6, 12, 12);
+              ctx.fillStyle = '#a855f7';
+              ctx.fillRect(px - 3, py - 3, 6, 6);
+            }
+          }
+
+          ctx.imageSmoothingEnabled = prevSmooth;
+        },
+      },
+    ];
+  }
+}
+
+/**
+ * Chapter 5 Boss — Cerberus, Gatekeeper of Hell [RANK S] (boss_cerberus):
+ * Uses assets/sprites/cerberus_boss.png?v=16 with 4 attacks & Phase 2 Rage (<50% HP):
+ *  1) Triple Fang Lunge (0.4s red telegraph -> fiery lunge + knockback; Phase 2 drops 3 burning fire pools).
+ *  2) Hellfire Breath (0.55s fan telegraph -> pixelfx fire/fire-breath cone + burning DoT).
+ *  3) Magma Stomp (0.5s circle telegraph -> pixelfx fire/fire-ring + ground_slam + knockback).
+ *  4) Phase 2: Rage (+100% Damage & Speed, blazing aura, faster cooldowns, burning trail).
+ */
+export class CerberusBoss {
+  constructor(bossData, dungeonMap) {
+    this.data = bossData;
+    this.map = dungeonMap;
+    this.name = bossData?.name_vi || bossData?.name || 'Cerberus — Người Gác Cổng Địa Ngục';
+    this.rank = bossData?.rank || 'S';
+    this.maxHp = bossData?.stats?.hp ?? 1500;
+    this.hp = this.maxHp;
+    this.baseAttack = bossData?.stats?.attack ?? 36;
+    this.baseSpeed = bossData?.stats?.move_speed ?? 148;
+
+    this.sprite = new Image();
+    this.spriteLoaded = false;
+    this.sprite.onload = () => {
+      this.spriteLoaded = true;
+    };
+    this.sprite.src = './assets/sprites/cerberus_boss.png?v=16';
+
+    this.radius = 58;
+    this.drawHeight = 188;
+    this.reset(dungeonMap);
+  }
+
+  reset(dungeonMap = this.map) {
+    this.map = dungeonMap || this.map;
+    this.x = Math.round(this.map.width * 0.50);
+    this.y = Math.round(this.map.height * 0.38);
+    this.hp = this.maxHp;
+    this.active = false;
+    this.isDead = false;
+    this.defeated = false;
+    this.rageTriggered = false;
+    this.facing = -1;
+    this.state = 'dormant'; // 'dormant' | 'leap_in' | 'chase' | 'lunge_windup' | 'lunge_dash' | 'breath_windup' | 'breath_active' | 'stomp_windup' | 'recover' | 'DEAD'
+    this.stateTimer = 0;
+    this.stateMax = 0;
+    this.attackCd = 0.9;
+    this.attackPattern = 0;
+    this.aimAngle = Math.PI * 0.5;
+    this.heightOffset = 0;
+    this.walkTime = 0;
+    this.hitFlash = 0;
+    this.statusTimer = 0;
+    this.bleedDps = 0;
+    this.bleedTick = 0;
+    this.breathTick = 0;
+    this.breathSecondPulseDone = false;
+    this.poolDropCd = 0;
+    this.rageAuraCd = 0;
+    this.lungeDir = { x: 0, y: 1 };
+    this.lungeHitDone = false;
+    this.afterimages = [];
+    this.firePools = [];
+    this.fireballs = [];
+    this.dissolving = false;
+    this.dissolveTimer = 0;
+  }
+
+  awaken() {
+    this.active = true;
+    this.isDead = false;
+    this.defeated = false;
+    this.state = 'leap_in';
+    this.stateMax = 0.45;
+    this.stateTimer = 0.45;
+    this.heightOffset = 105;
+  }
+
+  getPhaseLabel() {
+    return this.rageTriggered
+      ? 'Giai đoạn 2: Cuồng Nộ (+100% Sát thương & Tốc độ)'
+      : 'Giai đoạn 1: Người Gác Cổng Địa Ngục';
+  }
+
+  applyWeaponEffects(effects = []) {
+    if (!this.active || this.isDead || this.defeated || this.dissolving) return;
+    for (const ef of effects) {
+      if (ef.id === 'paralyze' && Math.random() < (ef.chance ?? 0.35)) {
+        this.statusTimer = Math.max(this.statusTimer, (ef.duration ?? 1.2) * 0.55);
+      } else if (ef.id === 'bleed') {
+        this.bleedDps = Math.max(this.bleedDps, ef.dps ?? 8);
+      }
+    }
+  }
+
+  _checkHealthThresholds(vfx = null, callbacks = {}) {
+    if (!this.rageTriggered && this.hp > 0 && this.hp <= this.maxHp * 0.5) {
+      this.rageTriggered = true;
+      vfx?.spawnFloatingText(this.x, this.y - 148, 'CUỒNG NỘ ĐỊA NGỤC!!', '#ef4444', 16);
+      vfx?.playFx('fire_tornado', this.x, this.y + 8, { scale: 1.38 });
+      vfx?.playFx('fire_ring', this.x, this.y + 8, { scale: 1.75 });
+      vfx?.spawnPixelSparks(this.x, this.y - 40, '#ef4444', 28, 1.45);
+      callbacks.onCameraShake?.(11, 0.32);
+    }
+
+    if (this.hp <= 0 && !this.isDead) {
+      this.hp = 0;
+      this.isDead = true;
+      this.state = 'DEAD';
+      this.stateTimer = 0;
+      this.stateMax = 0;
+      this.dissolving = true;
+      this.dissolveTimer = 0.95;
+      this.firePools = [];
+      this.afterimages = [];
+      this.fireballs = [];
+      this.bleedDps = 0;
+      vfx?.playFx('big_explosion', this.x, this.y - 40, { scale: 1.75 });
+      vfx?.playFx('fire_ring', this.x, this.y + 8, { scale: 1.85 });
+      vfx?.spawnPixelSparks(this.x, this.y - 40, '#fb923c', 36, 1.55);
+      callbacks.onCameraShake?.(15, 0.4);
+    }
+  }
+
+  takeDamage(amount, vfx = null) {
+    if (!this.active || this.isDead || this.defeated || this.dissolving) return 0;
+    const dmg = Math.max(1, Math.round(amount));
+    this.hp = Math.max(0, this.hp - dmg);
+    this.hitFlash = 0.14;
+    this._checkHealthThresholds(vfx);
+    return dmg;
+  }
+
+  _spawnFireball(angle, speed = 340) {
+    this.fireballs.push({
+      x: this.x + Math.cos(angle) * 44,
+      y: this.y - 26 + Math.sin(angle) * 28,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      angle,
+      life: 1.8,
+      radius: 16,
+      age: 0,
+    });
+  }
+
+  update(dt, player, dungeonMap, vfx, callbacks = {}) {
+    if (!this.active || this.defeated) return;
+    const map = dungeonMap || this.map;
+    if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
+    if (this.statusTimer > 0) this.statusTimer = Math.max(0, this.statusTimer - dt);
+
+    // Crucial: catch direct HP mutations from Player combo/slash/dashStrike immediately every frame
+    this._checkHealthThresholds(vfx, callbacks);
+
+    if (this.isDead || this.dissolving || this.state === 'DEAD' || this.hp <= 0) {
+      this.dissolveTimer -= dt;
+      if (this.dissolveTimer <= 0) {
+        this.dissolving = false;
+        this.defeated = true;
+        this.active = false;
+        callbacks.onDefeated?.(this.x, this.y);
+      }
+      return;
+    }
+
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      this.afterimages[i].alpha -= dt * 3.4;
+      if (this.afterimages[i].alpha <= 0) this.afterimages.splice(i, 1);
+    }
+
+    // Phase 2 Rage burning floor pools
+    for (let i = this.firePools.length - 1; i >= 0; i--) {
+      const fp = this.firePools[i];
+      fp.life -= dt;
+      fp.tickCd -= dt;
+      if (fp.tickCd <= 0 && Math.hypot(player.x - fp.x, player.y - fp.y) <= fp.r + player.radius) {
+        fp.tickCd = 0.55;
+        if (player.takeDamage(10, 0, false)) {
+          vfx?.spawnFloatingText(player.x, player.y - 30, '-10', '#f97316');
+          callbacks.onPlayerHit?.(10);
+        }
+      }
+      if (fp.life <= 0) this.firePools.splice(i, 1);
+    }
+
+    // Active Hell Fireballs (fire/fireball)
+    for (let i = this.fireballs.length - 1; i >= 0; i--) {
+      const fb = this.fireballs[i];
+      fb.life -= dt;
+      fb.age += dt;
+      fb.x += fb.vx * dt;
+      fb.y += fb.vy * dt;
+      if (Math.hypot(player.x - fb.x, player.y - 8 - fb.y) <= fb.radius + player.radius) {
+        if (player.takeDamage(16, 0, false)) {
+          vfx?.spawnFloatingText(player.x, player.y - 34, '-16', '#f97316');
+          callbacks.onPlayerHit?.(16);
+        }
+        vfx?.playFx('small_explosion', fb.x, fb.y, { scale: 0.9 });
+        this.fireballs.splice(i, 1);
+        continue;
+      }
+      if (fb.life <= 0 || fb.x < 40 || fb.x > map.width - 40 || fb.y < 60 || fb.y > map.height - 40) {
+        vfx?.playFx('small_explosion', fb.x, fb.y, { scale: 0.72 });
+        this.fireballs.splice(i, 1);
+      }
+    }
+
+    if (this.bleedDps > 0 && this.hp > 0) {
+      this.bleedTick += dt;
+      if (this.bleedTick >= 1.0) {
+        this.bleedTick = 0;
+        const bd = this.takeDamage(this.bleedDps, vfx);
+        if (bd > 0) vfx?.spawnFloatingText(this.x + 12, this.y - 98, `-${bd} Xuất huyết`, '#f87171');
+        if (this.isDead || this.dissolving) return;
+      }
+    }
+
+    const rageMult = this.rageTriggered ? 1.45 : 1.0;
+    const dmgScale = this.rageTriggered ? 1.55 : 1.0;
+    const speedMult = (this.statusTimer > 0 ? 0.55 : 1.0) * rageMult;
+
+    if (this.rageTriggered) {
+      this.rageAuraCd -= dt;
+      if (this.rageAuraCd <= 0) {
+        this.rageAuraCd = 0.14;
+        vfx?.spawnPixelSparks(
+          this.x + (Math.random() - 0.5) * 96,
+          this.y - 44 + (Math.random() - 0.5) * 64,
+          Math.random() < 0.5 ? '#ef4444' : '#facc15',
+          5,
+          1.25
+        );
+      }
+    }
+
+    if (this.state === 'leap_in') {
+      this.stateTimer -= dt;
+      const p = Math.min(1, 1 - this.stateTimer / (this.stateMax || 0.45));
+      this.heightOffset = Math.round(105 * (1 - p * p));
+      if (this.stateTimer <= 0) {
+        this.heightOffset = 0;
+        this.state = 'chase';
+        vfx?.playFx('ground_slam', this.x, this.y + 8, { scale: 1.65 });
+        vfx?.playFx('fire_ring', this.x, this.y + 8, { scale: 1.4 });
+        callbacks.onCameraShake?.(13, 0.35);
+      }
+      return;
+    }
+
+    if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt * rageMult);
+    const dx = player.x - this.x;
+    const dy = player.y - this.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (this.state === 'chase') {
+      if (Math.abs(dx) > 4) this.facing = dx >= 0 ? -1 : 1; // cerberus_boss faces left by default
+      if (dist > 96) {
+        const ang = Math.atan2(dy, dx);
+        this.x += Math.cos(ang) * this.baseSpeed * speedMult * dt;
+        this.y += Math.sin(ang) * this.baseSpeed * speedMult * dt;
+        this.walkTime += dt * speedMult;
+        map?.resolveCollision?.(this);
+      }
+
+      if (this.attackCd <= 0 && dist <= 380) {
+        this.aimAngle = Math.atan2(dy, dx);
+        const choice = this.attackPattern % 3;
+        this.attackPattern += 1;
+        if (choice === 0) {
+          this.state = 'lunge_windup';
+          this.stateMax = 0.42;
+          this.stateTimer = 0.42;
+          this.lungeDir = { x: Math.cos(this.aimAngle), y: Math.sin(this.aimAngle) };
+          this.lungeHitDone = false;
+        } else if (choice === 1 && dist <= 250) {
+          this.state = 'breath_windup';
+          this.stateMax = 0.56;
+          this.stateTimer = 0.56;
+          this.breathSecondPulseDone = false;
+        } else {
+          this.state = 'stomp_windup';
+          this.stateMax = 0.52;
+          this.stateTimer = 0.52;
+        }
+      }
+    } else if (this.state === 'lunge_windup') {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        this.state = 'lunge_dash';
+        this.stateMax = 0.28;
+        this.stateTimer = 0.28;
+        this.poolDropCd = 0;
+        vfx?.playFx('claw_swipe', this.x + this.lungeDir.x * 52, this.y - 12 + this.lungeDir.y * 44, {
+          angle: this.aimAngle,
+          scale: 1.8,
+        });
+      }
+    } else if (this.state === 'lunge_dash') {
+      this.stateTimer -= dt;
+      const spd = 640 * (this.rageTriggered ? 1.25 : 1.0);
+      this.x += this.lungeDir.x * spd * dt;
+      this.y += this.lungeDir.y * spd * dt;
+      map?.resolveCollision?.(this);
+      this.afterimages.push({ x: this.x, y: this.y, facing: this.facing, alpha: 0.72 });
+
+      if (this.rageTriggered) {
+        this.poolDropCd -= dt;
+        if (this.poolDropCd <= 0) {
+          this.poolDropCd = 0.095;
+          this.firePools.push({
+            x: this.x,
+            y: this.y + 8,
+            r: 40,
+            life: 3.1,
+            tickCd: 0.15,
+            phase: Math.random() * 2.5,
+          });
+        }
+      }
+
+      if (!this.lungeHitDone && Math.hypot(player.x - this.x, player.y - this.y) <= this.radius + player.radius + 26) {
+        this.lungeHitDone = true;
+        const dmg = Math.round(20 * dmgScale);
+        if (player.takeDamage(dmg, 0, false)) {
+          player.x += this.lungeDir.x * 28;
+          player.y += this.lungeDir.y * 28;
+          map?.resolveCollision?.(player);
+          vfx?.spawnFloatingText(player.x, player.y - 32, `-${dmg}`, '#ef4444');
+          vfx?.playFx('crit_hit', player.x, player.y - 10, { scale: 1.2 });
+          callbacks.onPlayerHit?.(dmg);
+        }
+      }
+
+      if (this.stateTimer <= 0) {
+        if (this.rageTriggered) {
+          const toPlayer = Math.atan2(player.y - this.y, player.x - this.x);
+          this._spawnFireball(toPlayer - 0.18, 340);
+          this._spawnFireball(toPlayer + 0.18, 340);
+        }
+        this.state = 'recover';
+        this.stateMax = 0.42;
+        this.stateTimer = 0.42;
+      }
+    } else if (this.state === 'breath_windup') {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        this.state = 'breath_active';
+        this.stateMax = 0.95;
+        this.stateTimer = 0.95;
+        this.breathTick = 0;
+        const bx = this.x + Math.cos(this.aimAngle) * 44;
+        const by = this.y - 34 + Math.sin(this.aimAngle) * 24;
+        vfx?.playFx('fire_breath', bx, by, { angle: this.aimAngle, scale: 1.85 });
+      }
+    } else if (this.state === 'breath_active') {
+      this.stateTimer -= dt;
+      this.breathTick -= dt;
+      if (!this.breathSecondPulseDone && this.stateTimer <= 0.5) {
+        this.breathSecondPulseDone = true;
+        const bx = this.x + Math.cos(this.aimAngle) * 44;
+        const by = this.y - 34 + Math.sin(this.aimAngle) * 24;
+        vfx?.playFx('fire_breath', bx, by, { angle: this.aimAngle, scale: 1.85 });
+      }
+      if (this.breathTick <= 0) {
+        this.breathTick = 0.30;
+        const pAng = Math.atan2(player.y - this.y, player.x - this.x);
+        const angleDiff = Math.abs(Math.atan2(Math.sin(pAng - this.aimAngle), Math.cos(pAng - this.aimAngle)));
+        if (dist <= 245 && angleDiff <= 0.46) {
+          const dmg = Math.round(12 * dmgScale);
+          if (player.takeDamage(dmg, 0, false)) {
+            vfx?.spawnFloatingText(player.x, player.y - 32, `-${dmg}`, '#fb923c');
+            callbacks.onPlayerHit?.(dmg);
+          }
+        }
+      }
+      if (this.stateTimer <= 0) {
+        this.state = 'recover';
+        this.stateMax = 0.42;
+        this.stateTimer = 0.42;
+      }
+    } else if (this.state === 'stomp_windup') {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        vfx?.playFx('fire_ring', this.x, this.y + 8, { scale: 1.85 });
+        vfx?.playFx('fire_tornado', this.x, this.y + 8, { scale: 1.25 });
+        vfx?.playFx('ground_slam', this.x, this.y + 8, { scale: 1.6 });
+        callbacks.onCameraShake?.(13, 0.32);
+        if (dist <= 168 + player.radius) {
+          const dmg = Math.round(24 * dmgScale);
+          if (player.takeDamage(dmg, 0, false)) {
+            const ka = Math.atan2(player.y - this.y, player.x - this.x);
+            player.x += Math.cos(ka) * 36;
+            player.y += Math.sin(ka) * 36;
+            map?.resolveCollision?.(player);
+            vfx?.spawnFloatingText(player.x, player.y - 34, `-${dmg}`, '#ef4444');
+            callbacks.onPlayerHit?.(dmg);
+          }
+        }
+        this.state = 'recover';
+        this.stateMax = 0.48;
+        this.stateTimer = 0.48;
+      }
+    } else if (this.state === 'recover') {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        this.state = 'chase';
+        this.attackCd = this.rageTriggered ? 0.72 : 1.15;
+      }
+    }
+  }
+
+  renderFloorEffects(ctx, camera, time, vfx = null) {
+    if (!this.active || this.isDead || this.dissolving || this.hp <= 0) return;
+    const sx = Math.round(this.x - camera.x);
+    const sy = Math.round(this.y - camera.y);
+
+    // Phase 2 burning pools: charred cracked lava decal + genuine PixelFX campfire_flame
+    for (const fp of this.firePools) {
+      const fx = Math.round(fp.x - camera.x);
+      const fy = Math.round(fp.y - camera.y);
+      const alpha = Math.min(1, fp.life / 0.8);
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.82;
+      ctx.fillStyle = '#180705';
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, fp.r * 0.88, fp.r * 0.46, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 1.5;
+      for (let c = 0; c < 4; c++) {
+        const ang = (c / 4) * Math.PI * 2 + (fp.phase || 0);
+        ctx.beginPath();
+        ctx.moveTo(fx + Math.cos(ang) * 4, fy + Math.sin(ang) * 2);
+        ctx.lineTo(fx + Math.cos(ang + 0.25) * fp.r * 0.68, fy + Math.sin(ang + 0.25) * fp.r * 0.34);
+        ctx.stroke();
+      }
+      ctx.restore();
+      vfx?.drawFirePoolFlame?.(ctx, camera, fp.x, fp.y + 4, time + (fp.phase || 0), 0.56, alpha);
+    }
+
+    // Dark Fantasy Pixel Telegraphs (no flat opaque circles or rectangles)
+    if (this.state === 'lunge_windup') {
+      const prog = Math.min(1, 1 - this.stateTimer / (this.stateMax || 0.42));
+      const len = 255;
+      const halfW = 36;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(this.aimAngle);
+      const laneGrad = ctx.createLinearGradient(0, -halfW, 0, halfW);
+      laneGrad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+      laneGrad.addColorStop(0.5, `rgba(220, 38, 38, ${(0.24 + prog * 0.22).toFixed(2)})`);
+      laneGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = laneGrad;
+      ctx.fillRect(10, -halfW, len, halfW * 2);
+
+      // Fiery crisp dashed border rails
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.moveTo(10, -halfW + 4);
+      ctx.lineTo(10 + len, -halfW + 4);
+      ctx.moveTo(10, halfW - 4);
+      ctx.lineTo(10 + len, halfW - 4);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Central magma fissure crack + pulsing directional chevrons
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(18, 0);
+      for (let seg = 1; seg <= 6; seg++) {
+        ctx.lineTo(18 + (len - 24) * (seg / 6), (seg % 2 === 0 ? -5 : 5));
+      }
+      ctx.stroke();
+
+      for (let k = 0; k < 3; k++) {
+        const cx = 36 + (((prog * 220 + k * 75) % (len - 40)));
+        ctx.fillStyle = k === 2 ? '#fde047' : '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(cx + 12, 0);
+        ctx.lineTo(cx, -11);
+        ctx.lineTo(cx + 4, 0);
+        ctx.lineTo(cx, 11);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (this.state === 'breath_windup') {
+      const prog = Math.min(1, 1 - this.stateTimer / (this.stateMax || 0.56));
+      const range = 245;
+      const span = 0.44;
+      ctx.save();
+      const coneGrad = ctx.createRadialGradient(sx, sy, 18, sx, sy, range);
+      coneGrad.addColorStop(0, `rgba(251, 146, 60, ${(0.34 + prog * 0.24).toFixed(2)})`);
+      coneGrad.addColorStop(0.7, 'rgba(220, 38, 38, 0.22)');
+      coneGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.arc(sx, sy, range, this.aimAngle - span, this.aimAngle + span);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing crisp edge rays
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        const a = this.aimAngle + side * span;
+        ctx.beginPath();
+        ctx.moveTo(sx + Math.cos(a) * 18, sy + Math.sin(a) * 18);
+        ctx.lineTo(sx + Math.cos(a) * range, sy + Math.sin(a) * range);
+        ctx.stroke();
+      }
+      // 3 expanding shockwave arcs along breath cone
+      for (let w = 0; w < 3; w++) {
+        const rp = (prog + w * 0.33) % 1;
+        ctx.strokeStyle = `rgba(253, 224, 71, ${((1 - rp) * 0.85).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 28 + rp * (range - 32), this.aimAngle - span, this.aimAngle + span);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (this.state === 'stomp_windup') {
+      const prog = Math.min(1, 1 - this.stateTimer / (this.stateMax || 0.52));
+      const rx = 168;
+      const ry = 102;
+      ctx.save();
+      // Subtle magma edge glow (no flat center fill)
+      const ringGrad = ctx.createRadialGradient(sx, sy, rx * 0.15, sx, sy, rx);
+      ringGrad.addColorStop(0, 'rgba(239, 68, 68, 0.04)');
+      ringGrad.addColorStop(0.72, `rgba(220, 38, 38, ${(0.18 + prog * 0.24).toFixed(2)})`);
+      ringGrad.addColorStop(1, 'rgba(251, 146, 60, 0.48)');
+      ctx.fillStyle = ringGrad;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Expanding charge wave inside rune circle
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, Math.max(8, rx * prog), Math.max(5, ry * prog), 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Rotating 12-segment crimson pixel rune notches
+      const spin = time * 1.8;
+      ctx.fillStyle = '#fca5a5';
+      for (let i = 0; i < 12; i++) {
+        const a = spin + (i / 12) * Math.PI * 2;
+        const px = Math.round(sx + Math.cos(a) * rx);
+        const py = Math.round(sy + Math.sin(a) * ry);
+        ctx.fillRect(px - 3, py - 3, 6, 6);
+      }
+
+      // 6 radiating glowing magma cracks
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2;
+      for (let c = 0; c < 6; c++) {
+        const a = (c / 6) * Math.PI * 2 + 0.3;
+        const mx = sx + Math.cos(a + 0.14) * rx * 0.45;
+        const my = sy + Math.sin(a + 0.14) * ry * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(sx + Math.cos(a) * 14, sy + Math.sin(a) * 8);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(sx + Math.cos(a) * rx * 0.86, sy + Math.sin(a) * ry * 0.86);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (this.rageTriggered) {
+      // Thin rotating hellfire rune circle tightly around Cerberus paws
+      ctx.save();
+      ctx.strokeStyle = `rgba(239, 68, 68, ${(0.55 + Math.sin(time * 8) * 0.2).toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 6]);
+      ctx.lineDashOffset = -time * 28;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 6, 78, 26, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Active flying fireballs (Pixelfx fire/fireball)
+    for (const fb of this.fireballs) {
+      vfx?.spritePlayer?.drawLoopingFx(ctx, camera, 'fireball', fb.x, fb.y, fb.age, {
+        angle: fb.angle,
+        scale: 1.05,
+        light: 1.1,
+      });
+    }
+  }
+
+  getYSortRenderables() {
+    if (!this.active) return [];
+    return [
+      {
+        baseY: this.y + 12,
+        draw: (ctx, camera, time) => {
+          const sx = Math.round(this.x - camera.x);
+          const sy = Math.round(this.y - camera.y);
+          const prevSmooth = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+
+          // Ground shadow anchored directly beneath Cerberus's 4 paws
+          const shadowScale = Math.max(0.55, 1 - this.heightOffset / 220);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.54)';
+          ctx.beginPath();
+          ctx.ellipse(
+            sx,
+            sy + 6,
+            Math.round(74 * shadowScale),
+            Math.round(21 * shadowScale),
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+
+          if (this.spriteLoaded && this.sprite.naturalHeight > 0) {
+            const aspect = this.sprite.naturalWidth / this.sprite.naturalHeight;
+            const dh = this.drawHeight;
+            const dw = Math.round(dh * aspect);
+
+            for (const g of this.afterimages) {
+              ctx.save();
+              ctx.globalAlpha = g.alpha * 0.34;
+              ctx.translate(Math.round(g.x - camera.x), Math.round(g.y - camera.y + 14));
+              ctx.scale(g.facing, 1);
+              ctx.drawImage(this.sprite, -Math.round(dw / 2), -dh, dw, dh);
+              ctx.restore();
+            }
+
+            const bob = this.state === 'chase' ? Math.abs(Math.sin(this.walkTime * 11)) * -4 : 0;
+            ctx.save();
+            ctx.translate(sx, Math.round(sy + 14 - this.heightOffset + bob));
+            ctx.scale(this.facing, 1);
+            if (this.dissolving) ctx.globalAlpha = Math.max(0, this.dissolveTimer / 0.95);
+            else if (this.hitFlash > 0) ctx.globalAlpha = 0.56;
+            ctx.drawImage(this.sprite, -Math.round(dw / 2), -dh, dw, dh);
+            ctx.restore();
+          }
           ctx.imageSmoothingEnabled = prevSmooth;
         },
       },

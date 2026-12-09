@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PixelFX Studio — Kho Hiệu Ứng &amp; Chiêu Thức</title>
+  <meta name="description" content="Giao diện xem toàn bộ 244 hiệu ứng và chiêu thức pixel art với tên chiêu thức, tua từng khung hình, đổi bảng màu và xuất sprite sheet.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="1" y="1" width="6" height="6" fill="#ffffff" />
+          <rect x="0" y="0" width="3" height="3" fill="#f53cd1" />
+        </svg>
+        <div class="brand-text">
+          <h1>PixelFX Studio</h1>
+          <p id="total-count">Đang tải hiệu ứng...</p>
+        </div>
+      </div>
+
+      <div class="mode-switch" role="tablist" aria-label="Chế độ xem">
+        <button class="mode-btn" id="mode-studio" type="button" role="tab" aria-selected="true">Xem từng chiêu</button>
+        <button class="mode-btn" id="mode-grid" type="button" role="tab" aria-selected="false">Xem lưới tất cả</button>
+      </div>
+
+      <div class="quick-nav">
+        <button class="nav-btn" id="btn-prev" type="button" title="Chiêu trước (Mũi tên lên/trái)">← Trước</button>
+        <span class="pos-badge" id="pos-badge">0 / 0</span>
+        <button class="nav-btn" id="btn-next" type="button" title="Chiêu tiếp theo (Mũi tên xuống/phải)">Sau →</button>
+        <button class="nav-btn accent" id="btn-random" type="button" title="Chọn ngẫu nhiên một chiêu thức">Ngẫu nhiên</button>
+      </div>
+    </header>
+
+    <main class="workspace" id="studio-view">
+      <aside class="sidebar" aria-label="Danh sách hiệu ứng và chiêu thức">
+        <div class="sidebar-filters">
+          <div class="search-box">
+            <input id="search" type="search" placeholder="Tìm tên chiêu thức, hiệu ứng, tag..." aria-label="Tìm kiếm hiệu ứng" autocomplete="off">
+            <button class="clear-btn" id="clear-search" type="button" title="Xóa tìm kiếm" hidden>×</button>
+          </div>
+          <div class="filter-meta">
+            <span id="filter-count">Hiển thị 0 / 0</span>
+            <span class="shortcut-hint">Phím <code>/</code> để tìm</span>
+          </div>
+          <div class="type-filters" id="type-filters" role="group" aria-label="Lọc theo loại">
+            <button class="pill-btn" type="button" data-type="all" aria-pressed="true">Tất cả</button>
+            <button class="pill-btn" type="button" data-type="act" aria-pressed="false">Có nhân vật</button>
+            <button class="pill-btn" type="button" data-type="loop" aria-pressed="false">Lặp</button>
+            <button class="pill-btn" type="button" data-type="oneshot" aria-pressed="false">Một lần</button>
+          </div>
+          <div class="cat-pills" id="cat-pills" role="toolbar" aria-label="Nhóm hiệu ứng"></div>
+        </div>
+
+        <div class="fx-list" id="fx-list" role="listbox" aria-label="Chọn chiêu thức để xem"></div>
+        <p class="empty-msg" id="list-empty" hidden>Không tìm thấy chiêu thức nào khớp bộ lọc.</p>
+      </aside>
+
+      <section class="stage-pane" aria-label="Sân khấu xem chiêu thức">
+        <div class="stage-wrap" id="stage-wrap">
+          <canvas id="stage-canvas" title="Bấm để phát lại hoặc tạm dừng"></canvas>
+
+          <div class="stage-nameplate" id="stage-nameplate">
+            <div class="np-top">
+              <span class="np-cat" id="np-cat">—</span>
+              <span class="np-kind" id="np-kind">—</span>
+            </div>
+            <div class="np-name" id="np-name">—</div>
+            <div class="np-id" id="np-id">—</div>
+          </div>
+
+          <div class="stage-status" id="stage-status" hidden>TẠM DỪNG</div>
+        </div>
+
+        <div class="timeline-bar">
+          <div class="scrubber-wrap">
+            <div class="hit-markers" id="hit-markers" aria-hidden="true"></div>
+            <input id="scrubber" type="range" min="0" max="1000" value="0" aria-label="Thanh tua thời gian hiệu ứng">
+          </div>
+          <div class="time-stats">
+            <span id="time-readout">0.00s / 0.00s</span>
+            <span id="frame-readout">Khung 0 / 0</span>
+          </div>
+        </div>
+
+        <div class="controls-panel">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Phát</span>
+            <div class="ctrl-group">
+              <button class="ctrl-btn primary" id="btn-play" type="button" aria-pressed="true" title="Phát / Tạm dừng (Space)">Tạm dừng</button>
+              <button class="ctrl-btn" id="btn-replay" type="button" title="Phát lại từ đầu (R)">Phát lại</button>
+              <button class="ctrl-btn" id="btn-step" type="button" title="Tua tiến 1 khung hình">+1 Khung</button>
+            </div>
+            <div class="ctrl-group" id="speed-group" role="group" aria-label="Tốc độ phát"></div>
+          </div>
+
+          <div class="ctrl-row">
+            <span class="ctrl-label">Phông nền</span>
+            <div class="ctrl-group" id="bg-group" role="group" aria-label="Chọn phông nền"></div>
+          </div>
+
+          <div class="ctrl-row">
+            <span class="ctrl-label">Bảng màu</span>
+            <div class="ctrl-group pal-group">
+              <select class="ctrl-select" id="pal-select" aria-label="Chọn bảng màu"></select>
+              <div class="pal-swatches" id="pal-swatches" aria-hidden="true"></div>
+              <button class="ctrl-btn" id="btn-seed" type="button">Đổi Seed</button>
+              <span class="seed-badge" id="seed-badge">Seed: 1</span>
+            </div>
+          </div>
+
+          <div class="ctrl-row">
+            <span class="ctrl-label">Hiển thị</span>
+            <div class="ctrl-group">
+              <button class="ctrl-btn" id="btn-flip" type="button" aria-pressed="false" title="Lật ngang chiêu thức (F)">Lật ngang</button>
+              <button class="ctrl-btn" id="btn-actor" type="button" aria-pressed="true" title="Hiện / ẩn nhân vật">Nhân vật</button>
+              <button class="ctrl-btn" id="btn-nameplate" type="button" aria-pressed="true" title="Hiện / ẩn tên chiêu trên khung hình (N)">Hiện tên chiêu</button>
+              <button class="ctrl-btn accent" id="btn-sheet" type="button">Xuất Sprite Sheet</button>
+              <button class="ctrl-btn" id="btn-copy" type="button">Sao chép code</button>
+            </div>
+          </div>
+        </div>
+
+        <section class="info-card" aria-label="Thông tin chi tiết chiêu thức">
+          <div class="info-header">
+            <div>
+              <h2 id="info-name">—</h2>
+              <p class="info-desc" id="info-desc">—</p>
+            </div>
+          </div>
+          <dl class="info-meta" id="info-meta"></dl>
+          <div class="code-wrap">
+            <div class="code-bar">
+              <span>Đoạn mã tích hợp (ES Module)</span>
+              <span class="kbd-legend">Phím tắt: Space Phát/Dừng • R Phát lại • F Lật • N Tên chiêu • ↑↓ Chuyển chiêu</span>
+            </div>
+            <pre id="info-code"></pre>
+          </div>
+        </section>
+
+        <section class="sheet-box" id="sheet-box" hidden aria-label="Sprite Sheet đã xuất">
+          <div class="sheet-head">
+            <h3>Sprite Sheet</h3>
+            <a class="ctrl-btn accent" id="sheet-download" download="sprite-sheet.png">Tải PNG</a>
+          </div>
+          <div class="sheet-preview-wrap">
+            <img id="sheet-preview" alt="Sprite sheet">
+          </div>
+          <p class="sheet-meta" id="sheet-meta"></p>
+        </section>
+      </section>
+    </main>
+
+    <section class="grid-view" id="grid-view" hidden aria-label="Chế độ xem lưới toàn bộ chiêu thức">
+      <div class="grid-toolbar">
+        <div class="grid-toolbar-top">
+          <div class="search-box grid-search-box">
+            <input id="grid-search" type="search" placeholder="Tìm nhanh trong lưới tất cả chiêu thức..." aria-label="Tìm kiếm trong chế độ lưới" autocomplete="off">
+            <button class="clear-btn" id="grid-clear-search" type="button" title="Xóa tìm kiếm" hidden>×</button>
+          </div>
+          <div class="type-filters" id="grid-type-filters" role="group" aria-label="Lọc theo loại trong lưới">
+            <button class="pill-btn" type="button" data-type="all" aria-pressed="true">Tất cả</button>
+            <button class="pill-btn" type="button" data-type="act" aria-pressed="false">Có nhân vật</button>
+            <button class="pill-btn" type="button" data-type="loop" aria-pressed="false">Lặp</button>
+            <button class="pill-btn" type="button" data-type="oneshot" aria-pressed="false">Một lần</button>
+          </div>
+          <span class="filter-count-pill" id="grid-filter-count">0 / 0</span>
+        </div>
+        <div class="cat-pills" id="grid-cat-pills" role="toolbar" aria-label="Nhóm hiệu ứng trong lưới"></div>
+      </div>
+
+      <div class="grid-sections" id="grid-sections"></div>
+      <p class="empty-msg" id="grid-empty" hidden>Không có chiêu thức nào khớp bộ lọc hiện tại.</p>
+    </section>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

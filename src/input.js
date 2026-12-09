@@ -1,5 +1,6 @@
 /**
- * Handles keyboard (WASD + Space) and mouse input for top-down 2D controls.
+ * Handles pure keyboard controls (WASD/Arrows, [J] Attack, [Q] Heavy Slash, [U] Dash Strike, [Space] Dodge, [1] Potion)
+ * plus optional mouse tracking for F9 debug coordinates.
  */
 export class InputHandler {
   constructor(canvas) {
@@ -10,6 +11,7 @@ export class InputHandler {
     this.interactQueued = false;
     this.attackQueued = false;
     this.heavySlashQueued = false;
+    this.dashStrikeQueued = false;
     this.usePotionQueued = false;
     this.skipRunningQueued = false;
     this.debugToggleQueued = false;
@@ -21,12 +23,21 @@ export class InputHandler {
         if (!e.repeat) {
           this.dashQueued = true;
         }
+      } else if (
+        e.code === 'ArrowUp' ||
+        e.code === 'ArrowDown' ||
+        e.code === 'ArrowLeft' ||
+        e.code === 'ArrowRight'
+      ) {
+        e.preventDefault();
       } else if ((e.code === 'KeyF' || e.code === 'KeyE') && !e.repeat) {
         this.interactQueued = true;
       } else if (e.code === 'KeyJ' && !e.repeat) {
         this.attackQueued = true;
       } else if (e.code === 'KeyQ' && !e.repeat) {
         this.heavySlashQueued = true;
+      } else if (e.code === 'KeyU' && !e.repeat) {
+        this.dashStrikeQueued = true;
       } else if ((e.code === 'Digit1' || e.code === 'Numpad1') && !e.repeat) {
         this.usePotionQueued = true;
       } else if (e.code === 'F9' && !e.repeat) {
@@ -53,41 +64,27 @@ export class InputHandler {
       this.mouseScreen.y = e.clientY - rect.top;
     };
 
-    this._onMouseDown = (e) => {
-      if (e.button === 0) {
-        this.attackQueued = true;
-      }
-    };
-
     this._onBlur = () => {
       this.keys.clear();
-      this.dashQueued = false;
-      this.interactQueued = false;
-      this.attackQueued = false;
-      this.heavySlashQueued = false;
-      this.usePotionQueued = false;
-      this.skipRunningQueued = false;
-      this.debugToggleQueued = false;
-      this.panelToggleQueued = null;
+      this.clearQueued();
     };
 
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
     window.addEventListener('blur', this._onBlur);
     this.canvas.addEventListener('mousemove', this._onMouseMove);
-    this.canvas.addEventListener('mousedown', this._onMouseDown);
   }
 
   /**
-   * Returns normalized 8-directional movement vector from WASD keys.
+   * Returns normalized 8-directional movement vector from WASD / Arrow keys.
    */
   getMoveVector() {
     let x = 0;
     let y = 0;
-    if (this.keys.has('KeyW')) y -= 1;
-    if (this.keys.has('KeyS')) y += 1;
-    if (this.keys.has('KeyA')) x -= 1;
-    if (this.keys.has('KeyD')) x += 1;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) y -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) y += 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) x -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) x += 1;
 
     if (x !== 0 && y !== 0) {
       const inv = 1 / Math.SQRT2;
@@ -95,6 +92,22 @@ export class InputHandler {
       y *= inv;
     }
     return { x, y };
+  }
+
+  clearQueued() {
+    this.dashQueued = false;
+    this.interactQueued = false;
+    this.attackQueued = false;
+    this.heavySlashQueued = false;
+    this.dashStrikeQueued = false;
+    this.usePotionQueued = false;
+    this.skipRunningQueued = false;
+    this.debugToggleQueued = false;
+    this.panelToggleQueued = null;
+  }
+
+  isAttackHeld() {
+    return this.keys.has('KeyJ');
   }
 
   consumeDash() {
@@ -113,17 +126,25 @@ export class InputHandler {
     return false;
   }
 
-  consumeAttack() {
+  consumeAttack(allowHold = false) {
     if (this.attackQueued) {
       this.attackQueued = false;
       return true;
     }
-    return false;
+    return Boolean(allowHold && this.isAttackHeld());
   }
 
   consumeHeavySlash() {
     if (this.heavySlashQueued) {
       this.heavySlashQueued = false;
+      return true;
+    }
+    return false;
+  }
+
+  consumeDashStrike() {
+    if (this.dashStrikeQueued) {
+      this.dashStrikeQueued = false;
       return true;
     }
     return false;

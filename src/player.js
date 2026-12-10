@@ -983,12 +983,12 @@ export class Player {
     const sx = Math.round(this.x - camera.x);
     const sy = Math.round(this.y - camera.y);
 
-    // Subtle ground shadow under feet (lighter cushion contact shadow when seated at cafe)
+    // Subtle ground shadow under feet (minimal soft shadow when seated inside wooden chair)
     ctx.save();
     ctx.globalAlpha = wAlpha;
-    ctx.fillStyle = this.isSitting ? 'rgba(0, 0, 0, 0.24)' : 'rgba(0, 0, 0, 0.5)';
+    ctx.fillStyle = this.isSitting ? 'rgba(0, 0, 0, 0.16)' : 'rgba(0, 0, 0, 0.5)';
     ctx.beginPath();
-    ctx.ellipse(sx, sy + (this.isSitting ? 10 : 12), this.isSitting ? 10 : 13, this.isSitting ? 3.5 : 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(sx, sy + (this.isSitting ? 10 : 12), this.isSitting ? 9 : 13, this.isSitting ? 3 : 5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -1028,7 +1028,7 @@ export class Player {
     // Subtle walk bobbing, seated pose, or exercise / startled animation offset
     let bobOffset = 0;
     if (this.isSitting) {
-      bobOffset = 2;
+      bobOffset = 0;
     } else if (this.startledTimer > 0) {
       const sp = 1 - this.startledTimer / this.startledDuration;
       bobOffset -= Math.sin(sp * Math.PI) * 14;

@@ -2215,6 +2215,7 @@ export class SpiderBoss {
         this.attackCd = 1.85;
       }
     } else if (this.state === 'recover') {
+      this.animFrame = 2;
       this.stateTimer -= dt;
       if (this.stateTimer <= 0) {
         this.state = 'chase';
@@ -2381,6 +2382,13 @@ export class CerberusBoss {
     };
     this.sprite.src = './assets/sprites/cerberus_boss.png?v=16';
 
+    this.runSheet = new Image();
+    this.runSheetLoaded = false;
+    this.runSheet.onload = () => {
+      this.runSheetLoaded = true;
+    };
+    this.runSheet.src = './assets/sprites/cerberus_run_sheet.png?v=18';
+
     this.radius = 58;
     this.drawHeight = 188;
     this.reset(dungeonMap);
@@ -2396,14 +2404,21 @@ export class CerberusBoss {
     this.defeated = false;
     this.rageTriggered = false;
     this.facing = -1;
-    this.state = 'dormant'; // 'dormant' | 'leap_in' | 'chase' | 'lunge_windup' | 'lunge_dash' | 'breath_windup' | 'breath_active' | 'stomp_windup' | 'recover' | 'DEAD'
+    this.state = 'dormant'; // 'dormant' | 'leap_in' | 'intro_roar' | 'chase' | 'lunge_windup' | 'lunge_dash' | 'breath_windup' | 'breath_active' | 'stomp_windup' | 'recover' | 'DEAD'
     this.stateTimer = 0;
     this.stateMax = 0;
-    this.attackCd = 0.9;
+    this.attackCd = 0.65;
     this.attackPattern = 0;
     this.aimAngle = Math.PI * 0.5;
     this.heightOffset = 0;
+    this.vx = 0;
+    this.vy = 0;
+    this.strafeDir = 1;
+    this.strafeTimer = 1.8;
     this.walkTime = 0;
+    this.animFrame = 2;
+    this.animTimer = 0;
+    this.lastStepFrame = 2;
     this.hitFlash = 0;
     this.statusTimer = 0;
     this.bleedDps = 0;
@@ -2425,10 +2440,30 @@ export class CerberusBoss {
     this.active = true;
     this.isDead = false;
     this.defeated = false;
+    this.vx = 0;
+    this.vy = 0;
     this.state = 'leap_in';
-    this.stateMax = 0.45;
-    this.stateTimer = 0.45;
-    this.heightOffset = 105;
+    this.stateMax = 0.58;
+    this.stateTimer = 0.58;
+    this.heightOffset = 185;
+  }
+
+  beginCombat() {
+    if (!this.isDead && !this.defeated && !this.dissolving) {
+      this.state = 'chase';
+      this.attackCd = 0.72;
+    }
+  }
+
+  _moveWithSliding(dx, dy, map) {
+    if (dx !== 0) {
+      this.x += dx;
+      map?.resolveCollision?.(this);
+    }
+    if (dy !== 0) {
+      this.y += dy;
+      map?.resolveCollision?.(this);
+    }
   }
 
   getPhaseLabel() {
@@ -2524,11 +2559,16 @@ export class CerberusBoss {
       if (this.afterimages[i].alpha <= 0) this.afterimages.splice(i, 1);
     }
 
-    // Phase 2 Rage burning floor pools
+    // Phase 2 Rage minimal molten-X scorch fissures on arena floor
     for (let i = this.firePools.length - 1; i >= 0; i--) {
       const fp = this.firePools[i];
       fp.life -= dt;
       fp.tickCd -= dt;
+      fp.sparkCd -= dt;
+      if (fp.sparkCd <= 0) {
+        fp.sparkCd = 0.38;
+        vfx?.spawnPixelSparks(fp.x, fp.y - 2, '#fb923c', 2, 0.65);
+      }
       if (fp.tickCd <= 0 && Math.hypot(player.x - fp.x, player.y - fp.y) <= fp.r + player.radius) {
         fp.tickCd = 0.55;
         if (player.takeDamage(10, 0, false)) {
@@ -2591,15 +2631,25 @@ export class CerberusBoss {
 
     if (this.state === 'leap_in') {
       this.stateTimer -= dt;
-      const p = Math.min(1, 1 - this.stateTimer / (this.stateMax || 0.45));
-      this.heightOffset = Math.round(105 * (1 - p * p));
+      const p = Math.min(1, 1 - this.stateTimer / (this.stateMax || 0.58));
+      this.heightOffset = Math.round(185 * (1 - p * p));
       if (this.stateTimer <= 0) {
         this.heightOffset = 0;
-        this.state = 'chase';
-        vfx?.playFx('ground_slam', this.x, this.y + 8, { scale: 1.65 });
-        vfx?.playFx('fire_ring', this.x, this.y + 8, { scale: 1.4 });
-        callbacks.onCameraShake?.(13, 0.35);
+        this.state = 'intro_roar';
+        this.vx = 0;
+        this.vy = 0;
+        vfx?.playFx('ground_slam', this.x, this.y + 8, { scale: 1.75 });
+        vfx?.playFx('fire_ring', this.x, this.y + 8, { scale: 1.5 });
+        vfx?.spawnPixelSparks(this.x, this.y + 4, '#fb923c', 22, 1.35);
+        callbacks.onCameraShake?.(15, 0.42);
+        callbacks.onLanded?.();
       }
+      return;
+    }
+
+    if (this.state === 'intro_roar') {
+      this.heightOffset = 0;
+      this.animFrame = 2;
       return;
     }
 
@@ -2607,15 +2657,64 @@ export class CerberusBoss {
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const dist = Math.hypot(dx, dy);
+    if (this.state !== 'lunge_dash' && Math.abs(dx) > 20) {
+      this.facing = dx >= 0 ? -1 : 1; // Facing deadzone prevents rapid sprite flipping
+    }
 
     if (this.state === 'chase') {
-      if (Math.abs(dx) > 4) this.facing = dx >= 0 ? -1 : 1; // cerberus_boss faces left by default
-      if (dist > 96) {
-        const ang = Math.atan2(dy, dx);
-        this.x += Math.cos(ang) * this.baseSpeed * speedMult * dt;
-        this.y += Math.sin(ang) * this.baseSpeed * speedMult * dt;
-        this.walkTime += dt * speedMult;
-        map?.resolveCollision?.(this);
+      this.strafeTimer -= dt;
+      if (this.strafeTimer <= 0) {
+        this.strafeTimer = 1.6 + Math.random() * 0.8;
+        this.strafeDir *= -1;
+      }
+
+      let tvx = 0;
+      let tvy = 0;
+      if (dist > 0.01) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        if (dist > 148) {
+          // Smooth pursuit toward Jin-Woo
+          const moveSpd = this.baseSpeed * speedMult;
+          tvx = nx * moveSpd;
+          tvy = ny * moveSpd;
+        } else {
+          // PROWL: Circle predatorily around Jin-Woo while waiting for next strike cooldown
+          const prowlSpd = this.baseSpeed * speedMult * 0.72;
+          const radialBias = dist > 125 ? 0.35 : dist < 96 ? -0.35 : 0;
+          tvx = (-ny * this.strafeDir + nx * radialBias) * prowlSpd;
+          tvy = (nx * this.strafeDir + ny * radialBias) * prowlSpd;
+        }
+      }
+      const blend = Math.min(1, dt * 8.5);
+      this.vx += (tvx - this.vx) * blend;
+      this.vy += (tvy - this.vy) * blend;
+      const curSpd = Math.hypot(this.vx, this.vy);
+      if (curSpd > 8) {
+        this._moveWithSliding(this.vx * dt, this.vy * dt, map);
+        this.walkTime += dt * (curSpd / 148);
+
+        // True 4-frame run cycle (~9 FPS Phase 1, ~13 FPS Phase 2 Rage)
+        const baseFps = this.rageTriggered ? 13 : 9;
+        const spdFactor = Math.max(0.75, Math.min(1.35, curSpd / 135));
+        this.animTimer += dt * baseFps * spdFactor;
+        const nextFrame = Math.floor(this.animTimer) % 4;
+        if (nextFrame !== this.animFrame) {
+          this.animFrame = nextFrame;
+          if (this.animFrame === 2 && this.lastStepFrame !== 2) {
+            // Foot-plant stone dust / ember puff on grounded stride frame 2
+            vfx?.spawnPixelSparks(
+              this.x + this.facing * 24,
+              this.y + 8,
+              this.rageTriggered ? '#fb923c' : '#94a3b8',
+              3,
+              0.75
+            );
+          }
+          this.lastStepFrame = this.animFrame;
+        }
+      } else {
+        this.animFrame = 2;
       }
 
       if (this.attackCd <= 0 && dist <= 380) {
@@ -2640,11 +2739,15 @@ export class CerberusBoss {
         }
       }
     } else if (this.state === 'lunge_windup') {
+      const decay = Math.exp(-dt * 9);
+      this.vx *= decay;
+      this.vy *= decay;
+      this.animFrame = 3; // Crouched roaring coil before pounce
       this.stateTimer -= dt;
       if (this.stateTimer <= 0) {
         this.state = 'lunge_dash';
-        this.stateMax = 0.28;
-        this.stateTimer = 0.28;
+        this.stateMax = 0.30;
+        this.stateTimer = 0.30;
         this.poolDropCd = 0;
         vfx?.playFx('claw_swipe', this.x + this.lungeDir.x * 52, this.y - 12 + this.lungeDir.y * 44, {
           angle: this.aimAngle,
@@ -2653,23 +2756,42 @@ export class CerberusBoss {
       }
     } else if (this.state === 'lunge_dash') {
       this.stateTimer -= dt;
-      const spd = 640 * (this.rageTriggered ? 1.25 : 1.0);
-      this.x += this.lungeDir.x * spd * dt;
-      this.y += this.lungeDir.y * spd * dt;
-      map?.resolveCollision?.(this);
-      this.afterimages.push({ x: this.x, y: this.y, facing: this.facing, alpha: 0.72 });
+      const p = Math.min(1, 1 - this.stateTimer / (this.stateMax || 0.30));
+      this.animFrame = p < 0.45 ? 0 : 1; // Reached claw extension -> tucked follow-through
+      const baseDashSpd = 640 * (this.rageTriggered ? 1.25 : 1.0);
+      const spd = baseDashSpd * (1.15 - 0.45 * p * p);
+      this.vx = this.lungeDir.x * spd;
+      this.vy = this.lungeDir.y * spd;
+      this._moveWithSliding(this.vx * dt, this.vy * dt, map);
+
+      // Keep max 3 crisp crimson-orange afterimages along lunge trajectory
+      const tilt = Math.max(-0.05, Math.min(0.05, this.lungeDir.y * 0.05 * -this.facing));
+      if (this.afterimages.length === 0 || Math.hypot(this.x - this.afterimages[this.afterimages.length - 1].x, this.y - this.afterimages[this.afterimages.length - 1].y) >= 34) {
+        this.afterimages.push({
+          x: this.x,
+          y: this.y,
+          facing: this.facing,
+          frame: this.animFrame,
+          tilt,
+          alpha: 0.72,
+        });
+        if (this.afterimages.length > 3) this.afterimages.shift();
+      }
 
       if (this.rageTriggered) {
         this.poolDropCd -= dt;
         if (this.poolDropCd <= 0) {
-          this.poolDropCd = 0.095;
+          this.poolDropCd = 0.11;
           this.firePools.push({
             x: this.x,
             y: this.y + 8,
-            r: 40,
-            life: 3.1,
+            r: 28,
+            life: 3.0,
+            maxLife: 3.0,
             tickCd: 0.15,
-            phase: Math.random() * 2.5,
+            rot: (Math.random() - 0.5) * 0.45,
+            phase: Math.random() * 6.28,
+            sparkCd: 0.12,
           });
         }
       }
@@ -2693,11 +2815,18 @@ export class CerberusBoss {
           this._spawnFireball(toPlayer - 0.18, 340);
           this._spawnFireball(toPlayer + 0.18, 340);
         }
+        // Carry smooth slide inertia into short recover (no sudden mid-air freeze)
+        this.vx = this.lungeDir.x * 230;
+        this.vy = this.lungeDir.y * 230;
         this.state = 'recover';
-        this.stateMax = 0.42;
-        this.stateTimer = 0.42;
+        this.stateMax = 0.28;
+        this.stateTimer = 0.28;
       }
     } else if (this.state === 'breath_windup') {
+      const decay = Math.exp(-dt * 9);
+      this.vx *= decay;
+      this.vy *= decay;
+      this.animFrame = 3;
       this.stateTimer -= dt;
       if (this.stateTimer <= 0) {
         this.state = 'breath_active';
@@ -2709,6 +2838,7 @@ export class CerberusBoss {
         vfx?.playFx('fire_breath', bx, by, { angle: this.aimAngle, scale: 1.85 });
       }
     } else if (this.state === 'breath_active') {
+      this.animFrame = 3;
       this.stateTimer -= dt;
       this.breathTick -= dt;
       if (!this.breathSecondPulseDone && this.stateTimer <= 0.5) {
@@ -2731,10 +2861,14 @@ export class CerberusBoss {
       }
       if (this.stateTimer <= 0) {
         this.state = 'recover';
-        this.stateMax = 0.42;
-        this.stateTimer = 0.42;
+        this.stateMax = 0.26;
+        this.stateTimer = 0.26;
       }
     } else if (this.state === 'stomp_windup') {
+      const decay = Math.exp(-dt * 9);
+      this.vx *= decay;
+      this.vy *= decay;
+      this.animFrame = 3;
       this.stateTimer -= dt;
       if (this.stateTimer <= 0) {
         vfx?.playFx('fire_ring', this.x, this.y + 8, { scale: 1.85 });
@@ -2753,14 +2887,21 @@ export class CerberusBoss {
           }
         }
         this.state = 'recover';
-        this.stateMax = 0.48;
-        this.stateTimer = 0.48;
+        this.stateMax = 0.30;
+        this.stateTimer = 0.30;
       }
     } else if (this.state === 'recover') {
+      this.animFrame = 2;
       this.stateTimer -= dt;
+      const damp = Math.exp(-dt * 7);
+      this.vx *= damp;
+      this.vy *= damp;
+      if (Math.hypot(this.vx, this.vy) > 6) {
+        this._moveWithSliding(this.vx * dt, this.vy * dt, map);
+      }
       if (this.stateTimer <= 0) {
         this.state = 'chase';
-        this.attackCd = this.rageTriggered ? 0.72 : 1.15;
+        this.attackCd = this.rageTriggered ? 0.45 : 0.78;
       }
     }
   }
@@ -2770,28 +2911,57 @@ export class CerberusBoss {
     const sx = Math.round(this.x - camera.x);
     const sy = Math.round(this.y - camera.y);
 
-    // Phase 2 burning pools: charred cracked lava decal + genuine PixelFX campfire_flame
+    // Phase 2 scorch trail: sleek glowing molten X-claw fissures directly on stone tiles (no bulky flame clumps or flat circles)
     for (const fp of this.firePools) {
       const fx = Math.round(fp.x - camera.x);
       const fy = Math.round(fp.y - camera.y);
-      const alpha = Math.min(1, fp.life / 0.8);
+      const alpha = Math.min(1, fp.life / 0.85);
+      const heatPulse = 0.78 + Math.sin(time * 7 + (fp.phase || 0)) * 0.22;
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
       ctx.save();
-      ctx.globalAlpha = alpha * 0.82;
-      ctx.fillStyle = '#180705';
+      ctx.translate(fx, fy);
+      ctx.rotate(fp.rot || 0);
+      ctx.lineCap = 'square';
+
+      // Minimal dark scorch strokes behind X
+      ctx.globalAlpha = alpha * 0.68;
+      ctx.strokeStyle = '#120504';
+      ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.ellipse(fx, fy, fp.r * 0.88, fp.r * 0.46, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 1.5;
-      for (let c = 0; c < 4; c++) {
-        const ang = (c / 4) * Math.PI * 2 + (fp.phase || 0);
-        ctx.beginPath();
-        ctx.moveTo(fx + Math.cos(ang) * 4, fy + Math.sin(ang) * 2);
-        ctx.lineTo(fx + Math.cos(ang + 0.25) * fp.r * 0.68, fy + Math.sin(ang + 0.25) * fp.r * 0.34);
-        ctx.stroke();
-      }
+      ctx.moveTo(-14, -8);
+      ctx.lineTo(14, 8);
+      ctx.moveTo(-14, 8);
+      ctx.lineTo(14, -8);
+      ctx.stroke();
+
+      // Crimson outer thermal glow
+      ctx.globalAlpha = alpha * heatPulse * 0.88;
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-13, -7);
+      ctx.lineTo(-2, -1);
+      ctx.lineTo(13, 7);
+      ctx.moveTo(-13, 7);
+      ctx.lineTo(2, -1);
+      ctx.lineTo(13, -7);
+      ctx.stroke();
+
+      // Crisp molten orange inner X
+      ctx.globalAlpha = alpha * heatPulse;
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // White-hot / gold center magma intersection pixel + ash specks
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-2, -2, 4, 4);
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(-16, -3, 2, 2);
+      ctx.fillRect(14, 2, 2, 2);
       ctx.restore();
-      vfx?.drawFirePoolFlame?.(ctx, camera, fp.x, fp.y + 4, time + (fp.phase || 0), 0.56, alpha);
+      ctx.imageSmoothingEnabled = prevSmooth;
     }
 
     // Dark Fantasy Pixel Telegraphs (no flat opaque circles or rectangles)
@@ -2974,27 +3144,72 @@ export class CerberusBoss {
           );
           ctx.fill();
 
-          if (this.spriteLoaded && this.sprite.naturalHeight > 0) {
-            const aspect = this.sprite.naturalWidth / this.sprite.naturalHeight;
-            const dh = this.drawHeight;
-            const dw = Math.round(dh * aspect);
+          const useSheet = this.runSheetLoaded && this.runSheet.naturalHeight > 0;
+          const useStatic = !useSheet && this.spriteLoaded && this.sprite.naturalHeight > 0;
 
+          if (useSheet || useStatic) {
+            const dh = this.drawHeight;
+            const fw = useSheet ? Math.round(this.runSheet.naturalWidth / 4) : this.sprite.naturalWidth;
+            const fh = useSheet ? this.runSheet.naturalHeight : this.sprite.naturalHeight;
+            const dw = Math.round(dh * (fw / fh));
+
+            const drawCerberusFrame = (frameIdx, targetCtx) => {
+              if (useSheet) {
+                const col = Math.max(0, Math.min(3, frameIdx | 0));
+                targetCtx.drawImage(this.runSheet, col * fw, 0, fw, fh, -Math.round(dw / 2), -dh, dw, dh);
+              } else {
+                targetCtx.drawImage(this.sprite, -Math.round(dw / 2), -dh, dw, dh);
+              }
+            };
+
+            // Red-orange lunge afterimages along dash trajectory
             for (const g of this.afterimages) {
               ctx.save();
-              ctx.globalAlpha = g.alpha * 0.34;
+              ctx.globalAlpha = g.alpha * 0.42;
               ctx.translate(Math.round(g.x - camera.x), Math.round(g.y - camera.y + 14));
               ctx.scale(g.facing, 1);
-              ctx.drawImage(this.sprite, -Math.round(dw / 2), -dh, dw, dh);
+              if (g.tilt) ctx.rotate(g.tilt);
+              ctx.filter = 'sepia(1) saturate(4) hue-rotate(-25deg)';
+              drawCerberusFrame(g.frame ?? 0, ctx);
+              ctx.filter = 'none';
               ctx.restore();
             }
 
-            const bob = this.state === 'chase' ? Math.abs(Math.sin(this.walkTime * 11)) * -4 : 0;
+            // Grounded 4-frame animation (NO hop/bobbing!)
+            let jitterX = 0;
+            let scaleY = 1;
+            let tilt = 0;
+            const isWindup =
+              this.state === 'lunge_windup' ||
+              this.state === 'stomp_windup' ||
+              this.state === 'breath_windup';
+            const speedNow = Math.hypot(this.vx, this.vy);
+
+            if (isWindup) {
+              jitterX = Math.round(Math.sin(time * 52) * 2); // +-2px coil vibration, feet planted
+            } else if (this.state === 'lunge_dash') {
+              tilt = Math.max(-0.05, Math.min(0.05, this.lungeDir.y * 0.05 * -this.facing));
+            } else if (speedNow <= 18 && this.heightOffset <= 1) {
+              scaleY = 1 + Math.sin(time * 3.4) * 0.015; // Subtle idle breathing anchored at bottom
+            }
+
             ctx.save();
-            ctx.translate(sx, Math.round(sy + 14 - this.heightOffset + bob));
-            ctx.scale(this.facing, 1);
+            ctx.translate(
+              Math.round(sx + jitterX),
+              Math.round(sy + 14 - this.heightOffset)
+            );
+            ctx.scale(this.facing, scaleY);
+            if (tilt) ctx.rotate(tilt);
             if (this.dissolving) ctx.globalAlpha = Math.max(0, this.dissolveTimer / 0.95);
             else if (this.hitFlash > 0) ctx.globalAlpha = 0.56;
-            ctx.drawImage(this.sprite, -Math.round(dw / 2), -dh, dw, dh);
+            drawCerberusFrame(this.animFrame, ctx);
+            if (isWindup) {
+              // Crimson flash pulse over mane/eyes while coiling
+              ctx.globalAlpha = 0.16 + Math.sin(time * 28) * 0.1;
+              ctx.filter = 'brightness(1.6) saturate(3)';
+              drawCerberusFrame(this.animFrame, ctx);
+              ctx.filter = 'none';
+            }
             ctx.restore();
           }
           ctx.imageSmoothingEnabled = prevSmooth;

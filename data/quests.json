@@ -366,7 +366,7 @@
       "rarity": "rare",
       "rank": "A",
       "level_requirement": 1,
-      "icon": "./assets/sprites/gatekeeper_necklace.png?v=16",
+      "icon": "./assets/sprites/gatekeeper_necklace.png?v=17",
       "stats": {
         "agi": 20,
         "per": 20,

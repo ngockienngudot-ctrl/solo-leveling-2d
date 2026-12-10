@@ -13,7 +13,7 @@ const PIXEL_ITEM_ICONS = {
   item_hapjeong_key: './assets/sprites/dungeon_key.png?v=9',
   item_demon_castle_key: './assets/sprites/demon_castle_key.png?v=16',
   item_demon_castle_entry_key: './assets/sprites/demon_castle_key.png?v=16',
-  item_gatekeeper_necklace: './assets/sprites/gatekeeper_necklace.png?v=16',
+  item_gatekeeper_necklace: './assets/sprites/gatekeeper_necklace.png?v=17',
   item_rusty_dagger: svgPixelUri(
     '<rect x="11" y="2" width="3" height="2" fill="#94a3b8"/><rect x="9" y="4" width="3" height="2" fill="#cbd5e1"/><rect x="7" y="6" width="3" height="2" fill="#94a3b8"/><rect x="5" y="8" width="3" height="2" fill="#64748b"/><rect x="4" y="7" width="1" height="4" fill="#78350f"/><rect x="3" y="10" width="3" height="2" fill="#92400e"/><rect x="2" y="12" width="2" height="2" fill="#451a03"/>'
   ),

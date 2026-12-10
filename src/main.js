@@ -293,6 +293,7 @@ async function init() {
   let c5SeatStage = 'idle'; // 'idle' | 'walking_to_seat' | 'seated' | 'standing_up'
   let c5RedPortalOpen = false;
   let c5CerberusAwakened = false;
+  let c5CerberusIntroLock = false;
   let c5GateInspected = false;
   let c5ExitPortalOpen = false;
   let c5NecklaceLooted = false;
@@ -1508,6 +1509,7 @@ async function init() {
         c4RaidTeam.setMode('hidden');
         player.isSitting = false;
         c5CerberusAwakened = false;
+        c5CerberusIntroLock = false;
         c5GateInspected = false;
         c5ExitPortalOpen = false;
         c5NecklaceLooted = false;
@@ -1540,7 +1542,9 @@ async function init() {
       player.y = demonCastleMap.spawnPoint.y;
       cerberusBoss.reset(demonCastleMap);
       cerberusBoss.awaken();
+      cerberusBoss.beginCombat();
       c5CerberusAwakened = true;
+      c5CerberusIntroLock = false;
       isModalPaused = false;
       syncHudVisibility();
     });
@@ -2180,6 +2184,7 @@ async function init() {
             player.isMoving = false;
             player.isSitting = true;
             player.facing = 1;
+            seoulCafeMap.jinhoNpc.facing = -1;
             c5SeatStage = 'seated';
             vfx.showEmote(seoulCafeMap.jinhoNpc, 'CALM', 2.0);
             dialogueUI.triggerDialogueById('dialogue_c5_cafe_jinho_001');
@@ -2682,6 +2687,36 @@ async function init() {
           if (player.hp <= 0) {
             triggerChapter4Defeat();
           }
+        } else if (currentScene === 'chapter5_demon_castle' && c5CerberusIntroLock) {
+          input.consumeInteract();
+          input.consumeAttack();
+          input.consumeDash();
+          input.consumeDashStrike();
+          input.consumeHeavySlash();
+          player.isMoving = false;
+          if (cerberusBoss.active) {
+            cerberusBoss.update(dt, player, demonCastleMap, vfx, {
+              onCameraShake: (mag, dur) => sceneManager.triggerShake(mag, dur),
+              onLanded: () => {
+                playAwakeningRoar();
+                sceneManager.triggerShake(16, 0.48);
+                sceneManager.triggerFlash(0.45, '239, 68, 68');
+                sceneManager.scheduleDelay(0.24, () => {
+                  dialogueUI.showNotification(
+                    '[ CẢNH BÁO: KẺ ĐỊCH VƯỢT XA CẤP ĐỘ HIỆN TẠI! ]',
+                    'danger',
+                    4200
+                  );
+                  dialogueUI.triggerDialogueById('dialogue_c5_cerberus_alert', {
+                    onClose: () => {
+                      c5CerberusIntroLock = false;
+                      cerberusBoss.beginCombat();
+                    },
+                  });
+                });
+              },
+            });
+          }
         } else if (currentScene === 'chapter5_demon_castle') {
           if (input.consumeAttack(true) && player.attackCooldown <= 0) {
             hud.triggerSkillCast('attack');
@@ -2698,16 +2733,11 @@ async function init() {
 
           if (!c5CerberusAwakened && player.y < demonCastleMap.height * 0.72) {
             c5CerberusAwakened = true;
+            c5CerberusIntroLock = true;
+            input.clearQueued();
+            player.isMoving = false;
+            sceneManager.triggerShake(10, 0.35);
             cerberusBoss.awaken();
-            playAwakeningRoar();
-            sceneManager.triggerShake(14, 0.45);
-            sceneManager.triggerFlash(0.45, '239, 68, 68');
-            dialogueUI.showNotification(
-              '[ CẢNH BÁO: KẺ ĐỊCH VƯỢT XA CẤP ĐỘ HIỆN TẠI! ]',
-              'danger',
-              4200
-            );
-            dialogueUI.triggerDialogueById('dialogue_c5_cerberus_alert');
           }
 
           if (cerberusBoss.active) {
@@ -2722,7 +2752,7 @@ async function init() {
                 inventory.addItem('item_demon_castle_entry_key', 1);
 
                 const necklaceDef = gameData.items?.find((it) => it.id === 'item_gatekeeper_necklace');
-                const dropSpriteUrl = necklaceDef?.icon || './assets/sprites/gatekeeper_necklace.png?v=16';
+                const dropSpriteUrl = necklaceDef?.icon || './assets/sprites/gatekeeper_necklace.png?v=17';
                 droppedItems.push(
                   new DroppedItem(bx, by, necklaceDef, dropSpriteUrl, {
                     bounds: { minX: 280, maxX: 1080, minY: 290, maxY: 600 },
@@ -3707,7 +3737,7 @@ async function init() {
         : currentScene === 'hapjeong_boss_room'
           ? kasakaBoss
           : currentScene === 'chapter5_demon_castle'
-            ? cerberusBoss
+            ? (!c5CerberusIntroLock ? cerberusBoss : null)
             : currentScene === 'chapter4_boss_room' && c4BossPhase === 'fight_boss'
               ? spiderBoss
               : currentScene === 'chapter4_boss_room' && c4BossPhase === 'pvp'

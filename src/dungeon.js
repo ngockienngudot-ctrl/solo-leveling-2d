@@ -4669,11 +4669,11 @@ export class SeoulCafeMap {
     };
     this.seatPos = {
       x: Math.round(0.646 * this.width),
-      y: Math.round(0.352 * this.height),
+      y: Math.round(0.252 * this.height),
     };
     this.standPos = {
-      x: Math.round(0.646 * this.width),
-      y: Math.round(0.422 * this.height),
+      x: Math.round(0.588 * this.width),
+      y: Math.round(0.365 * this.height),
     };
 
     const toPx = (r) => ({
@@ -4716,12 +4716,12 @@ export class SeoulCafeMap {
     this.foregroundZones = [
       // Counter front ledge (NPC Cashier stands naturally behind it)
       { nx: 0.025, ny: 0.34, nw: 0.456, nh: 0.11, baseY: 0.452 },
-      // Booth 1, 2, 3 rear tabletop edges ONLY (tucks only bottom ~15% feet of rear booth characters; zero slicing on Jin-Woo or side customers!)
-      { nx: 0.620, ny: 0.270, nw: 0.095, nh: 0.048, baseY: 0.324 },
-      { nx: 0.748, ny: 0.270, nw: 0.096, nh: 0.048, baseY: 0.324 },
-      { nx: 0.875, ny: 0.270, nw: 0.095, nh: 0.048, baseY: 0.324 },
-      // Mid-right rear tabletop edge (tucks only bottom ~15% feet of rear customer)
-      { nx: 0.738, ny: 0.546, nw: 0.098, nh: 0.048, baseY: 0.600 },
+      // Booth 1, 2, 3 wooden tabletops ONLY (tuck only ~15% lowest feet while keeping 100% head, shoulders & chest clearly visible!)
+      { nx: 0.622, ny: 0.264, nw: 0.094, nh: 0.058, baseY: 0.325 },
+      { nx: 0.750, ny: 0.264, nw: 0.094, nh: 0.058, baseY: 0.325 },
+      { nx: 0.876, ny: 0.264, nw: 0.094, nh: 0.058, baseY: 0.325 },
+      // Mid-right rear tabletop edge (tucks bottom ~15% feet of rear customer)
+      { nx: 0.738, ny: 0.542, nw: 0.098, nh: 0.054, baseY: 0.600 },
     ].map(toPx);
 
     this.portals = [
@@ -4769,19 +4769,19 @@ export class SeoulCafeMap {
 
     this.jinhoNpc = {
       id: 'jinho_cafe',
-      x: Math.round(0.668 * this.width),
-      y: Math.round(0.254 * this.height),
+      x: Math.round(0.692 * this.width),
+      y: Math.round(0.252 * this.height),
       facing: -1,
       drawHeight: 46,
       emote: null,
     };
 
     this.customers = [
-      { spriteKey: 'cust1', x: Math.round(0.796 * this.width), y: Math.round(0.254 * this.height), facing: 1, drawHeight: 46 },
-      { spriteKey: 'cust2', x: Math.round(0.922 * this.width), y: Math.round(0.254 * this.height), facing: -1, drawHeight: 44 },
-      { spriteKey: 'cust2', x: Math.round(0.168 * this.width), y: Math.round(0.664 * this.height), facing: 1, drawHeight: 44 },
-      { spriteKey: 'cust1', x: Math.round(0.764 * this.width), y: Math.round(0.520 * this.height), facing: 1, drawHeight: 46 },
-      { spriteKey: 'cust1', x: Math.round(0.392 * this.width), y: Math.round(0.664 * this.height), facing: -1, drawHeight: 45 },
+      { spriteKey: 'cust1', x: Math.round(0.796 * this.width), y: Math.round(0.252 * this.height), facing: 1, drawHeight: 46 },
+      { spriteKey: 'cust2', x: Math.round(0.922 * this.width), y: Math.round(0.252 * this.height), facing: -1, drawHeight: 44 },
+      { spriteKey: 'cust2', x: Math.round(0.178 * this.width), y: Math.round(0.654 * this.height), facing: 1, drawHeight: 44 },
+      { spriteKey: 'cust1', x: Math.round(0.764 * this.width), y: Math.round(0.526 * this.height), facing: 1, drawHeight: 46 },
+      { spriteKey: 'cust1', x: Math.round(0.388 * this.width), y: Math.round(0.654 * this.height), facing: -1, drawHeight: 45 },
     ];
 
     this.coffeeCups = [
@@ -4832,8 +4832,14 @@ export class SeoulCafeMap {
     return Math.hypot(wx - this.cashierNpc.interactX, wy - this.cashierNpc.interactY) <= maxDist;
   }
 
-  isNearMeetingSeat(wx, wy, maxDist = 90) {
-    return Math.hypot(wx - this.standPos.x, wy - this.standPos.y) <= maxDist;
+  isNearMeetingSeat(wx, wy, maxDist = 96) {
+    const frontTableX = Math.round(0.668 * this.width);
+    const frontTableY = Math.round(0.415 * this.height);
+    return (
+      Math.hypot(wx - this.standPos.x, wy - this.standPos.y) <= maxDist ||
+      Math.hypot(wx - frontTableX, wy - frontTableY) <= 92 ||
+      Math.hypot(wx - this.seatPos.x, wy - this.seatPos.y) <= maxDist
+    );
   }
 
   getActivePortalNear(wx, wy, portalOpen = false) {
@@ -4974,12 +4980,12 @@ export class SeoulCafeMap {
       },
     });
 
-    // Seated Yoo Jin-Ho (intact single sprite resting on Booth 1 cushion)
+    // Seated Yoo Jin-Ho (intact single sprite resting on Booth 1 brown sofa cushion)
     items.push({
       baseY: this.jinhoNpc.y + 12,
       draw: (ctx, cam) => {
         const jh = this.jinhoNpc;
-        this._drawSpriteEntity(ctx, cam, this.sprites.jinho, jh.x, jh.y, jh.drawHeight, jh.facing, 1, true);
+        this._drawSpriteEntity(ctx, cam, this.sprites.jinho, jh.x, jh.y, jh.drawHeight, jh.facing, 0, true);
       },
     });
 
@@ -4988,7 +4994,7 @@ export class SeoulCafeMap {
       items.push({
         baseY: cu.y + 12,
         draw: (ctx, cam) =>
-          this._drawSpriteEntity(ctx, cam, this.sprites[cu.spriteKey], cu.x, cu.y, cu.drawHeight, cu.facing, 1, true),
+          this._drawSpriteEntity(ctx, cam, this.sprites[cu.spriteKey], cu.x, cu.y, cu.drawHeight, cu.facing, 0, true),
       });
     }
 

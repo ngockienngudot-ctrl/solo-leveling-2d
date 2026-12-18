@@ -22,8 +22,9 @@ export class Camera {
     this._clamp(mapWidth, mapHeight);
   }
 
-  update(target, mapWidth, mapHeight, dt, _isDialogueOpen = false) {
-    const factor = 1 - Math.exp(-this.smoothSpeed * dt);
+  update(target, mapWidth, mapHeight, dt, _isDialogueOpen = false, customSpeed = null) {
+    const spd = customSpeed ?? this.smoothSpeed;
+    const factor = 1 - Math.exp(-spd * dt);
     const desiredX = target.x - this.width / 2;
     const desiredY = target.y - this.height / 2;
 

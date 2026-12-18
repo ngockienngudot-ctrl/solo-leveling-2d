@@ -2,7 +2,7 @@
  * Manages screen transitions (fade out/in, eyelid wake-up), screen shake, damage flash,
  * and sequential Chapter Unlock persistence via localStorage (`sl_unlocked_chapter`).
  */
-import { showEmote } from './vfx.js';
+import { showEmote } from './vfx.js?v=37';
 import {
   createFrame,
   clearFrame,
@@ -18,12 +18,28 @@ let devUnlockOverride = null;
 let ramStoryFlags = {
   cartenonSurvivors: ['song_chiyul', 'lee_joohee', 'kim_sangshik'],
   cartenonCleared: false,
+  igrisDefeated: false,
+  readyForChapter8Scene3: false,
+  shadowMonarchAwakened: false,
 };
+
+// Direct chapter starts rebuild the loot of earlier bosses once, after reset.
+// Normal transitions keep the current wallet and never re-grant spent items.
+export function grantDungeonRewards(rewards, player, inventory, rollDrops = true) {
+  player.gold += rewards.gold ?? 0;
+  for (const id of rewards.guaranteed_drops ?? []) {
+    if (inventory.catalog.get(id)?.type === 'material') inventory.addItem(id);
+  }
+  if (!rollDrops) return;
+  for (const drop of rewards.drops ?? []) {
+    if (Math.random() < drop.chance) inventory.addItem(drop.item_id, drop.quantity ?? 1);
+  }
+}
 
 function clampChapter(num) {
   const parsed = Number.parseInt(num, 10);
   if (Number.isNaN(parsed)) return 1;
-  return Math.max(1, Math.min(5, parsed));
+  return Math.max(1, Math.min(8, parsed));
 }
 
 function readStoredChapter() {
@@ -57,8 +73,8 @@ export function unlockChapterProgress(chapterNum) {
 }
 
 export function unlockAllChaptersTemp() {
-  devUnlockOverride = 5;
-  return 5;
+  devUnlockOverride = 8;
+  return 8;
 }
 
 export function resetChapterProgress() {
@@ -66,8 +82,13 @@ export function resetChapterProgress() {
   ramStoryFlags = {
     cartenonSurvivors: ['song_chiyul', 'lee_joohee', 'kim_sangshik'],
     cartenonCleared: false,
+    igrisDefeated: false,
+    readyForChapter8Scene3: false,
+    shadowMonarchAwakened: false,
   };
   try {
+    localStorage.removeItem('sl_c7_save');
+    localStorage.removeItem('sl_dailyQuestResetAt');
     localStorage.setItem(CHAPTER_STORAGE_KEY, '1');
     localStorage.removeItem(STORY_FLAGS_KEY);
   } catch {
@@ -76,10 +97,49 @@ export function resetChapterProgress() {
   return 1;
 }
 
+// Fallen hunters remain in the scene for rendering, but leave the pursuit pool.
+export function isActiveCartenonHunter(unit) {
+  return !!unit && !unit.hidden && !unit.fallen && !unit.fled && !unit.escaped && !(unit.hp <= 0);
+}
+
+export function getCartenonHunters(team) {
+  return [...(team?.redshirts ?? []), ...(team?.allies ?? [])].filter(isActiveCartenonHunter);
+}
+
 export function recordCartenonSurvivors(survivorIds = ['song_chiyul', 'lee_joohee', 'kim_sangshik']) {
   ramStoryFlags = {
+    ...ramStoryFlags,
     cartenonSurvivors: [...survivorIds],
     cartenonCleared: true,
+  };
+  try {
+    localStorage.setItem(STORY_FLAGS_KEY, JSON.stringify(ramStoryFlags));
+  } catch {
+    // Ignore storage restriction cleanly
+  }
+  return ramStoryFlags;
+}
+
+export function recordIgrisDefeated() {
+  ramStoryFlags = {
+    ...getStoryFlags(),
+    igrisDefeated: true,
+    readyForChapter8Scene3: true,
+  };
+  try {
+    localStorage.setItem(STORY_FLAGS_KEY, JSON.stringify(ramStoryFlags));
+  } catch {
+    // Ignore storage restriction cleanly
+  }
+  return ramStoryFlags;
+}
+
+export function recordShadowMonarchAwakened() {
+  ramStoryFlags = {
+    ...getStoryFlags(),
+    igrisDefeated: true,
+    readyForChapter8Scene3: true,
+    shadowMonarchAwakened: true,
   };
   try {
     localStorage.setItem(STORY_FLAGS_KEY, JSON.stringify(ramStoryFlags));
@@ -111,6 +171,9 @@ export class SceneManager {
     this.fadeTimer = 0;
     this.fadeDuration = 0.8;
     this.fadeCaption = '';
+    this.fadeSubtitle = '';
+    this.isTravelBanner = false;
+    this.portalAccentRgb = null;
     this.onFadeComplete = null;
 
     this.shakeTimer = 0;
@@ -197,6 +260,51 @@ export class SceneManager {
         };
       },
       caption
+    );
+  }
+
+  startPortalTransition(caption, onMidpoint = null, onDone = null, { style = 'blue', fadeOut = 0.52, hold = 0.68, fadeIn = 0.52 } = {}) {
+    const rgb = style === 'red' ? '244, 63, 94'
+      : style === 'crimson_purple' || style === 'purple' ? '168, 85, 247'
+      : style === 'green' ? '52, 211, 153'
+      : '56, 189, 248';
+    this.portalAccentRgb = rgb;
+    this.triggerFlash(0.62, rgb);
+    this.triggerShake(5.5, 0.24);
+    this.startBlackCaptionSequence(
+      fadeOut,
+      hold,
+      fadeIn,
+      caption,
+      () => {
+        onMidpoint?.();
+      },
+      () => {
+        this.triggerFlash(0.26, rgb);
+        this.portalAccentRgb = null;
+        onDone?.();
+      }
+    );
+  }
+
+  startSiteTravelTransition(title, subtitle, onMidpoint = null, onDone = null) {
+    this.portalAccentRgb = '56, 189, 248';
+    this.fadeSubtitle = subtitle || '';
+    this.isTravelBanner = true;
+    this.startBlackCaptionSequence(
+      0.42,
+      0.96,
+      0.42,
+      title,
+      () => {
+        onMidpoint?.();
+      },
+      () => {
+        this.fadeSubtitle = '';
+        this.isTravelBanner = false;
+        this.portalAccentRgb = null;
+        onDone?.();
+      }
     );
   }
 
@@ -290,6 +398,7 @@ export class SceneManager {
         doneCb?.();
       }
     }
+    if(this.kick && (this.kick.life-=dt)<=0)this.kick=null;
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
@@ -361,6 +470,12 @@ export class SceneManager {
       const bob = Math.cos(elapsed * 6.5) * 5;
       x += sway;
       y += bob;
+    }
+    if(this.kick?.life>0){
+      const {angle,life,strength}=this.kick;
+      const d=strength*(life/.17)**2*Math.cos((.17-life)*88);
+      x=x*.35+Math.cos(angle)*d;
+      y=y*.35+Math.sin(angle)*d;
     }
     return { x, y };
   }
@@ -481,12 +596,53 @@ export class SceneManager {
       ctx.fillRect(0, 0, width, height);
 
       if (this.fadeCaption && this.fadeAlpha > 0.35) {
+        const capAlpha = Math.min(1, (this.fadeAlpha - 0.3) * 1.5);
+        const accent = this.portalAccentRgb || '56, 189, 248';
         ctx.save();
-        ctx.fillStyle = `rgba(248, 250, 252, ${Math.min(1, (this.fadeAlpha - 0.3) * 1.5)})`;
-        ctx.font = '600 19px "Segoe UI", system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(this.fadeCaption, width / 2, height / 2);
+        if (this.isTravelBanner) {
+          const cardW = Math.min(width - 64, 580);
+          const cardH = 88;
+          const cardX = Math.round((width - cardW) / 2);
+          const cardY = Math.round((height - cardH) / 2);
+          ctx.globalAlpha = capAlpha;
+          ctx.fillStyle = 'rgba(6, 16, 36, 0.92)';
+          ctx.fillRect(cardX, cardY, cardW, cardH);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cardX, cardY, cardW, cardH);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.font = 'bold 17px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.shadowColor = 'rgba(56, 189, 248, 0.65)';
+          ctx.shadowBlur = 10;
+          ctx.fillText(this.fadeCaption, width / 2, cardY + 30);
+          ctx.shadowBlur = 0;
+          if (this.fadeSubtitle) {
+            ctx.fillStyle = '#7dd3fc';
+            ctx.font = '600 14px "Segoe UI", system-ui, sans-serif';
+            ctx.fillText(this.fadeSubtitle, width / 2, cardY + 58);
+          }
+          const prog = this.fadeMode === 'hold_black'
+            ? Math.min(1, this.fadeTimer / Math.max(0.1, this.fadeDuration))
+            : this.fadeMode === 'fade_in' ? 1 : 0;
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+          ctx.fillRect(cardX + 16, cardY + cardH - 10, cardW - 32, 3);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(cardX + 16, cardY + cardH - 10, Math.round((cardW - 32) * prog), 3);
+        } else {
+          ctx.font = '600 19px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const lineW = Math.min(width - 80, Math.max(280, Math.ceil(ctx.measureText(this.fadeCaption).width) + 72));
+          ctx.fillStyle = `rgba(${accent}, ${(capAlpha * 0.45).toFixed(2)})`;
+          ctx.fillRect(Math.round((width - lineW) / 2), Math.round(height / 2 - 24), lineW, 1);
+          ctx.fillRect(Math.round((width - lineW) / 2), Math.round(height / 2 + 24), lineW, 1);
+          ctx.shadowColor = `rgba(${accent}, ${(capAlpha * 0.65).toFixed(2)})`;
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = `rgba(248, 250, 252, ${capAlpha})`;
+          ctx.fillText(this.fadeCaption, width / 2, height / 2);
+        }
         ctx.restore();
       }
     } else if (this.fadeMode === 'eyelid_in') {
@@ -517,5 +673,210 @@ export class SceneManager {
       ctx.drawImage(sw.canvas, 0, 0, width, height);
       ctx.imageSmoothingEnabled = prevSmooth;
     }
+  }
+}
+
+export class GateContract {
+  constructor(config, level) {
+    this.config = config;
+    this.goal = Math.max(config.minLevel, level + config.levelGain);
+    this.cleared = 0;
+    this.lastMap = null;
+    this.completed = false;
+    this.lastReset = -Infinity;
+    this.dailyQuestResetAt = 0;
+    try {
+      const deadline = Number(localStorage.getItem('sl_dailyQuestResetAt'));
+      if (Number.isFinite(deadline) && deadline > Date.now()) this.dailyQuestResetAt = deadline;
+    } catch { /* Private mode keeps a session-only timer. */ }
+    this.reps = config.daily.stations.map(() => this.dailyQuestResetAt ? config.daily.beats : 0);
+  }
+
+  get total() { return this.config.total; }
+  get stage() { return Math.min(this.cleared, this.total - 1); }
+
+  draw(pool, bag, previous, random) {
+    if (!bag.length) bag.push(...pool);
+    const choices=bag.filter(id=>id!==previous);
+    const id=choices[Math.floor(random()*choices.length)];
+    return bag.splice(bag.indexOf(id),1)[0];
+  }
+
+  pickMap(random = Math.random) {
+    this.remaining ??= [];
+    const maps = this.config.maps;
+    const id = this.draw(maps.map(m=>m[0]), this.remaining, this.lastMap, random);
+    this.lastMap = id;
+    return maps.find(m=>m[0]===id);
+  }
+
+  buildRoomMaps(random = Math.random) {
+    const bossMap = this.config.bossArenas?.[this.guardian]
+      ?? ['crystal', 'Hang Tinh Thể Ma Thuật', 'c_rank_crystal_cavern'];
+    const allowed = this.config.maps.filter(m => m[0] !== bossMap[0] && m[2] !== bossMap[2]);
+    const allowedIds = allowed.map(m => m[0]);
+    const parentOf = [null, 0, 0, 1, 2];
+    const bag = [];
+    const assigned = {};
+    let prevId = this.lastMap;
+    for (let i = 0; i < 5; i++) {
+      if (!bag.length) bag.push(...allowedIds);
+      const parentId = parentOf[i] !== null ? assigned[parentOf[i]][0] : null;
+      let choices = bag.filter(id => id !== parentId && id !== prevId);
+      if (!choices.length) choices = bag.filter(id => id !== parentId);
+      if (!choices.length) {
+        choices = allowedIds.filter(id => id !== parentId && id !== prevId);
+        if (!choices.length) choices = allowedIds.filter(id => id !== parentId);
+      }
+      const id = choices[Math.floor(random() * choices.length)];
+      const idx = bag.indexOf(id);
+      if (idx !== -1) bag.splice(idx, 1);
+      assigned[i] = allowed.find(m => m[0] === id);
+      prevId = id;
+    }
+    assigned[5] = bossMap;
+    this.roomMaps = assigned;
+    return assigned;
+  }
+
+  begin(random = Math.random) {
+    this.rooms = new Set();
+    // Retry the same guardian after leaving or reloading a gate.
+    if (!this.guardian) {
+      this.bag ??= [];
+      this.guardian = this.draw(this.config.bosses.map(b=>b.id),this.bag,this.previous,random);
+    }
+    this.buildRoomMaps(random);
+    this.room = null;
+    this.current = null;
+  }
+
+  available(i) {
+    if (!this.rooms || this.room !== null || this.rooms.has(i)) return false;
+    if (i===5) return this.rooms.size===5;
+    return i===0 || (i>0 && i<5 && this.rooms.has(0));
+  }
+
+  enter(i) {
+    if (!this.available(i)) return false;
+    this.room = i;
+    this.current = i;
+    return true;
+  }
+
+  revisit(i) {
+    if (!this.rooms || this.room !== null || !this.rooms.has(i)) return false;
+    this.current = i;
+    return true;
+  }
+
+  mapForRoom(i, random = Math.random) {
+    if (!this.roomMaps || !this.roomMaps[i]) {
+      this.buildRoomMaps(random);
+    }
+    return this.roomMaps[i];
+  }
+
+  exitsFrom(i) {
+    const graph = {
+      0: [{ slot: 'left', room: 1 }, { slot: 'right', room: 2 }],
+      1: [{ slot: 'top', room: 3 }, { slot: 'bottom', room: 0 }],
+      2: [{ slot: 'top', room: 4 }, { slot: 'bottom', room: 0 }],
+      3: [{ slot: 'bottom', room: 1 }],
+      4: [{ slot: 'bottom', room: 2 }],
+      5: [],
+    };
+    const list = [...(graph[i] || [])];
+    if (this.rooms && this.rooms.size === 5 && i !== 5) {
+      for (const e of list) if (e.slot === 'top') e.slot = 'topLeft';
+      list.push({ slot: 'boss', room: 5 });
+    }
+    return list;
+  }
+
+  finishRoom() {
+    const i = this.room;
+    if (i == null || this.rooms.has(i)) return false;
+    if (i === 5) {
+      if (this.rooms.size !== 5) return false;
+      this.previous = this.guardian;
+      this.guardian = null;
+      this.cleared = Math.min(this.total,this.cleared+1);
+    }
+    this.rooms.add(i);
+    this.room = null;
+    return true;
+  }
+
+  save(player, inventory, hanJoined, gate1ShockSeen = false, ahnSangMinEventDone = false) {
+    const {level,exp,stats,statPoints,gold,hp,mp,permanentAttack} = player;
+    const data = JSON.stringify({
+      completedCRankGates:this.cleared, goal:this.goal, completed:this.completed, hanJoined, gate1ShockSeen, ahnSangMinEventDone,
+      lastMap:this.lastMap, remaining:this.remaining, bag:this.bag, previous:this.previous, guardian:this.guardian, dailyQuestResetAt:this.dailyQuestResetAt,
+      player:{level,exp,stats,statPoints,gold,hp,mp,permanentAttack},
+      items:[...inventory.items], equipped:inventory.equipped
+    });
+    if (data===this.lastSave) return true;
+    try {
+      localStorage.setItem('sl_c7_save',data);
+      this.lastSave=data;
+      return true;
+    } catch { return false; }
+  }
+
+  restore(p, inv) {
+    try {
+      const s = JSON.parse(localStorage.getItem('sl_c7_save'));
+      if (!s || !Number.isInteger(s.completedCRankGates) || !Number.isFinite(s.goal) ||
+          !Array.isArray(s.items) || !s.player?.stats || !s.equipped) return null;
+      const valid = id=>this.config.bosses.some(b=>b.id===id);
+      this.cleared=Math.max(0,Math.min(this.total,s.completedCRankGates));
+      this.goal=Math.max(s.goal,this.config.minLevel);
+      const validMap=id=>this.config.maps.some(m=>m[0]===id);
+      this.lastMap=validMap(s.lastMap)?s.lastMap:null;
+      this.remaining=(s.remaining||[]).filter(validMap);
+      this.bag=(s.bag || []).filter(valid);
+      this.previous=valid(s.previous)?s.previous:null;
+      this.guardian=valid(s.guardian)?s.guardian:null;
+      this.completed=!!s.completed && this.ready(s.player.level);
+      inv.items=new Map(s.items.filter(([id,n])=>inv.catalog.has(id)&&n>0));
+      Object.assign(inv.equipped,s.equipped);
+      for (const k of ['level','exp','statPoints','permanentAttack','gold']) {
+        if (Number.isFinite(s.player[k])) p[k]=s.player[k];
+      }
+      p.stats={...s.player.stats};
+      p.recalculateStats(inv.getEquipmentBonuses());
+      p.hp=Math.min(p.maxHp,Math.max(1,s.player.hp));
+      p.mp=Math.min(p.maxMp,s.player.mp);
+      if (s.dailyQuestResetAt>Date.now()) {
+        this.setDeadline(s.dailyQuestResetAt);
+        this.reps.fill(this.config.daily.beats);
+      }
+      return s;
+    } catch { return null; }
+  }
+
+  ready(level) { return this.cleared === this.total && level >= this.goal; }
+
+  setDeadline(value) {
+    this.dailyQuestResetAt = value;
+    try { localStorage.setItem('sl_dailyQuestResetAt', String(value)); } catch { /* RAM fallback */ }
+  }
+
+  refresh(now = Date.now()) {
+    if (!this.dailyQuestResetAt || now < this.dailyQuestResetAt) return false;
+    this.lastReset = now;
+    this.setDeadline(0);
+    this.reps.fill(0);
+    return true;
+  }
+
+  beat(index, now = Date.now()) {
+    const { beats, seconds } = this.config.daily;
+    if (this.dailyQuestResetAt || this.reps[index] >= beats) return false;
+    this.reps[index]++;
+    if (!this.reps.every(n => n === beats)) return false;
+    this.setDeadline(now + seconds * 1000);
+    return true;
   }
 }

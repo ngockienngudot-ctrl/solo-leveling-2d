@@ -2,14 +2,17 @@ import {
   getUnlockedChapter,
   resetChapterProgress,
   unlockAllChaptersTemp,
-} from '../src/sceneManager.js';
+} from '../src/sceneManager.js?v=37';
 
 const CHAPTER_SUBTITLES = {
+  7: { unlocked: 'Cổng hạng C & Phòng tập', locked: 'Khóa — Hoàn thành Chương 6' },
+  8: { unlocked: 'Pháo Đài & Igris', locked: 'Khóa — Hoàn thành Chương 7' },
   1: { unlocked: 'Mở đầu · Đột kích Hạng E', locked: '' },
   2: { unlocked: 'Phòng bệnh & Nhiệm vụ ngày', locked: 'Khóa — Hoàn thành Chương 1' },
   3: { unlocked: 'Hầm Ngục Tức Thời Hạng E', locked: 'Khóa — Hoàn thành Chương 2' },
   4: { unlocked: 'Đột kích Cổng C & Phản bội', locked: 'Khóa — Hoàn thành Chương 3' },
   5: { unlocked: 'Quán Cà Phê & Boss Cerberus', locked: 'Khóa — Hoàn thành Chương 4' },
+  6: { unlocked: 'Cổng D & Kang Tae-Shik', locked: 'Khóa — Hoàn thành Chương 5' },
 };
 
 /**
@@ -28,7 +31,7 @@ export class CharacterSelectUI {
   }
 
   renderChapters(autoSelectHighest = false) {
-    const unlocked = getUnlockedChapter();
+    const unlocked = Math.min(8, getUnlockedChapter());
     if (autoSelectHighest || this.selectedChapter > unlocked || this.selectedChapter < 1) {
       this.selectedChapter = unlocked;
     }

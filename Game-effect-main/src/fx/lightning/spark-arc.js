@@ -14,7 +14,7 @@ export const meta = {
   loop: true,
   fps: 30,
   bg: "ground",
-  options: { palette: VOLT, sparks: PLASMA, seed: 2 },
+  options: { palette: VOLT, sparks: PLASMA, seed: 2, noStand: false },
 };
 
 const FPS = 30, N = 60, P = 2, SNAP = 1.42, H = 58, STEEL = ["#151823", "#262c3b", "#3d4558", "#5f6a82", "#8f9bb2", "#d2daea"].map(hex);
@@ -28,26 +28,28 @@ export function draw(p, t, o) {
   const climbing = t < SNAP, h = height(t), u = clamp(t / SNAP), a = t - SNAP;
   // the floor and the stand: a pool of cold light while it burns, a plate, two ribbed insulators
   p.glow(0, -14, 50, C[3], climbing ? 0.2 + 0.15 * (1 - u) : 0.06);
-  p.rect(-18, -3, 36, 3, STEEL[1]);
-  p.line(-18, -3, 17, -3, STEEL[3]);
-  for (const s of [-1, 1])
-    for (let y = -9; y < -3; y++) {
-      const rib = (y & 1) === 0;
-      for (let x = 2; x <= 6; x++) p.px(s * x - (s < 0 ? 1 : 0), y, rib ? CERAMIC[x < 4 ? 3 : x < 6 ? 2 : 1] : CERAMIC[x < 5 ? 1 : 0]);
+  if (!o.noStand) {
+    p.rect(-18, -3, 36, 3, STEEL[1]);
+    p.line(-18, -3, 17, -3, STEEL[3]);
+    for (const s of [-1, 1])
+      for (let y = -9; y < -3; y++) {
+        const rib = (y & 1) === 0;
+        for (let x = 2; x <= 6; x++) p.px(s * x - (s < 0 ? 1 : 0), y, rib ? CERAMIC[x < 4 ? 3 : x < 6 ? 2 : 1] : CERAMIC[x < 5 ? 1 : 0]);
+      }
+    // the rods: steel, a lit edge, glowing where the arc has passed and cooling behind it
+    for (const s of [-1, 1]) {
+      for (let hh = 0; hh <= 60; hh += 0.5) {
+        // when the arc passed this point; not yet this time round, it is still cooling from the last
+        const [x, y] = rodAt(s, hh), tp = SNAP * Math.pow(clamp((hh - 1.5) / H), 1 / 1.35), age = t >= tp ? t - tp : t - tp + P;
+        const hot = hh > H + 2 ? 0 : Math.exp(-age / 0.26), c = heat(hot * 1.05 - 0.12);
+        p.px(x, y, c || (s < 0 ? STEEL[4] : STEEL[3]));
+        p.px(x + s, y, c && hot > 0.35 ? heat(hot * 0.6) || STEEL[2] : s < 0 ? STEEL[2] : STEEL[1]);
+        if (hot > 0.3 && (Math.round(hh * 2) & 3) === 0) p.glow(x, y, 5, c || C[4], 0.25 * hot);
+      }
+      const [tx, ty] = rodAt(s, 60);
+      p.circle(tx + s * 0.5, ty, 1.6, STEEL[4]);
+      p.px(tx + s * 0.5 - 0.5, ty - 1, STEEL[5]);
     }
-  // the rods: steel, a lit edge, glowing where the arc has passed and cooling behind it
-  for (const s of [-1, 1]) {
-    for (let hh = 0; hh <= 60; hh += 0.5) {
-      // when the arc passed this point; not yet this time round, it is still cooling from the last
-      const [x, y] = rodAt(s, hh), tp = SNAP * Math.pow(clamp((hh - 1.5) / H), 1 / 1.35), age = t >= tp ? t - tp : t - tp + P;
-      const hot = hh > H + 2 ? 0 : Math.exp(-age / 0.26), c = heat(hot * 1.05 - 0.12);
-      p.px(x, y, c || (s < 0 ? STEEL[4] : STEEL[3]));
-      p.px(x + s, y, c && hot > 0.35 ? heat(hot * 0.6) || STEEL[2] : s < 0 ? STEEL[2] : STEEL[1]);
-      if (hot > 0.3 && (Math.round(hh * 2) & 3) === 0) p.glow(x, y, 5, c || C[4], 0.25 * hot);
-    }
-    const [tx, ty] = rodAt(s, 60);
-    p.circle(tx + s * 0.5, ty, 1.6, STEEL[4]);
-    p.px(tx + s * 0.5 - 0.5, ty - 1, STEEL[5]);
   }
   // the arc: struck white at the foot, flickering as it climbs and stretches, sputtering at the top
   if (climbing) {

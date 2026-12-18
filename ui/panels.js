@@ -14,6 +14,7 @@ const PIXEL_ITEM_ICONS = {
   item_demon_castle_key: './assets/sprites/demon_castle_key.png?v=16',
   item_demon_castle_entry_key: './assets/sprites/demon_castle_key.png?v=16',
   item_gatekeeper_necklace: './assets/sprites/gatekeeper_necklace.png?v=17',
+  item_stealth_rune_stone: './assets/sprites/stealth_rune_stone.png?v=19',
   item_rusty_dagger: svgPixelUri(
     '<rect x="11" y="2" width="3" height="2" fill="#94a3b8"/><rect x="9" y="4" width="3" height="2" fill="#cbd5e1"/><rect x="7" y="6" width="3" height="2" fill="#94a3b8"/><rect x="5" y="8" width="3" height="2" fill="#64748b"/><rect x="4" y="7" width="1" height="4" fill="#78350f"/><rect x="3" y="10" width="3" height="2" fill="#92400e"/><rect x="2" y="12" width="2" height="2" fill="#451a03"/>'
   ),
@@ -32,6 +33,12 @@ const PIXEL_ITEM_ICONS = {
   item_hobgoblin_axe: svgPixelUri(
     '<rect x="7" y="2" width="2" height="12" fill="#78350f"/><rect x="3" y="2" width="5" height="5" fill="#94a3b8"/><rect x="2" y="3" width="2" height="4" fill="#e2e8f0"/><rect x="9" y="3" width="3" height="3" fill="#64748b"/>'
   ),
+  item_red_knight_helmet: svgPixelUri(
+    '<rect x="8" y="1" width="5" height="2" fill="#ef4444"/><rect x="11" y="3" width="3" height="2" fill="#dc2626"/><rect x="5" y="3" width="5" height="2" fill="#b91c1c"/><rect x="4" y="5" width="8" height="4" fill="#991b1b"/><rect x="3" y="7" width="10" height="6" fill="#7f1d1d"/><rect x="5" y="8" width="2" height="2" fill="#fde68a"/><rect x="9" y="8" width="2" height="2" fill="#fde68a"/><rect x="7" y="8" width="2" height="4" fill="#0f172a"/><rect x="4" y="13" width="8" height="2" fill="#450a0a"/>'
+  ),
+  item_hearthstone: svgPixelUri(
+    '<rect x="7" y="1" width="2" height="2" fill="#bae6fd"/><rect x="5" y="3" width="6" height="3" fill="#38bdf8"/><rect x="4" y="6" width="8" height="5" fill="#0284c7"/><rect x="6" y="6" width="4" height="4" fill="#e0f2fe"/><rect x="5" y="11" width="6" height="3" fill="#7c3aed"/><rect x="7" y="14" width="2" height="1" fill="#c084fc"/>'
+  ),
 };
 
 export function getItemIconSrc(item) {
@@ -47,12 +54,15 @@ export class SystemPanels {
     this.inventory = inventory;
     this.onQuestReward = onQuestReward;
 
-    this.activePanel = null; // 'status' | 'inventory' | 'skills' | 'training' | null
+    this.activePanel = null;
+    this.shopMode = 'buy';
+    this.shopCategory = 'weapon';
     this.activeInvTab = 'all';
     this.selectedItemId = null;
 
     this.panelEls = {
       status: document.getElementById('panel-status'),
+      shop: document.getElementById('panel-shop'),
       inventory: document.getElementById('panel-inventory'),
       skills: document.getElementById('panel-skills'),
       training: document.getElementById('panel-training'),
@@ -63,6 +73,8 @@ export class SystemPanels {
     this.statusPointsEl = document.getElementById('status-points-badge');
     this.statusListEl = document.getElementById('status-attr-list');
     this.statusDerivedEl = document.getElementById('status-derived-list');
+    this.shopFeedback = document.getElementById('shop-feedback');
+    this.panelEls.shop.addEventListener('click', event => this.handleShopClick(event));
 
     // Inventory DOM
     this.invGridEl = document.getElementById('inventory-grid');
@@ -128,12 +140,18 @@ export class SystemPanels {
     el.classList.remove('hidden');
 
     if (panelName === 'status') this.renderStatus();
+    else if (panelName === 'shop') {
+      this.shopMode = 'buy';
+      this.renderShop();
+    }
     else if (panelName === 'inventory') this.renderInventory();
     else if (panelName === 'skills') this.renderSkills();
     else if (panelName === 'training') this.renderTraining();
   }
 
   closeAll() {
+    clearTimeout(this.feedbackTimer);
+    this.shopFeedback.textContent = '';
     this.activePanel = null;
     for (const el of Object.values(this.panelEls)) {
       el?.classList.add('hidden');
@@ -142,11 +160,15 @@ export class SystemPanels {
 
   renderStatus() {
     const p = this.player;
+    const isMonarch = p.jobTitle === 'Hoàng Đế Bóng Tối';
     this.statusMetaEl.innerHTML = `
+      <span>Chức nghiệp: <strong class="${isMonarch ? 'job-title-monarch' : ''}">${p.jobTitle || 'Thợ Săn'}</strong></span>
       <span>Cấp: <strong>LV. ${p.level}</strong></span>
       <span>EXP: <strong>${Math.floor(p.exp)} / ${p.getRequiredExp()}</strong></span>
-      <span>Gold: <strong>${p.gold} G</strong></span>
+      <strong class="wallet">${p.gold.toLocaleString('vi-VN')} GOLD</strong>
+      <button type="button" id="open-shop" title="Mở nhanh [B]">[ 🛒 CỬA HÀNG HỆ THỐNG ]</button>
     `;
+    this.statusMetaEl.querySelector('#open-shop').onclick = () => this.open('shop');
     this.statusPointsEl.textContent = `Điểm cộng: ${p.statPoints}`;
 
     const statDefs = this.gameData.stats || {};
@@ -195,7 +217,90 @@ export class SystemPanels {
     `;
   }
 
+  handleShopClick(event) {
+    const button = event.target.closest('button');
+    if (!button || button.disabled) return;
+    const { panel, mode, category, trade } = button.dataset;
+    if (panel) return this.open(panel);
+    if (mode) this.shopMode = mode;
+    if (category) this.shopCategory = category;
+    if (!mode && !category && !trade) return;
+    clearTimeout(this.feedbackTimer);
+    this.shopFeedback.textContent = '';
+    if (trade) {
+      const result = this.inventory.trade(this.shopMode, trade, this.player);
+      const message = this.gameData.system_messages.find(m => m.id === result);
+      if (message.type === 'success') this.onQuestReward.onTrade();
+      this.shopFeedback.dataset.type = message.type;
+      this.shopFeedback.textContent = message.text;
+      this.feedbackTimer = setTimeout(() => { this.shopFeedback.textContent = ''; }, 2100);
+    }
+    this.renderShop();
+    if (trade) this.panelEls.shop.querySelector(`[data-trade="${trade}"]`)?.focus({ preventScroll: true });
+  }
+
+  renderShop() {
+    const root = this.panelEls.shop;
+    const selling = this.shopMode === 'sell';
+    root.querySelector('#shop-wallet').textContent = `${this.player.gold.toLocaleString('vi-VN')} GOLD`;
+    root.querySelector('.shop-tabs').classList.toggle('hidden', selling);
+    for (const btn of root.querySelectorAll('[data-mode], [data-category]')) {
+      btn.setAttribute('aria-pressed', btn.dataset.mode === this.shopMode || btn.dataset.category === this.shopCategory);
+    }
+    const list = selling
+      ? this.inventory.getItemsByCategory().materials.filter(i => i.type === 'material' && i.sell_price > 0)
+      : [...this.inventory.catalog.values()].filter(i => i.type === this.shopCategory && i.buy_price > 0);
+    const items = root.querySelector('#shop-items');
+    items.innerHTML = list.map(item => {
+      const qty = this.inventory.items.get(item.id) || 0;
+      const full = !selling && qty >= (item.stack_limit ?? 99);
+      const price = selling ? item.sell_price : item.buy_price;
+      const stats = item.stats || {};
+      const values = [
+        stats.attack && `+${stats.attack} ATK`,
+        stats.defense && `+${stats.defense} DEF`,
+        stats.max_hp && `+${stats.max_hp} HP tối đa`,
+      ].filter(Boolean);
+      const note = item.special_effects?.map(e => `${e.name} · ${e.desc}`).join(' ') || item.description;
+      return `<article class="shop-row rarity-${item.rarity}">
+        <div class="shop-icon"><img src="${getItemIconSrc(item)}" alt="" /></div>
+        <div class="shop-info">
+          <small>HẠNG ${item.rank} <span>Đang có ×${qty}</span></small>
+          <h3 title="${item.name}">${item.name_vi}</h3>
+          ${values.length ? `<strong>${values.join('　')}</strong>` : ''}
+          <p>${note}</p>
+        </div>
+        <div class="shop-price">
+          <strong>${price.toLocaleString('vi-VN')} G</strong>
+          <button data-trade="${item.id}" ${full ? 'disabled' : ''}>
+            ${selling ? 'BÁN' : full ? item.stack_limit === 1 ? 'ĐÃ CÓ' : 'ĐÃ ĐẦY' : 'MUA'}
+          </button>
+        </div>
+      </article>`;
+    }).join('');
+    if (!list.length) {
+      const empty = this.gameData.system_messages.find(m => m.id === 'shop_empty');
+      items.innerHTML = `<div class="empty-note">${empty.text}</div>`;
+    }
+  }
+
   renderInventory() {
+    const slots = document.getElementById('equipped-slots');
+    slots.innerHTML = '';
+    for (const [slot, label] of Object.entries({ weapon: 'Vũ khí', armor: 'Giáp', helmet: 'Mũ giáp', accessory: 'Phụ kiện' })) {
+      const item = this.inventory.catalog.get(this.inventory.equipped[slot]);
+      const button = document.createElement('button');
+      button.disabled = !item;
+      button.dataset.equipment = slot;
+      button.innerHTML = `${item ? `<img src="${getItemIconSrc(item)}" alt="">` : ''}
+        <span><small>${label}</small>${item?.name_vi || 'Trống'}</span>`;
+      button.onclick = () => {
+        this.activeInvTab = 'equipment';
+        this.selectedItemId = item.id;
+        this.renderInventory();
+      };
+      slots.appendChild(button);
+    }
     this.invTabs.forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === this.activeInvTab);
     });
@@ -275,7 +380,9 @@ export class SystemPanels {
         ? 'Vũ khí - Dao găm'
         : item.type === 'armor'
           ? 'Giáp nhẹ'
-          : item.type === 'accessory'
+          : item.type === 'helmet'
+            ? 'Mũ giáp'
+            : item.type === 'accessory'
             ? 'Phụ kiện - Vòng cổ'
             : item.type === 'chest'
               ? 'Hộp quà'
@@ -291,7 +398,7 @@ export class SystemPanels {
     }
     if (item.stats?.attack) {
       statRows.push(
-        `<div class="inv-stat-line"><span>Chỉ số tấn công</span><strong>+${item.stats.attack} Tấn Công (STR)</strong></div>`
+        `<div class="inv-stat-line"><span>Chỉ số tấn công</span><strong>+${item.stats.attack} ATK</strong></div>`
       );
     }
     if (item.stats?.str) {
@@ -317,7 +424,8 @@ export class SystemPanels {
       );
     }
     if (item.effect?.type === 'restore_hp') {
-      statRows.push(`<div class="inv-stat-line"><span>Hồi phục</span><strong>+${item.effect.value} HP</strong></div>`);
+      const heal = item.effect.ratio ? `${item.effect.ratio * 100}% HP tối đa` : `${item.effect.value} HP`;
+      statRows.push(`<div class="inv-stat-line"><span>Hồi phục</span><strong>+${heal}</strong></div>`);
     }
     if (item.effect?.type === 'restore_mp') {
       statRows.push(`<div class="inv-stat-line"><span>Hồi phục</span><strong>+${item.effect.value} MP</strong></div>`);
@@ -340,7 +448,7 @@ export class SystemPanels {
         : '';
 
     let actionBtnHtml = '';
-    if (item.type === 'weapon' || item.type === 'armor' || item.type === 'accessory') {
+    if (item.type === 'weapon' || item.type === 'armor' || item.type === 'helmet' || item.type === 'accessory') {
       actionBtnHtml = `<button type="button" class="system-btn inv-equip-btn ${
         item.isEquipped ? 'is-equipped' : ''
       }" data-inv-action="equip">${item.isEquipped ? '[ ĐANG TRANG BỊ ]' : '[ TRANG BỊ ]'}</button>`;
@@ -348,7 +456,9 @@ export class SystemPanels {
       actionBtnHtml = `<button type="button" class="system-btn inv-equip-btn inv-chest-btn" data-inv-action="open_chest">[ MỞ RƯƠNG ]</button>`;
     } else if (item.type === 'key') {
       actionBtnHtml = `<button type="button" class="system-btn inv-equip-btn inv-key-btn" data-inv-action="use_key">[ SỬ DỤNG ]</button>`;
-    } else if (item.type === 'consumable') {
+    } else if (item.type === 'rune_stone') {
+      actionBtnHtml = `<button type="button" class="system-btn inv-equip-btn inv-chest-btn" data-inv-action="absorb_rune">[ SỬ DỤNG / HẤP THỤ ]</button>`;
+    } else if (item.type === 'consumable' || item.effect?.type === 'permanent_attack') {
       actionBtnHtml = `<button type="button" class="system-btn inv-equip-btn" data-inv-action="use">[ SỬ DỤNG ]</button>`;
     }
 
@@ -385,8 +495,12 @@ export class SystemPanels {
           this.onQuestReward?.onUseDungeonKey?.(item);
           return;
         }
-        if (item.type === 'consumable') {
-          this.inventory.useConsumable(item.id, this.player);
+        if (act === 'absorb_rune') {
+          this.onQuestReward?.onAbsorbRuneStone?.(item);
+          return;
+        }
+        if (act === 'use') {
+          this.onQuestReward.onUseItem(item.id);
         } else {
           this.inventory.toggleEquip(item.id, this.player);
         }
@@ -404,7 +518,13 @@ export class SystemPanels {
       let unlocked = Boolean(sk.unlocked_by_default);
       let lockReason = '';
       if (!unlocked) {
-        if (sk.unlock_level) {
+        if (sk.id === 'skill_stealth') {
+          unlocked = Boolean(this.player.stealthUnlocked);
+          if (!unlocked) lockReason = 'Hấp thụ Đá Kỹ Năng';
+        } else if (sk.id === 'skill_shadow_extraction') {
+          unlocked = Boolean(this.player.ariseUnlocked);
+          if (!unlocked) lockReason = 'Hoàn thành Nhiệm vụ Chuyển chức';
+        } else if (sk.unlock_level) {
           unlocked = this.player.level >= sk.unlock_level;
           if (!unlocked) lockReason = `Mở khóa ở LV. ${sk.unlock_level}`;
         } else if (sk.unlock_condition) {
@@ -418,6 +538,8 @@ export class SystemPanels {
         skill_dodge: '[Space]',
         skill_heavy_slash: '[Q]',
         skill_dash_strike: '[U]',
+        skill_stealth: '[R]',
+        skill_shadow_extraction: '[G]',
       };
       const keyTag = keyMap[sk.id] ? ` <kbd>${keyMap[sk.id]}</kbd>` : '';
       const row = document.createElement('div');

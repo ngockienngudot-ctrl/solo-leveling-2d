@@ -15,7 +15,7 @@ export const meta = {
   fps: 30,
   bg: "ground",
   actor: 2,
-  options: { palette: VOLT, sparks: PLASMA, charge: 1.6, seed: 4 },
+  options: { palette: VOLT, sparks: PLASMA, charge: 1.6, seed: 4, noActor: false },
 };
 
 const HOLD = { ...READY, crouch: 3, lean: -2, fx: 15, fy: -21, bx: 9, by: -17, ffx: 9, fbx: -7 };
@@ -108,9 +108,11 @@ export function create(o) {
       if (t < REL) {
         const jit = k > 0.85 ? (f % 2 ? 1 : -1) * ((k - 0.85) / 0.15) : 0, x = CX + jit, y = CY, pr = 0.5 + 0.5 * Math.sin(phase * TAU);
         // the body catches the core's light along its near edge
-        for (const [ex, ey] of edgeOf(A)) {
-          const d = Math.hypot(ex + 0.5 - x, ey + 0.5 - y);
-          if (d < 6 + 10 * k && e > 0.08) p.px(ex, ey, d < 4 + 6 * k && e > 0.4 ? C[6] : C[4]);
+        if (!o.noActor && A) {
+          for (const [ex, ey] of edgeOf(A)) {
+            const d = Math.hypot(ex + 0.5 - x, ey + 0.5 - y);
+            if (d < 6 + 10 * k && e > 0.08) p.px(ex, ey, d < 4 + 6 * k && e > 0.4 ? C[6] : C[4]);
+          }
         }
         // rings fall inward to the core on every beat
         for (const b of beats) {
@@ -140,7 +142,7 @@ export function create(o) {
       } else {
         const a = t - REL;
         // the release: the caster flashed white, a flare, a white core blown open
-        if (a < 0.07) p.mask(A.mask, A.x, A.y, a < 0.035 ? WHITE : C[6]);
+        if (!o.noActor && A && a < 0.07) p.mask(A.mask, A.x, A.y, a < 0.035 ? WHITE : C[6]);
         if (a < 0.22) {
           const q = a / 0.22;
           flare(p, CX, CY, 46 * Math.pow(1 - q, 1.4), 1 - q, C);

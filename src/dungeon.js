@@ -1,3 +1,6 @@
+import { drawCafeGuest } from './cafeSeating.js';
+import { drawWakingGuard } from './statueMotion.js';
+
 /**
  * Double Dungeon 2.5D grand hall (1500x2000) using assets/maps/double_dungeon_clean.png,
  * oval walkable interior, animated open->closed south stone door, 8 perimeter temple statues,
@@ -20,7 +23,7 @@ export class Dungeon {
     this.bossSmiling = false;
     this.bossDepartedThrone = false;
     this.statuesAwakened = false;
-    this.statuesShaking = false;
+    this.wakeTime = null;
     this.statuesDeparted = false;
 
     // Key story coordinates aligned to double_dungeon_clean.png (1500x2000)
@@ -138,7 +141,7 @@ export class Dungeon {
     this.bossSmiling = false;
     this.bossDepartedThrone = false;
     this.statuesAwakened = false;
-    this.statuesShaking = false;
+    this.wakeTime = null;
     this.statuesDeparted = false;
     for (const st of this.subStatues) {
       st.inspected = false;
@@ -550,13 +553,18 @@ export class Dungeon {
       return;
     }
 
-    const shakeX = this.statuesShaking ? Math.sin(time * 48 + st.x) * 3 : 0;
     const drawH = st.drawHeight;
     const prevSmooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
 
     ctx.save();
-    ctx.translate(Math.round(sx + shakeX), sy);
+    ctx.translate(sx, sy);
+    if (this.wakeTime !== null && this.subStatueNoSwordLoaded && this.subStatueSwordLoaded) {
+      drawWakingGuard(ctx, this, st, time);
+      ctx.restore();
+      ctx.imageSmoothingEnabled = prevSmooth;
+      return;
+    }
 
     if (this.subStatueBodyLoaded && this.subStatueBodySprite.naturalHeight > 0) {
       const aspect = this.subStatueBodySprite.naturalWidth / this.subStatueBodySprite.naturalHeight;
@@ -1929,13 +1937,15 @@ export class PrologueCaveMap {
   }
 
   updateEnemies(dt, player, vfx = null, allies = [], callbacks = {}) {
-    this.playerNearGate = Math.hypot(player.x - this.hiddenGatePos.x, player.y - this.hiddenGatePos.y) <= 185;
+    this.playerNearGate = this.hiddenGatePos
+      ? Math.hypot(player.x - this.hiddenGatePos.x, player.y - this.hiddenGatePos.y) <= 185
+      : false;
     const targets = [player, ...allies];
 
     for (const e of this.enemies) {
       const wasHit = e.hp < e.prevHp;
       if (wasHit) {
-        e.hitFlash = 0.16;
+        e.hitFlash = 0.08;
         e.prevHp = e.hp;
       }
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
@@ -1944,6 +1954,7 @@ export class PrologueCaveMap {
       if (e.hp <= 0) {
         if (!e.deathPopped) {
           e.deathPopped = true;
+          callbacks.onDeath?.(e);
           vfx?.spawnGravityDebris(e.x, e.y - 8, ['#4d7c0f', '#84cc16', '#334155'], 12);
           vfx?.playFx('poof', e.x, e.y - 8, { scale: 0.9 });
         }
@@ -1954,8 +1965,9 @@ export class PrologueCaveMap {
 
       const playerDist = Math.hypot(player.x - e.x, player.y - e.y);
 
-      // Reactive Telegraphed Counter Slash when struck near Jin-Woo
+      // Reactive Telegraphed Counter Slash when struck near Jin-Woo (not while Jin-Woo is stealthed)
       if (
+        !player.isStealthed &&
         wasHit &&
         (e.aiState === 'chase' || e.aiState === 'flank') &&
         playerDist <= 145 &&
@@ -1974,11 +1986,21 @@ export class PrologueCaveMap {
         continue;
       }
 
-      // Target split: 'player_hunter' Goblins prioritize Jin-Woo; 'flanker' engages nearest Hunter
-      let target = player;
-      let bestDist = playerDist;
-      if (e.aggroRole !== 'player_hunter') {
+      // Target split: 'player_hunter' Goblins prioritize Jin-Woo unless Jin-Woo is Stealthed!
+      const visibleAllies = allies.filter((u) => !u.dead);
+      let target = player.isStealthed ? null : player;
+      let bestDist = player.isStealthed ? Infinity : playerDist;
+      if (player.isStealthed) {
+        for (const u of visibleAllies) {
+          const d = Math.hypot(u.x - e.x, u.y - e.y);
+          if (d < bestDist) {
+            bestDist = d;
+            target = u;
+          }
+        }
+      } else if (e.aggroRole !== 'player_hunter') {
         for (const u of targets) {
+          if (u === player && player.isStealthed) continue;
           const d = Math.hypot(u.x - e.x, u.y - e.y);
           if (d < bestDist) {
             bestDist = d;
@@ -1986,13 +2008,23 @@ export class PrologueCaveMap {
           }
         }
       } else {
-        for (const u of allies) {
+        for (const u of visibleAllies) {
           const d = Math.hypot(u.x - e.x, u.y - e.y);
           if (d < 34 && d < bestDist - 24) {
             bestDist = d;
             target = u;
           }
         }
+      }
+
+      if (!target) {
+        // Player is stealthed and no visible allies exist -> confused wander
+        if (e.aiState === 'telegraph') {
+          e.aiState = 'chase';
+          e.aiTimer = 0;
+        }
+        e.walkTime += dt * 0.45;
+        continue;
       }
 
       const dx = target.x - e.x;
@@ -2068,10 +2100,10 @@ export class PrologueCaveMap {
             e.slashHitApplied = true;
             if (target === player) {
               const dmg = e.isCounter ? 14 : 11;
-              if (player.takeDamage(dmg, 1, false)) {
+              if (player.takeDamage(dmg, 1, false,e)) {
                 player.applyKnockback(e.aimAngle, 22, this);
                 vfx?.playFx('hit_spark', player.x, player.y - 8, { scale: 1.0 });
-                vfx?.spawnFloatingText(player.x, player.y - 30, `-${dmg}`, '#ef4444');
+                vfx?.spawnFloatingText(player.x, player.y - 30, `-${player.lastDamageTaken}`, '#ef4444');
                 callbacks.onPlayerHit?.(e, dmg);
               }
             } else {
@@ -2240,7 +2272,6 @@ export class PrologueCaveMap {
           const shakeX = e.aiState === 'telegraph' ? (Math.random() - 0.5) * 4 : 0;
           const sx = Math.round(e.x + lx + shakeX - camera.x);
           const sy = Math.round(e.y + ly - camera.y);
-          const bob = Math.abs(Math.sin(e.walkTime * 10)) * -3;
           const prevSmooth = ctx.imageSmoothingEnabled;
           ctx.imageSmoothingEnabled = false;
 
@@ -2253,9 +2284,11 @@ export class PrologueCaveMap {
             const drawH = e.drawHeight;
             const drawW = Math.round(drawH * (this.goblinSprite.naturalWidth / this.goblinSprite.naturalHeight));
             ctx.save();
-            ctx.translate(sx, Math.round(sy - 10 + bob));
-            ctx.scale(e.facing, 1);
-            if (e.hitFlash > 0) ctx.globalAlpha = 0.65;
+            ctx.translate(sx, sy - 10 + e.drawHeight/2);
+            ctx.rotate(e.aiState==='telegraph'?0:e.facing*.06);
+            ctx.scale(e.facing,1+.015*Math.sin(e.walkTime*11));
+            ctx.translate(0,-e.drawHeight/2);
+            if (e.hitFlash > 0) ctx.filter = 'brightness(0) invert(1)';
             ctx.drawImage(this.goblinSprite, -drawW / 2, -drawH / 2, drawW, drawH);
             ctx.restore();
 
@@ -2769,7 +2802,7 @@ export class TempleCorridorMap {
  * Scene 1: Family Hospital Room (Mother on bed + Sister Sung Jin-Ah + Door to street).
  */
 export class FamilyHospitalRoomMap {
-  constructor() {
+  constructor(jinAh) {
     this.width = 760;
     this.height = 540;
     this.topWallH = 92;
@@ -2778,7 +2811,7 @@ export class FamilyHospitalRoomMap {
 
     this.spawnPoint = { x: 246, y: 225 };
     this.bedPos = { x: 148, y: 175 };
-    this.sister = { x: 256, y: 176, radius: 18 };
+    this.sister = { ...jinAh, x: 256, y: 176, radius: 18 };
     this.exitDoor = { x: 610, y: 492, w: 84, h: 24 };
 
     this.bedSprite = new Image();
@@ -2787,13 +2820,6 @@ export class FamilyHospitalRoomMap {
       this.bedLoaded = true;
     };
     this.bedSprite.src = './assets/sprites/mother_bed.png';
-
-    this.sisterSprite = new Image();
-    this.sisterLoaded = false;
-    this.sisterSprite.onload = () => {
-      this.sisterLoaded = true;
-    };
-    this.sisterSprite.src = './assets/sprites/sister.png';
 
     // Tight collision box around Mother's bed body so Jin-Woo can stand right beside the pillow/mattress edge
     this.obstacles = [
@@ -2976,7 +3002,7 @@ export class FamilyHospitalRoomMap {
     ctx.imageSmoothingEnabled = prevSmooth;
   }
 
-  getYSortRenderables() {
+  getYSortRenderables(_eye, _cleared, _vfx, _time, player) {
     const items = [];
 
     // Mother on hospital bed (straight vertical)
@@ -2999,41 +3025,7 @@ export class FamilyHospitalRoomMap {
       },
     });
 
-    // Sister Sung Jin-Ah
-    items.push({
-      baseY: this.sister.y + 12,
-      draw: (ctx, camera, time) => {
-        const sx = Math.round(this.sister.x - camera.x);
-        const sy = Math.round(this.sister.y - camera.y);
-        const bob = Math.sin(time * 2.6) * 1.5;
-        const prev = ctx.imageSmoothingEnabled;
-        ctx.imageSmoothingEnabled = false;
-
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
-        ctx.beginPath();
-        ctx.ellipse(sx, sy + 13, 14, 5, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (this.sisterLoaded && this.sisterSprite.naturalHeight > 0) {
-          const drawH = 54;
-          const drawW = Math.round(drawH * (this.sisterSprite.naturalWidth / this.sisterSprite.naturalHeight));
-          ctx.drawImage(
-            this.sisterSprite,
-            Math.round(sx - drawW / 2),
-            Math.round(sy - drawH + 14 + bob),
-            drawW,
-            drawH
-          );
-        }
-
-        ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#fce7f3';
-        ctx.fillText('Sung Jin-Ah', sx, sy - 44);
-        ctx.imageSmoothingEnabled = prev;
-      },
-    });
-
+    items.push(jinAhRenderable(this.sister, player));
     return items;
   }
 
@@ -3763,6 +3755,8 @@ export class DroppedItem {
     this.magnetTarget = null;
     this.sparkCd = 0;
     this.onCollected = options.onCollected || null;
+    this.drawHeight = options.drawHeight || null;
+    this.beamTheme = options.beamTheme || 'cyan';
 
     this.sprite = new Image();
     this.spriteLoaded = false;
@@ -3864,37 +3858,44 @@ export class DroppedItem {
     ctx.fillRect(sx - 18, sy - 3, 36, 7);
 
     if (this.state === 'idle' || this.state === 'bounce') {
+      const isPurple = this.beamTheme === 'purple';
       const pulse = 0.65 + Math.sin(time * 5.2) * 0.3;
       const steps = 16;
       for (let i = 0; i < steps; i++) {
         const a = (i / steps) * Math.PI * 2 + time * 1.4;
-        const rx = Math.round((sx + Math.cos(a) * 24) / 3) * 3;
-        const ry = Math.round((sy + Math.sin(a) * 10) / 3) * 3;
-        ctx.fillStyle = i % 2 === 0 ? `rgba(45, 212, 191, ${0.85 * pulse})` : `rgba(56, 189, 248, ${0.75 * pulse})`;
+        const rx = Math.round((sx + Math.cos(a) * 20) / 3) * 3;
+        const ry = Math.round((sy + Math.sin(a) * 9) / 3) * 3;
+        ctx.fillStyle = isPurple
+          ? i % 2 === 0 ? `rgba(168, 85, 247, ${0.85 * pulse})` : `rgba(56, 189, 248, ${0.75 * pulse})`
+          : i % 2 === 0 ? `rgba(45, 212, 191, ${0.85 * pulse})` : `rgba(56, 189, 248, ${0.75 * pulse})`;
         ctx.fillRect(rx - 1, ry - 1, 3, 3);
       }
 
-      // Slim vertical cyan-teal loot beam
+      // Slim vertical loot beam
       ctx.save();
-      ctx.globalAlpha = 0.24 * pulse;
-      ctx.fillStyle = '#06b6d4';
-      ctx.fillRect(sx - 12, sy - 236, 24, 236);
+      ctx.globalAlpha = 0.22 * pulse;
+      ctx.fillStyle = isPurple ? '#9333ea' : '#06b6d4';
+      ctx.fillRect(sx - 10, sy - 210, 20, 210);
       ctx.globalAlpha = 0.42 * pulse;
-      ctx.fillStyle = '#2dd4bf';
-      ctx.fillRect(sx - 5, sy - 236, 10, 236);
+      ctx.fillStyle = isPurple ? '#c084fc' : '#2dd4bf';
+      ctx.fillRect(sx - 4, sy - 210, 8, 210);
       ctx.globalAlpha = 0.72 * pulse;
-      ctx.fillStyle = '#ccfbf1';
-      ctx.fillRect(sx - 1, sy - 236, 2, 236);
+      ctx.fillStyle = isPurple ? '#f3e8ff' : '#ccfbf1';
+      ctx.fillRect(sx - 1, sy - 210, 2, 210);
       ctx.restore();
     }
 
-    // Crisp weapon sprite
+    // Crisp weapon / rune stone sprite
     if (this.spriteLoaded && this.sprite.naturalWidth > 0) {
-      const drawW = 50;
-      const drawH = Math.max(12, Math.round(drawW * (this.sprite.naturalHeight / this.sprite.naturalWidth)));
+      let drawW = 50;
+      let drawH = Math.max(12, Math.round(drawW * (this.sprite.naturalHeight / this.sprite.naturalWidth)));
+      if (this.drawHeight) {
+        drawH = this.drawHeight;
+        drawW = Math.max(12, Math.round(drawH * (this.sprite.naturalWidth / this.sprite.naturalHeight)));
+      }
       ctx.save();
       ctx.translate(sx, itemY);
-      ctx.rotate(-0.18);
+      ctx.rotate(this.drawHeight ? Math.sin(time * 2.5) * 0.08 : -0.18);
       ctx.drawImage(this.sprite, -Math.round(drawW / 2), -Math.round(drawH / 2), drawW, drawH);
       ctx.restore();
     } else {
@@ -3930,13 +3931,13 @@ export class DroppedItem {
 
 /**
  * Chapter 4 — 4 Seamless 2.5D Maps using normalized (0.0 -> 1.0) coordinates:
- * - 'apartment': assets/maps/jinwoo_apartment.png (Jin-Ah NPC reusing sister.png, dining & call flow)
+ * - 'apartment': assets/maps/jinwoo_apartment.png (Jin-Ah NPC, dining & call flow)
  * - 'construction_site': assets/maps/construction_site_gate.png (2.5D obstacles + C-Rank Gate swirl)
  * - 'crystal_cave_tunnel': assets/maps/crystal_cave_tunnel.png (30% pillar bases + 70% 2.5D occlusion + crystal glow)
  * - 'spider_boss_room': assets/maps/spider_boss_room.png (Dynamic entrance boulder blockage + C-Rank Exit Gate)
  */
 export class Chapter4Map {
-  constructor(mapId = 'apartment') {
+  constructor(mapId = 'apartment', jinAh) {
     this.mapId = mapId;
     this.zoneId = `c4_${mapId}`;
     this.width = 1376;
@@ -3968,25 +3969,16 @@ export class Chapter4Map {
       this.caveInSprite.src = './assets/sprites/cave_in_rocks.png?v=4';
     }
 
-    // Optional Jin-Ah NPC in apartment (reusing Chương 1 sprite, scaled 0.84x Jin-Woo's 53px height -> 45px)
-    this.jinAhNpc = null;
-    if (mapId === 'apartment') {
-      const sisImg = new Image();
-      sisImg.onload = () => {
-        if (this.jinAhNpc) this.jinAhNpc.spriteLoaded = true;
-      };
-      sisImg.src = './assets/sprites/sister.png?v=4';
-      this.jinAhNpc = {
-        id: 'npc_sister',
-        name: 'Sung Jin-Ah',
-        x: Math.round(this.width * 0.378),
-        y: Math.round(this.height * 0.535),
-        drawHeight: 45,
-        facing: 1,
-        radius: 16,
-        sprite: sisImg,
-        spriteLoaded: false,
-      };
+    this.jinAhNpc = mapId === 'apartment' ? {
+      ...jinAh,
+      x: Math.round(this.width * 0.332),
+      y: Math.round(this.height * 0.535),
+      radius: 16,
+    } : null;
+
+    // The clear strip between the kitchen wall and the dining cushion.
+    if (this.jinAhNpc) {
+      this.homeTalkPoint = { x: this.jinAhNpc.x + 50, y: this.jinAhNpc.y };
     }
 
     // C-Rank Gate pixel vortex particles for construction_site
@@ -4428,7 +4420,7 @@ export class Chapter4Map {
     ctx.imageSmoothingEnabled = prevSmooth;
   }
 
-  getYSortRenderables(_eyeGlow = 0, zoneCleared = false, vfx = null, time = 0) {
+  getYSortRenderables(_eyeGlow = 0, zoneCleared = false, vfx = null, time = 0, player) {
     const items = [];
     for (const fg of this.foregroundZones) {
       items.push({
@@ -4497,38 +4489,7 @@ export class Chapter4Map {
       }
     }
 
-    if (this.jinAhNpc) {
-      const npc = this.jinAhNpc;
-      items.push({
-        baseY: npc.y + 10,
-        draw: (ctx, camera) => {
-          const prevSmooth = ctx.imageSmoothingEnabled;
-          ctx.imageSmoothingEnabled = false;
-          const sx = Math.round(npc.x - camera.x);
-          const sy = Math.round(npc.y - camera.y);
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-          ctx.beginPath();
-          ctx.ellipse(sx, sy + 10, 14, 5, 0, 0, Math.PI * 2);
-          ctx.fill();
-          if (npc.spriteLoaded && npc.sprite.naturalHeight > 0) {
-            const dh = npc.drawHeight;
-            const dw = Math.round(dh * (npc.sprite.naturalWidth / npc.sprite.naturalHeight));
-            ctx.drawImage(npc.sprite, sx - Math.round(dw / 2), sy - dh + 10, dw, dh);
-          } else {
-            ctx.fillStyle = '#f472b6';
-            ctx.fillRect(sx - 12, sy - 42, 24, 48);
-          }
-          ctx.font = 'bold 11px "Segoe UI", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#090b10';
-          ctx.fillText(npc.name, sx + 1, sy - npc.drawHeight + 2);
-          ctx.fillStyle = '#fbcfe8';
-          ctx.fillText(npc.name, sx, sy - npc.drawHeight + 1);
-          ctx.imageSmoothingEnabled = prevSmooth;
-        },
-      });
-    }
-
+    if (this.jinAhNpc) items.push(jinAhRenderable(this.jinAhNpc, player));
     return items;
   }
 
@@ -4621,7 +4582,7 @@ export class Chapter4Map {
 
     const nx = Math.max(0, Math.min(1, mouseWorld.x / this.width));
     const ny = Math.max(0, Math.min(1, mouseWorld.y / this.height));
-    const banner = `[DEBUG F9] ${this.zoneId.toUpperCase()} | Mouse nx=${nx.toFixed(3)}, ny=${ny.toFixed(3)} (${Math.round(mouseWorld.x)}, ${Math.round(mouseWorld.y)}) | Đỏ:Collider Tím:CheKhuất2.5D Xanh:Portal`;
+    const banner = `[DEBUG F9] ${(this.zoneId || 'map').toUpperCase()} | Mouse nx=${nx.toFixed(3)}, ny=${ny.toFixed(3)} (${Math.round(mouseWorld.x)}, ${Math.round(mouseWorld.y)}) | Đỏ:Collider Tím:CheKhuất2.5D Xanh:Portal`;
     ctx.fillStyle = 'rgba(7, 14, 29, 0.88)';
     ctx.fillRect(16, camera.height - 68, Math.min(camera.width - 32, 740), 26);
     ctx.strokeStyle = '#38bdf8';
@@ -4632,12 +4593,7 @@ export class Chapter4Map {
   }
 }
 
-/**
- * Chapter 5 Scene 1: Living Seoul Cafe (seoul_cafe_meeting.png, 1360x765)
- * - Full 2.5D colliders (barista bar, plants, booths, glass facade) & foregroundZones (counter ledge, tabletops, chairbacks).
- * - Interactive Cashier, patrolling Barista Server, 4 seated Customers with rising coffee steam, and Yoo Jin-Ho at Booth 1.
- * - Real chair-sitting interaction opposite Yoo Jin-Ho & S-Rank Demon Castle Red Portal.
- */
+/** Seoul cafe. Seat anchors and table edges follow the 1360 x 765 background. */
 export class SeoulCafeMap {
   constructor() {
     this.zoneId = 'seoul_cafe';
@@ -4647,6 +4603,11 @@ export class SeoulCafeMap {
     this.bgImage = new Image();
     this.bgLoaded = false;
     this.bgImage.onload = () => {
+      // Only the leaves extend over the walkable aisle behind these planters.
+      this.foregroundZones.push(
+        this._leafLayer(805, 322, 158, 44),
+        this._leafLayer(1187, 313, 141, 46)
+      );
       this.bgLoaded = true;
     };
     this.bgImage.src = './assets/maps/seoul_cafe_meeting.png?v=16';
@@ -4667,14 +4628,10 @@ export class SeoulCafeMap {
       x: Math.round(0.50 * this.width),
       y: Math.round(0.84 * this.height),
     };
-    this.seatPos = {
-      x: Math.round(0.646 * this.width),
-      y: Math.round(0.252 * this.height),
-    };
-    this.standPos = {
-      x: Math.round(0.588 * this.width),
-      y: Math.round(0.365 * this.height),
-    };
+    // The two chairs below the planter face each other across the square table.
+    this.seatPos = { x: 832, y: 459, facing: 1 };
+    this.standPos = { x: this.seatPos.x, y: 523 };
+    this.meetingFocus = 0;
 
     const toPx = (r) => ({
       x: Math.round(r.nx * this.width),
@@ -4700,9 +4657,8 @@ export class SeoulCafeMap {
       // Two lower-left planter + cafe table clusters
       { nx: 0.145, ny: 0.49, nw: 0.132, nh: 0.205 },
       { nx: 0.295, ny: 0.49, nw: 0.128, nh: 0.205 },
-      // Upper-right Booth 1 (Jin-Ho bench + tabletop + right chair; left chair cleared for clean seated interact & stand-up)
-      { nx: 0.618, ny: 0.20, nw: 0.102, nh: 0.130 },
-      { nx: 0.674, ny: 0.335, nw: 0.042, nh: 0.045 },
+      // Both chairs of the first booth are now ordinary furniture.
+      { nx: 0.618, ny: 0.20, nw: 0.102, nh: 0.195 },
       // Booth 2 & Booth 3
       { nx: 0.742, ny: 0.20, nw: 0.108, nh: 0.195 },
       { nx: 0.87, ny: 0.20, nw: 0.105, nh: 0.195 },
@@ -4716,13 +4672,9 @@ export class SeoulCafeMap {
     this.foregroundZones = [
       // Counter front ledge (NPC Cashier stands naturally behind it)
       { nx: 0.025, ny: 0.34, nw: 0.456, nh: 0.11, baseY: 0.452 },
-      // Booth 1, 2, 3 wooden tabletops ONLY (tuck only ~15% lowest feet while keeping 100% head, shoulders & chest clearly visible!)
-      { nx: 0.622, ny: 0.264, nw: 0.094, nh: 0.058, baseY: 0.325 },
-      { nx: 0.750, ny: 0.264, nw: 0.094, nh: 0.058, baseY: 0.325 },
-      { nx: 0.876, ny: 0.264, nw: 0.094, nh: 0.058, baseY: 0.325 },
-      // Mid-right rear tabletop edge (tucks bottom ~15% feet of rear customer)
-      { nx: 0.738, ny: 0.542, nw: 0.098, nh: 0.054, baseY: 0.600 },
     ].map(toPx);
+    // The seated sprites already omit the parts behind the tabletop.
+    // Repainting it here would cover the fingers resting on the edge.
 
     this.portals = [
       {
@@ -4769,27 +4721,28 @@ export class SeoulCafeMap {
 
     this.jinhoNpc = {
       id: 'jinho_cafe',
-      x: Math.round(0.692 * this.width),
-      y: Math.round(0.252 * this.height),
+      spriteKey: 'jinho',
+      x: 934,
+      y: this.seatPos.y,
       facing: -1,
       drawHeight: 46,
       emote: null,
     };
 
     this.customers = [
-      { spriteKey: 'cust1', x: Math.round(0.796 * this.width), y: Math.round(0.252 * this.height), facing: 1, drawHeight: 46 },
-      { spriteKey: 'cust2', x: Math.round(0.922 * this.width), y: Math.round(0.252 * this.height), facing: -1, drawHeight: 44 },
-      { spriteKey: 'cust2', x: Math.round(0.178 * this.width), y: Math.round(0.654 * this.height), facing: 1, drawHeight: 44 },
-      { spriteKey: 'cust1', x: Math.round(0.764 * this.width), y: Math.round(0.526 * this.height), facing: 1, drawHeight: 46 },
-      { spriteKey: 'cust1', x: Math.round(0.388 * this.width), y: Math.round(0.654 * this.height), facing: -1, drawHeight: 45 },
+      { spriteKey: 'cust1', x: 937, y: 202, facing: -1, behindTable: true },
+      { spriteKey: 'cust2', x: 1252, y: 202, facing: 1, behindTable: true },
+      { spriteKey: 'cust2', x: 235, y: 519, facing: 1 },
+      { spriteKey: 'cust1', x: 1105, y: 413, facing: -1, behindTable: true },
+      { spriteKey: 'cust1', x: 532, y: 519, facing: -1 },
     ];
 
     this.coffeeCups = [
-      { x: Math.round(0.646 * this.width), y: Math.round(0.295 * this.height), ph: 0.0 },
-      { x: Math.round(0.688 * this.width), y: Math.round(0.289 * this.height), ph: 1.4 },
-      { x: Math.round(0.805 * this.width), y: Math.round(0.294 * this.height), ph: 2.3 },
-      { x: Math.round(0.218 * this.width), y: Math.round(0.620 * this.height), ph: 0.8 },
-      { x: Math.round(0.812 * this.width), y: Math.round(0.575 * this.height), ph: 3.1 },
+      { x: 865, y: 435, ph: 0.0 },
+      { x: 901, y: 435, ph: 1.4 },
+      { x: 940, y: 207, ph: 2.3 },
+      { x: 501, y: 490, ph: 0.8 },
+      { x: 1105, y: 437, ph: 3.1 },
     ];
   }
 
@@ -4832,14 +4785,51 @@ export class SeoulCafeMap {
     return Math.hypot(wx - this.cashierNpc.interactX, wy - this.cashierNpc.interactY) <= maxDist;
   }
 
-  isNearMeetingSeat(wx, wy, maxDist = 96) {
-    const frontTableX = Math.round(0.668 * this.width);
-    const frontTableY = Math.round(0.415 * this.height);
-    return (
-      Math.hypot(wx - this.standPos.x, wy - this.standPos.y) <= maxDist ||
-      Math.hypot(wx - frontTableX, wy - frontTableY) <= 92 ||
-      Math.hypot(wx - this.seatPos.x, wy - this.seatPos.y) <= maxDist
-    );
+  isNearMeetingSeat(wx, wy) {
+    return wx < this.seatPos.x + 48 && Math.hypot(wx - this.seatPos.x, wy - this.seatPos.y) <= 100;
+  }
+
+  // Cache the green pixels once. Repainting the entire rectangle would also
+  // paint the wooden floor over the player in the gaps between leaves.
+  _leafLayer(x, y, w, h) {
+    const layer = document.createElement('canvas');
+    layer.width = w;
+    layer.height = h;
+    const ctx = layer.getContext('2d');
+    ctx.drawImage(this.bgImage, x, y, w, h, 0, 0, w, h);
+    const pixels = ctx.getImageData(0, 0, w, h);
+    const rgba = pixels.data;
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (rgba[i] > rgba[i + 1] + 4) rgba[i + 3] = 0;
+    }
+    ctx.putImageData(pixels, 0, 0);
+    return { x, y, w, h, baseY: y + h, layer };
+  }
+
+  // Enter via the aisle below the chair instead of crossing its back or the planter.
+  moveToChair(player, dt, leaving) {
+    let target = leaving ? this.standPos : this.seatPos;
+    if (!leaving && player.x !== this.seatPos.x) {
+      target = player.y < this.standPos.y
+        ? { x: player.x, y: this.standPos.y }
+        : this.standPos;
+    }
+    const dx = target.x - player.x;
+    const dy = target.y - player.y;
+    const distance = Math.hypot(dx, dy);
+    const step = 195 * dt;
+    if (distance <= step) {
+      player.x = target.x;
+      player.y = target.y;
+      return leaving || target === this.seatPos;
+    }
+    player.isMoving = true;
+    player.walkTime += dt;
+    player.angle = Math.atan2(dy, dx);
+    if (dx) player.facing = Math.sign(dx);
+    player.x += dx / distance * step;
+    player.y += dy / distance * step;
+    return false;
   }
 
   getActivePortalNear(wx, wy, portalOpen = false) {
@@ -4850,6 +4840,9 @@ export class SeoulCafeMap {
   }
 
   update(dt, player) {
+    const focus = player.isSitting ? 1 : 0;
+    this.meetingFocus += (focus - this.meetingFocus) * (1 - Math.exp(-7 * dt));
+    if (Math.abs(focus - this.meetingFocus) < 0.001) this.meetingFocus = focus;
     const srv = this.serverNpc;
     if (srv.bubbleTimer > 0) srv.bubbleTimer = Math.max(0, srv.bubbleTimer - dt);
     if (srv.waitTimer > 0) {
@@ -4876,6 +4869,19 @@ export class SeoulCafeMap {
     }
   }
 
+  frameMeeting(ctx, camera) {
+    const t = this.meetingFocus;
+    if (!t) return;
+    const zoom = 1 + t * Math.min(1.25, Math.max(0.65, camera.width / 900 - 1, camera.height / 550 - 1));
+    const center = (this.seatPos.x + this.jinhoNpc.x) / 2;
+    const x = (center - camera.x) * (1 - t) + camera.width * 0.5 * t;
+    const y = (this.seatPos.y - camera.y) * (1 - t) + camera.height * 0.46 * t;
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.scale(zoom, zoom);
+    ctx.translate(Math.round(camera.x) - center, Math.round(camera.y) - this.seatPos.y);
+    ctx.imageSmoothingEnabled = false;
+  }
+
   renderFloor(ctx, camera, time, seatHighlight = false, redPortalOpen = false, vfx = null) {
     const prevSmooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
@@ -4891,13 +4897,13 @@ export class SeoulCafeMap {
 
     if (seatHighlight) {
       const sx = ox + this.seatPos.x;
-      const sy = oy + this.seatPos.y + 8;
+      const sy = oy + this.seatPos.y;
       const pulse = 0.55 + Math.sin(time * 5) * 0.25;
       ctx.save();
       ctx.strokeStyle = `rgba(56, 189, 248, ${pulse.toFixed(2)})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(sx, sy, 22, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy, 16, 9, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       const bob = Math.round(Math.sin(time * 5.2) * 3);
@@ -4915,12 +4921,12 @@ export class SeoulCafeMap {
     ctx.imageSmoothingEnabled = prevSmooth;
   }
 
-  _drawSpriteEntity(ctx, camera, sprite, x, y, drawHeight, facing = 1, bob = 0, isSeated = false) {
+  _drawSpriteEntity(ctx, camera, sprite, x, y, drawHeight, facing = 1, bob = 0) {
     const sx = Math.round(x - camera.x);
     const sy = Math.round(y - camera.y);
-    ctx.fillStyle = isSeated ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.38)';
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
     ctx.beginPath();
-    ctx.ellipse(sx, sy + (isSeated ? 12 : 11), isSeated ? 10 : 13, isSeated ? 3.5 : 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(sx, sy + 11, 13, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (sprite && sprite.complete && sprite.naturalHeight > 0) {
@@ -4944,7 +4950,8 @@ export class SeoulCafeMap {
           draw: (ctx, cam) => {
             const ox = -Math.round(cam.x);
             const oy = -Math.round(cam.y);
-            ctx.drawImage(this.bgImage, fg.x, fg.y, fg.w, fg.h, ox + fg.x, oy + fg.y, fg.w, fg.h);
+            if (fg.layer) ctx.drawImage(fg.layer, ox + fg.x, oy + fg.y);
+            else ctx.drawImage(this.bgImage, fg.x, fg.y, fg.w, fg.h, ox + fg.x, oy + fg.y, fg.w, fg.h);
           },
         });
       }
@@ -4954,7 +4961,7 @@ export class SeoulCafeMap {
     items.push({
       baseY: this.cashierNpc.y + 12,
       draw: (ctx, cam) =>
-        this._drawSpriteEntity(ctx, cam, this.sprites.barista, this.cashierNpc.x, this.cashierNpc.y, this.cashierNpc.drawHeight, this.cashierNpc.facing, 0, false),
+        this._drawSpriteEntity(ctx, cam, this.sprites.barista, this.cashierNpc.x, this.cashierNpc.y, this.cashierNpc.drawHeight, this.cashierNpc.facing),
     });
 
     // Patrolling Server
@@ -4963,7 +4970,7 @@ export class SeoulCafeMap {
       draw: (ctx, cam) => {
         const s = this.serverNpc;
         const bob = s.waitTimer > 0 ? 0 : Math.abs(Math.sin(s.walkTime * 10)) * -3;
-        this._drawSpriteEntity(ctx, cam, this.sprites.barista, s.x, s.y, s.drawHeight, s.facing, bob, false);
+        this._drawSpriteEntity(ctx, cam, this.sprites.barista, s.x, s.y, s.drawHeight, s.facing, bob);
         if (s.bubbleTimer > 0 && s.bubbleText) {
           const sx = Math.round(s.x - cam.x);
           const sy = Math.round(s.y - cam.y) - 42;
@@ -4980,21 +4987,10 @@ export class SeoulCafeMap {
       },
     });
 
-    // Seated Yoo Jin-Ho (intact single sprite resting on Booth 1 brown sofa cushion)
-    items.push({
-      baseY: this.jinhoNpc.y + 12,
-      draw: (ctx, cam) => {
-        const jh = this.jinhoNpc;
-        this._drawSpriteEntity(ctx, cam, this.sprites.jinho, jh.x, jh.y, jh.drawHeight, jh.facing, 0, true);
-      },
-    });
-
-    // 5 Seated Cafe Customers (intact sprites resting naturally on cushions/chairs)
-    for (const cu of this.customers) {
+    for (const guest of [this.jinhoNpc, ...this.customers]) {
       items.push({
-        baseY: cu.y + 12,
-        draw: (ctx, cam) =>
-          this._drawSpriteEntity(ctx, cam, this.sprites[cu.spriteKey], cu.x, cu.y, cu.drawHeight, cu.facing, 0, true),
+        baseY: guest.y + 12,
+        draw: (ctx, cam, time) => drawCafeGuest(ctx, cam, guest, this.sprites[guest.spriteKey], time),
       });
     }
 
@@ -5007,6 +5003,10 @@ export class SeoulCafeMap {
     const prevSmooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
     ctx.save();
+    // A second coffee, opposite the cup painted into the map.
+    if (this.bgLoaded) {
+      ctx.drawImage(this.bgImage, 854, 431, 22, 19, ox + 890, oy + 431, 22, 19);
+    }
     for (const cup of this.coffeeCups) {
       for (let i = 0; i < 2; i++) {
         const prog = ((timeSec * 0.55 + cup.ph + i * 0.5) % 1);
@@ -5039,6 +5039,463 @@ export class SeoulCafeMap {
 
   renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
     Chapter4Map.prototype.renderDebugOverlay.call(this, ctx, camera, mouseWorld);
+  }
+}
+
+// Reuse terrain only. The original party, corpses, quest triggers and effects
+// from each source chapter never enter a solo instance.
+import { weather } from './elements.js?v=33';
+
+export class ContractMap {
+  constructor(id, config, terrain, imageName) {
+    this.zoneId = id;
+    this.width = 1376;
+    this.height = 768;
+    this.config = config;
+    const V27_MAPS = new Set([
+      'c_rank_ancient_ruins',
+      'c_rank_amber_mine',
+      'boss_arena_ice',
+      'boss_arena_lightning',
+      'boss_arena_water',
+      'boss_arena_fire',
+    ]);
+    const V28_MAPS = new Set(['c_rank_gate_staging_industrial']);
+    const mapVer = V28_MAPS.has(imageName) ? '28' : V27_MAPS.has(imageName) ? '27' : '22';
+    this.bg = loadSpriteImg('./assets/maps/' + imageName + '.png?v=' + mapVer);
+    this.campMatImg = id === 'hub' ? loadSpriteImg('./assets/sprites/raid_camp_mat.png?v=28') : null;
+    this.campMatPos = imageName === 'd_rank_gate_meeting' ? { cx: 830, cy: 442, mw: 288 } : { cx: 455, cy: 552, mw: 320 };
+    this.chestImg = loadSpriteImg('./assets/sprites/dungeon_chest_sheet.png?v=26');
+    this.allyJinHo = null;
+    this.chest = null;
+    this.colliders = [...(terrain?.colliders ?? [])];
+    this.stairZones = terrain?.stairZones ?? [];
+    this.foregroundZones = [...(terrain?.foregroundZones ?? [])];
+    this.portals = [];
+    this.exitPortals = [];
+    this.nearPortal = null;
+    this.nearHubGate = false;
+    this.hubGateLabel = '';
+    this.actors = [];
+    this.enemies = [];
+    this.stations = [];
+    this.jinAhNpc = id === 'home' ? terrain.jinAhNpc : null;
+    const rect = ([x,y,w,h]) => ({ x:x*this.width, y:y*this.height, w:w*this.width, h:h*this.height });
+    const block = (...boxes) => this.colliders.push(...boxes.map(rect));
+    const front = (...boxes) => this.foregroundZones.push(...boxes.map(rect));
+    const ringArena = (cx, cy, rx, ry, bridge = true) => {
+      const yTop = Math.max(0.06, cy - ry);
+      const yBot = Math.min(0.94, cy + ry);
+      block([0, 0, 1, yTop]);
+      const strips = 14;
+      const dy = (yBot - yTop) / strips;
+      for (let s = 0; s < strips; s++) {
+        const y0 = yTop + s * dy;
+        const y1 = y0 + dy;
+        const yNear = y1 < cy ? y1 : y0 > cy ? y0 : cy;
+        const t = Math.min(1, Math.abs(yNear - cy) / ry);
+        const span = rx * Math.sqrt(Math.max(0, 1 - t * t));
+        let lw = Math.max(0.02, cx - span);
+        let rx0 = Math.min(0.98, cx + span);
+        if (bridge && y1 > cy + ry * 0.72) {
+          lw = Math.min(lw, 0.42);
+          rx0 = Math.max(rx0, 0.58);
+        }
+        block([0, y0, lw, dy + 0.002], [rx0, y0, 1 - rx0, dy + 0.002]);
+      }
+      if (bridge) {
+        block([0, yBot, 0.42, 1 - yBot], [0.58, yBot, 0.42, 1 - yBot], [0.415, 0.935, 0.17, 0.065]);
+      } else {
+        block([0, yBot, 1, 1 - yBot]);
+      }
+    };
+    if (id === 'gym') {
+      block([0,0,1,.342],[0,.34,.046,.55],[.046,.34,.05,.15],[.096,.34,.13,.053],
+        [.23,.34,.112,.056],[.339,.34,.067,.07],[.446,.34,.104,.116],[.48,.44,.04,.062],
+        [.35,.419,.06,.107],[.594,.34,.064,.19],[.68,.34,.06,.14],[.752,.34,.06,.14],
+        [.888,.34,.112,.176],[.934,.51,.066,.218],[.968,.723,.032,.17],
+        [.013,.785,.09,.11],[.103,.84,.087,.055],[.579,.777,.135,.119],[.72,.81,.118,.08],
+        [.84,.784,.044,.11],[0,.89,.43,.11],[.57,.89,.43,.11],[.43,.981,.14,.019]);
+      front([.013,.769,.088,.069],[.615,.746,.1,.091],[.835,.736,.048,.107],[.72,.793,.12,.04]);
+      this.stations = config.daily.stations.map(([name,goal,x,y],index) =>
+        ({name,goal,index,x:x*this.width,y:y*this.height}));
+      this.portals.push(rect([.44,.91,.12,.09]));
+      for (const s of this.stations) this.portals.push({x:s.x-48,y:s.y-34,w:96,h:68});
+    } else if (id === 'ruins') {
+      block([0,0,.44,.225],[.56,0,.44,.225],[.44,0,.12,.11],[0,.22,.215,.14],[.785,.22,.215,.14],
+        [0,.34,.105,.50],[.895,.34,.105,.50],[0,.835,.415,.165],[.585,.835,.415,.165],[.415,.94,.17,.06]);
+    } else if (id === 'amber') {
+      block([0,0,1,.225],[0,.22,.305,.09],[.695,.22,.305,.09],[0,.29,.085,.54],[.915,.29,.085,.54],
+        [0,.68,.255,.32],[.745,.68,.255,.32],[0,.875,1,.125]);
+    } else if (id === 'boss_ice') {
+      ringArena(0.50, 0.51, 0.39, 0.36, true);
+    } else if (id === 'boss_lightning') {
+      ringArena(0.50, 0.48, 0.365, 0.335, true);
+    } else if (id === 'boss_water') {
+      ringArena(0.50, 0.495, 0.315, 0.375, true);
+    } else if (id === 'boss_fire') {
+      ringArena(0.50, 0.51, 0.345, 0.365, false);
+    } else if (id === 'crystal') {
+      block([0,0,1,.122],[0,0,.406,.255],[.584,0,.416,.255],[0,.25,.188,.163],
+        [.812,.25,.188,.163],[0,.41,.111,.49],[.887,.41,.113,.49],
+        [0,.85,1,.15],[0,.75,.174,.11],[.826,.75,.174,.11],[.26,.246,.048,.079],
+        [.343,.238,.045,.055],[.685,.22,.047,.095],[.75,.27,.052,.106],
+        [.175,.31,.07,.07],[.115,.55,.092,.089],[.186,.745,.083,.084],[.748,.733,.052,.098],
+        [.43,.795,.139,.08],[.117,.4,.042,.063],[.85,.385,.05,.075]);
+      front([.18,.66,.078,.121],[.75,.66,.058,.115],[.68,.174,.061,.089],[.332,.136,.059,.113],
+        [.427,.707,.143,.111],[.105,.511,.105,.083]);
+    } else if (id === 'hub' || id === 'park') {
+      this.portals.push({x:616,y:214,w:144,h:112});
+      if (id === 'hub' && imageName === 'c_rank_gate_staging_industrial') {
+        block(
+          [0, 0, 1, 0.215],
+          [0.25, 0.20, 0.11, 0.055],
+          [0.64, 0.20, 0.14, 0.055],
+          [0, 0, 0.095, 1],
+          [0.06, 0.54, 0.06, 0.13],
+          [0.905, 0, 0.095, 1],
+          [0.86, 0.54, 0.06, 0.11],
+          [0.095, 0.385, 0.25, 0.052],
+          [0.655, 0.385, 0.25, 0.052],
+          [0, 0.84, 1, 0.16]
+        );
+      }
+    }
+  }
+
+  addActor(key,x,y,facing=1,seated=false) {
+    const [name,file,drawHeight] = this.config.actors[key];
+    const ver = file === 'ahn_sangmin' ? '28' : '22';
+    const actor = { key, x, y, name, drawHeight, facing, seated,
+      sprite:loadSpriteImg('./assets/sprites/'+file+'.png?v='+ver) };
+    this.actors.push(actor);
+    return actor;
+  }
+
+  resolveCollision(entity) {
+    resolveColliderRects(entity,this.width,this.height,this.colliders);
+  }
+
+  portalSlot(slot) {
+    const table = {
+      ruins: { top: [688, 172], boss: [688, 172], topLeft: [535, 220], left: [220, 425], right: [1156, 425], bottom: [688, 668] },
+      amber: { top: [688, 225], boss: [688, 225], topLeft: [520, 235], left: [195, 345], right: [1180, 345], bottom: [688, 645] },
+      crystal: { top: [688, 178], boss: [688, 178], topLeft: [555, 225], left: [290, 465], right: [1086, 465], bottom: [450, 600] },
+      fork: { top: [688, 228], boss: [688, 228], topLeft: [500, 232], left: [295, 650], right: [1155, 505], bottom: [688, 675] },
+      deep: { top: [688, 225], boss: [688, 225], topLeft: [485, 235], left: [270, 460], right: [1106, 460], bottom: [688, 665] },
+      boss_ice: { bottom: [688, 655] },
+      boss_lightning: { bottom: [688, 635] },
+      boss_water: { bottom: [688, 665] },
+      boss_fire: { bottom: [688, 635] },
+    };
+    const [bx, by] = (table[this.zoneId] && table[this.zoneId][slot]) || [688, 240];
+    let x = bx, y = by;
+    for (let step = 0; step < 18 && !this.canStand(x, y, 22); step++) {
+      x += Math.sign(688 - x) * 14;
+      y += Math.sign(430 - y) * 14;
+    }
+    return { x: Math.round(x), y: Math.round(y) };
+  }
+
+  setExitPortals(exits = []) {
+    this.exitPortals = exits.map((ex) => {
+      const pos = this.portalSlot(ex.slot);
+      return { ...ex, x: pos.x, y: pos.y, w: 68, h: 68, radius: 44 };
+    });
+    this.portals = this.exitPortals.map((ep) => ({
+      x: ep.x - 34,
+      y: ep.y - 44,
+      w: 68,
+      h: 68,
+      label: ep.label,
+    }));
+  }
+
+  tickTrap(dt,p,vfx,scene) {
+    if(!this.trap)this.trap={x:p.x,y:p.y,age:0};
+    const f=this.trap;
+    f.age+=dt;
+    if(f.age<1.1)return;
+    if(Math.hypot(p.x-f.x,p.y-f.y)<52 && p.takeDamage(this.config.effects.trapDamage,0,false,f)){
+      scene.triggerShake(4,.12);
+    }
+    vfx.playFx?.('small_explosion', f.x, f.y, { scale: 0.9 });
+    vfx.spawnPixelSparks(f.x,f.y,'#ff9b47',18,1.5);
+    this.trap=null;
+  }
+
+  // Seek around solid scenery with a shared, cached flood field per body size.
+  canStand(x,y,r) {
+    return x>=r && x<=this.width-r && y>=r && y<=this.height-r &&
+      !this.colliders.some(b => Math.max(b.x-x,0,x-b.x-b.w)**2 + Math.max(b.y-y,0,y-b.y-b.h)**2 < r*r);
+  }
+
+  waypoint(unit,target) {
+    const r = unit.radius, dx = target.x-unit.x, dy = target.y-unit.y;
+    const steps = Math.ceil(Math.hypot(dx,dy)/14);
+    let clear = true;
+    for (let i=1;i<steps;i++) {
+      if (!this.canStand(unit.x+dx*i/steps,unit.y+dy*i/steps,r)) { clear=false; break; }
+    }
+    if (clear) return target;
+    const size=32, cols=Math.ceil(this.width/size);
+    this.fields ??= new Map();
+    if (!this.fields.has(r)) {
+      const cells = new Map();
+      for (let y=size/2;y<this.height;y+=size) for (let x=size/2;x<this.width;x+=size) {
+        if (this.canStand(x,y,r+1)) cells.set(Math.floor(y/size)*cols+Math.floor(x/size),{x,y});
+      }
+      for (const [key,p] of cells) p.neighbors=[-1,1,-cols,cols].map(d=>cells.get(key+d)).filter(Boolean);
+      this.fields.set(r,{ cells:[...cells.values()], byKey:cells });
+    }
+    const field=this.fields.get(r);
+    const nearest = point => {
+      const cx=Math.floor(point.x/size), cy=Math.floor(point.y/size);
+      const direct=field.byKey.get(cy*cols+cx);
+      if (direct) return direct;
+      let best=null, cost=Infinity;
+      for (let oy=-1;oy<=1;oy++) for (let ox=-1;ox<=1;ox++) {
+        const cand=field.byKey.get((cy+oy)*cols+(cx+ox));
+        if (!cand) continue;
+        const d=(cand.x-point.x)**2+(cand.y-point.y)**2;
+        if (d<cost) { cost=d; best=cand; }
+      }
+      if (best) return best;
+      for (const p of field.cells) {
+        const d=(p.x-point.x)**2+(p.y-point.y)**2;
+        if (d<cost) { cost=d; best=p; }
+      }
+      return best;
+    };
+    const key=Math.floor(target.y/size)*cols+Math.floor(target.x/size);
+    if (field.key!==key) {
+      field.key=key;
+      for (const p of field.cells) p.next=null;
+      const root=nearest(target);
+      if (!root) return target;
+      const queue=[root];
+      root.next=root;
+      for (let i=0;i<queue.length;i++) for (const n of queue[i].neighbors) {
+        if (!n.next) { n.next=queue[i]; queue.push(n); }
+      }
+    }
+    return nearest(unit)?.next ?? target;
+  }
+
+  renderFloor(ctx,camera,time,unused,vfx) {
+    const x=-Math.round(camera.x), y=-Math.round(camera.y);
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
+    if (this.bg.naturalWidth) ctx.drawImage(this.bg,x,y,this.width,this.height);
+    ctx.translate(x,y);
+    if(this.trap){
+      const f=this.trap;
+      const u=Math.min(1,f.age/1.1);
+      ctx.strokeStyle='#fb923c';ctx.lineWidth=2;
+      ctx.setLineDash([7,5]);ctx.lineDashOffset=-time*48;
+      ctx.beginPath();ctx.arc(f.x,f.y,52,0,Math.PI*2);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle='rgba(249,115,22,0.14)';
+      ctx.beginPath();ctx.arc(f.x,f.y,52*u,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#fde047';ctx.lineWidth=1.5;ctx.stroke();
+    }
+    for (const s of this.stations) {
+      const color=s.done?'#6ee7b7':'#7dd3fc';
+      ctx.strokeStyle=color;
+      ctx.lineWidth=2;
+      ctx.beginPath(); ctx.ellipse(s.x,s.y+9,41,15,0,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle='#071c30ea'; ctx.fillRect(s.x-56,s.y-66,112,24);
+      ctx.textAlign='center'; ctx.font='bold 12px Segoe UI'; ctx.fillStyle=color;
+      ctx.fillText((s.done?'✓ ':'[E] ')+s.name,s.x,s.y-50);
+    }
+    if (this.zoneId === 'hub' && this.campMatImg?.naturalWidth > 0) {
+      const { cx, cy, mw } = this.campMatPos || { cx: 455, cy: 552, mw: 320 };
+      const mh = Math.round((mw * this.campMatImg.naturalHeight) / this.campMatImg.naturalWidth);
+      const mx = Math.round(cx - mw / 2);
+      const my = Math.round(cy - mh / 2);
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(cx, my + mh - 6, Math.round(mw * 0.44), Math.round(mh * 0.18), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(this.campMatImg, mx, my, mw, mh);
+    }
+    ctx.restore();
+    if (this.zoneId==='hub'||this.zoneId==='park') vfx.drawPortal(ctx,camera,688,278,time,'blue',1.55);
+    for (const ep of this.exitPortals) {
+      vfx?.drawPortal?.(ctx, camera, ep.x, ep.y, time, ep.style, ep.room === 5 ? 1.38 : 1.08);
+    }
+    for (const e of this.enemies) e.drawWarning(ctx,camera,vfx);
+  }
+
+  renderPortalLabels(ctx, camera) {
+    ctx.save();
+    ctx.font = 'bold 11.5px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    if (this.zoneId === 'hub') {
+      const px = Math.round(688 - camera.x);
+      const ly = Math.max(24, Math.round(278 - camera.y - 82));
+      const lbl = this.nearHubGate && this.hubGateLabel ? this.hubGateLabel : '[ Cổng Hạng C ]';
+      const tw = Math.ceil(ctx.measureText(lbl).width);
+      ctx.fillStyle = this.nearHubGate ? 'rgba(6, 28, 56, 0.94)' : 'rgba(6, 16, 32, 0.84)';
+      ctx.fillRect(px - Math.round(tw / 2) - 8, ly - 13, tw + 16, 18);
+      ctx.strokeStyle = this.nearHubGate ? '#7dd3fc' : '#38bdf8';
+      ctx.lineWidth = this.nearHubGate ? 1.5 : 1;
+      ctx.strokeRect(px - Math.round(tw / 2) - 8, ly - 13, tw + 16, 18);
+      ctx.fillStyle = this.nearHubGate ? '#ffffff' : '#bae6fd';
+      ctx.fillText(lbl, px, ly);
+    }
+    if (this.exitPortals?.length) {
+      for (const ep of this.exitPortals) {
+        const isNear = this.nearPortal === ep;
+        const px = Math.round(ep.x - camera.x);
+        const ly = Math.max(24, Math.min(camera.height - 16, Math.round(ep.y - camera.y - (ep.room === 5 ? 84 : 68))));
+        const lbl = isNear ? `[E / F] Bước vào ${ep.label.replace(/^\[|\]$/g, '')}` : ep.label;
+        const tw = Math.ceil(ctx.measureText(lbl).width);
+        ctx.fillStyle = ep.room === 5 ? (isNear ? 'rgba(68, 10, 26, 0.95)' : 'rgba(42, 8, 18, 0.9)') : (isNear ? 'rgba(8, 28, 54, 0.95)' : 'rgba(6, 16, 32, 0.88)');
+        ctx.fillRect(px - Math.round(tw / 2) - 8, ly - 13, tw + 16, 18);
+        ctx.strokeStyle = isNear ? '#ffffff' : (ep.room === 5 ? '#fb7185' : ep.style === 'green' ? '#34d399' : '#38bdf8');
+        ctx.lineWidth = isNear ? 1.5 : 1;
+        ctx.strokeRect(px - Math.round(tw / 2) - 8, ly - 13, tw + 16, 18);
+        ctx.fillStyle = isNear ? '#ffffff' : (ep.room === 5 ? '#fecdd3' : ep.style === 'green' ? '#a7f3d0' : '#e0f2fe');
+        ctx.fillText(lbl, px, ly);
+      }
+    }
+    ctx.restore();
+  }
+
+  getYSortRenderables(_eye, _cleared, _vfx, time, player) {
+    const chestItems = this.chest ? [{
+      baseY: this.chest.y + 12,
+      draw: (ctx, cam) => {
+        const sx = Math.round(this.chest.x - cam.x);
+        const sy = Math.round(this.chest.y - cam.y);
+        const prev = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.56)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 6, 32, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (this.chestImg?.naturalWidth > 0) {
+          const sw = this.chestImg.naturalWidth / 2;
+          const sh = this.chestImg.naturalHeight;
+          const dh = 62;
+          const dw = Math.round((dh * sw) / sh);
+          const opened = this.chest.state === 'opened';
+          const shaking = this.chest.state === 'opening';
+          const shakeX = shaking ? Math.round(Math.sin((time || 0) * 78) * 3) : 0;
+          ctx.save();
+          ctx.translate(sx + shakeX, sy + 10);
+          if (shaking) ctx.scale(1.06, 0.94);
+          ctx.drawImage(this.chestImg, opened ? sw : 0, 0, sw, sh, -Math.round(dw / 2), -dh, dw, dh);
+          ctx.restore();
+        }
+        if (this.chest.state === 'closed') {
+          const tNow = time || 0;
+          for (let i = 0; i < 4; i++) {
+            const ph = tNow * 3.4 + i * 1.57;
+            if (Math.sin(ph) < -0.15) continue;
+            const px = sx + Math.round(Math.cos(ph * 0.7 + i) * 14);
+            const py = sy - 18 + Math.round(Math.sin(ph * 1.1) * 6);
+            ctx.fillStyle = i % 2 === 0 ? '#e0f2fe' : '#38bdf8';
+            ctx.fillRect(px - 1, py - 1, 3, 3);
+          }
+          const lbl = this.config?.text?.chest || '[E] Mở Rương';
+          ctx.font = 'bold 11.5px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          const tw = Math.ceil(ctx.measureText(lbl).width);
+          ctx.fillStyle = 'rgba(5, 13, 28, 0.88)';
+          ctx.fillRect(sx - Math.round(tw / 2) - 7, sy - 76, tw + 14, 18);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(sx - Math.round(tw / 2) - 7, sy - 76, tw + 14, 18);
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillText(lbl, sx, sy - 63);
+        }
+        ctx.imageSmoothingEnabled = prev;
+      },
+    }] : [];
+    return [
+      ...(this.jinAhNpc ? [jinAhRenderable(this.jinAhNpc, player)] : []),
+      ...chestItems,
+      ...this.foregroundZones.map(b=>({baseY:b.baseY??b.y+b.h,draw:(ctx,cam)=>{
+        if (!this.bg.naturalWidth) return;
+        const kx=this.bg.naturalWidth/this.width,ky=this.bg.naturalHeight/this.height;
+        ctx.drawImage(this.bg,b.x*kx,b.y*ky,b.w*kx,b.h*ky,b.x-Math.round(cam.x),b.y-Math.round(cam.y),b.w,b.h);
+      }})),
+      ...this.actors.map(a=>({baseY:a.y+12,draw:(ctx,cam,t)=>{
+        const sx = Math.round(a.x - cam.x);
+        const sy = Math.round(a.y - cam.y);
+        if (a.campSeated) {
+          const hop = a.shockHop > 0 ? -Math.sin((1 - a.shockHop / 0.36) * Math.PI) * 10 : 0;
+          const sway = Math.sin((t || 0) * 2.2 + (a.x || 0) * 0.05) * 0.7;
+          const prevS = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.34)';
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + 9, 13, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          if (a.sprite?.complete && a.sprite.naturalHeight > 0) {
+            const dh = a.drawHeight || 44;
+            const dw = Math.round(dh * (a.sprite.naturalWidth / a.sprite.naturalHeight));
+            ctx.save();
+            ctx.translate(sx, Math.round(sy - 8 + hop + sway));
+            ctx.scale(a.facing || 1, 0.94);
+            ctx.drawImage(a.sprite, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
+            ctx.restore();
+          }
+          if (a.name && !a.pixelEmote) {
+            ctx.save();
+            ctx.font = 'bold 10px "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            const nw = Math.ceil(ctx.measureText(a.name).width);
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
+            ctx.fillRect(sx - Math.round(nw / 2) - 4, sy - (a.drawHeight || 44) + 2, nw + 8, 14);
+            ctx.fillStyle = a.key === 'han' ? '#fde047' : '#e2e8f0';
+            ctx.fillText(a.name, sx, sy - (a.drawHeight || 44) + 12);
+            ctx.restore();
+          }
+          ctx.imageSmoothingEnabled = prevS;
+        } else if (!a.seated) {
+          drawLabeledChibiNpc(ctx,cam,a,t);
+        } else {
+          drawCafeGuest(ctx,cam,a,a.sprite,t,a.key==='han'?'han':'jinho');
+          ctx.save();ctx.textAlign='center';ctx.font='bold 11px Segoe UI';
+          if (!a.pixelEmote) {
+            ctx.fillStyle='#051020db';ctx.fillRect(a.x-cam.x-50,a.y-cam.y-58,100,17);
+            ctx.fillStyle='#a8ecff';ctx.fillText(a.name,a.x-cam.x,a.y-cam.y-46);
+          }
+          ctx.restore();
+        }
+        if (a.bubbleTimer > 0 && a.bubbleText) {
+          const by = sy - (a.drawHeight || 44) - (a.pixelEmote ? 26 : 16);
+          ctx.save();
+          ctx.font = 'bold 10px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          const tw = Math.ceil(ctx.measureText(a.bubbleText).width);
+          ctx.fillStyle = 'rgba(8, 18, 36, 0.92)';
+          ctx.fillRect(sx - Math.round(tw / 2) - 6, by - 12, tw + 12, 16);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(sx - Math.round(tw / 2) - 6, by - 12, tw + 12, 16);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(a.bubbleText, sx, by);
+          ctx.restore();
+        }
+      }})),
+      ...(this.allyJinHo ? [{ baseY: this.allyJinHo.y + 12, draw: (ctx, cam, t) => this.allyJinHo.draw(ctx, cam, t) }] : []),
+      ...this.enemies.filter(e=>e.hp>0).map(e=>({baseY:e.y+10,draw:(ctx,cam,t)=>e.draw(ctx,cam,t)}))
+    ];
+  }
+
+  renderLighting(ctx,camera) {
+    if(!this.guardian)return;
+    ctx.save();
+    ctx.translate(-Math.round(camera.x),-Math.round(camera.y));
+    weather(ctx,this.guardian);
+    ctx.restore();
+  }
+  renderDebugOverlay(ctx,camera,mouse) {
+    renderZoneDebugOverlay(ctx,camera,'C7 '+this.zoneId,this.width,this.height,this,mouse);
   }
 }
 
@@ -5259,5 +5716,1844 @@ export class DemonCastleMap {
 
   renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
     Chapter4Map.prototype.renderDebugOverlay.call(this, ctx, camera, mouseWorld);
+  }
+}
+
+// Jin-Ah uses the same ground line as the player, even in the enlarged apartment scenes.
+function jinAhRenderable(npc, player) {
+  const playerHeight = Math.round(player.drawHeight * player.renderScale);
+  const height = Math.ceil(playerHeight * npc.heightRatio);
+  const feet = npc.y - 8 + Math.round(playerHeight / 2);
+  npc.drawHeight = height;
+  return {
+    baseY: npc.y + 12,
+    draw(ctx, camera) {
+      const image = npc.sprite;
+      if (!image?.naturalHeight) return;
+      const x = Math.round(npc.x - camera.x);
+      const y = Math.round(feet - camera.y);
+      const width = Math.round(height * image.naturalWidth / image.naturalHeight);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 1, width / 2, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(image, x - Math.round(width / 2), y - height, width, height);
+      if (!npc.pixelEmote) {
+        ctx.font = 'bold 11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#090b10';
+        ctx.fillText(npc.name, x + 1, y - height - 5);
+        ctx.fillStyle = '#fbcfe8';
+        ctx.fillText(npc.name, x, y - height - 6);
+      }
+      ctx.restore();
+    },
+  };
+}
+
+const spriteImgCache = new Map();
+
+function loadSpriteImg(src) {
+  let img = spriteImgCache.get(src);
+  if (img) return img;
+  img = new Image();
+  img.src = src;
+  spriteImgCache.set(src, img);
+  return img;
+}
+
+function drawLabeledChibiNpc(ctx, camera, npc, timeSec = 0) {
+  if (!npc || npc.visible === false || npc.hidden) return;
+  const shiver =
+    npc.tremble && Math.sin(timeSec * 4.5 + (npc.x || 0) * 0.1) > 0.2
+      ? Math.round(Math.sin(timeSec * 48))
+      : 0;
+  const sx = Math.round(npc.x - camera.x + shiver);
+  const sy = Math.round(npc.y - camera.y);
+  const prevSmooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + 11, 13, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const img = npc.sprite;
+  const dh = npc.drawHeight || 46;
+  const bowOffset = npc.bowed ? 2 : 0;
+  const bob = npc.isMoving ? Math.abs(Math.sin((npc.walkTime || timeSec) * 11)) * -3.5 : 0;
+  if (img && img.complete && img.naturalHeight > 0) {
+    const aspect = img.naturalWidth / img.naturalHeight;
+    const dw = Math.round(dh * aspect);
+    ctx.save();
+    ctx.globalAlpha = npc.alpha ?? 1;
+    ctx.translate(sx, Math.round(sy - 8 + bob + bowOffset));
+    ctx.scale(npc.facing || 1, npc.bowed ? 0.94 : 1);
+    ctx.drawImage(img, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = npc.fallbackColor || '#64748b';
+    ctx.beginPath();
+    ctx.arc(sx, sy - 8, 12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (npc.name && (npc.alpha ?? 1) > 0.2) {
+    ctx.save();
+    ctx.globalAlpha = npc.alpha ?? 1;
+    ctx.font = 'bold 10px "Segoe UI", sans-serif';
+    const nw = Math.ceil(ctx.measureText(npc.name).width);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
+    ctx.fillRect(sx - Math.round(nw / 2) - 4, sy - dh + 4, nw + 8, 14);
+    ctx.fillStyle = npc.nameColor || '#e2e8f0';
+    ctx.fillText(npc.name, sx, sy - dh + 14);
+    ctx.restore();
+  }
+
+  ctx.imageSmoothingEnabled = prevSmooth;
+}
+
+/**
+ * Chapter 6 Scene 1: D-Rank Gate Gathering Park (assets/maps/d_rank_gate_meeting.png?v=19).
+ * 2.5D F9-verified colliders + unobstructed Blue D-Rank Portal + Cartenon survivors & Kang Tae-Shik.
+ */
+export class DRankParkMap {
+  constructor() {
+    this.zoneId = 'd_rank_park';
+    this.width = 1376;
+    this.height = 768;
+    this.bgImage = new Image();
+    this.bgLoaded = false;
+    this.bgImage.onload = () => {
+      this.bgLoaded = true;
+    };
+    this.bgImage.src = './assets/maps/d_rank_gate_meeting.png?v=19';
+
+    const toPx = (r) => ({
+      x: Math.round(r.nx * this.width),
+      y: Math.round(r.ny * this.height),
+      w: Math.round(r.nw * this.width),
+      h: Math.round(r.nh * this.height),
+      ...(r.baseNy !== undefined ? { baseY: Math.round(r.baseNy * this.height) } : {}),
+    });
+
+    this.colliders = [
+      // Outer buildings, street borders, and top stairs
+      { nx: 0.0, ny: 0.0, nw: 1.0, nh: 0.075 },
+      { nx: 0.0, ny: 0.0, nw: 0.095, nh: 0.92 },
+      { nx: 0.905, ny: 0.0, nw: 0.095, nh: 0.92 },
+      { nx: 0.0, ny: 0.87, nw: 0.142, nh: 0.13 },
+      { nx: 0.86, ny: 0.87, nw: 0.14, nh: 0.13 },
+      // Bottom outer fence/hedges & avenue cap
+      { nx: 0.142, ny: 0.895, nw: 0.298, nh: 0.105 },
+      { nx: 0.56, ny: 0.895, nw: 0.30, nh: 0.105 },
+      { nx: 0.44, ny: 0.95, nw: 0.12, nh: 0.05 },
+
+      // Upper-left lawn props (fence, tree trunk, bench, road-side iron fence)
+      { nx: 0.095, ny: 0.075, nw: 0.20, nh: 0.075 },
+      { nx: 0.11, ny: 0.12, nw: 0.085, nh: 0.145 },
+      { nx: 0.20, ny: 0.21, nw: 0.065, nh: 0.045 },
+      { nx: 0.10, ny: 0.34, nw: 0.16, nh: 0.045 },
+
+      // Upper-right lawn props (fence, tree trunk, bench, road-side iron fence)
+      { nx: 0.705, ny: 0.075, nw: 0.20, nh: 0.075 },
+      { nx: 0.805, ny: 0.12, nw: 0.085, nh: 0.145 },
+      { nx: 0.735, ny: 0.21, nw: 0.065, nh: 0.045 },
+      { nx: 0.74, ny: 0.34, nw: 0.16, nh: 0.045 },
+
+      // Lower-left park props ONLY (dirt paths & grass around 0.15..0.44 stay open to walk!)
+      { nx: 0.145, ny: 0.56, nw: 0.135, nh: 0.032 },
+      { nx: 0.102, ny: 0.61, nw: 0.062, nh: 0.092 },
+      { nx: 0.166, ny: 0.635, nw: 0.068, nh: 0.038 },
+      { nx: 0.10, ny: 0.78, nw: 0.055, nh: 0.08 },
+      { nx: 0.295, ny: 0.72, nw: 0.135, nh: 0.032 },
+
+      // Lower-right park props ONLY (dirt paths & grass around 0.56..0.85 stay open to walk!)
+      { nx: 0.72, ny: 0.56, nw: 0.135, nh: 0.032 },
+      { nx: 0.836, ny: 0.61, nw: 0.062, nh: 0.092 },
+      { nx: 0.766, ny: 0.635, nw: 0.068, nh: 0.038 },
+      { nx: 0.845, ny: 0.78, nw: 0.055, nh: 0.08 },
+      { nx: 0.57, ny: 0.72, nw: 0.135, nh: 0.032 },
+
+      // Top courtyard side barriers (center 0.44..0.56 stays wide open to D-Rank portal)
+      { nx: 0.295, ny: 0.292, nw: 0.145, nh: 0.042 },
+      { nx: 0.56, ny: 0.292, nw: 0.145, nh: 0.042 },
+    ].map(toPx);
+
+    this.stairZones = [];
+    this.foregroundZones = [];
+
+    this.spawnPoint = {
+      x: Math.round(0.5 * this.width),
+      y: Math.round(0.82 * this.height),
+    };
+
+    this.portals = [
+      {
+        id: 'd_rank_park_gate',
+        cx: Math.round(0.5 * this.width),
+        cy: Math.round(0.205 * this.height),
+        portalFootY: Math.round(0.245 * this.height),
+        portalScale: 1.06,
+        label: 'Bước vào Cổng Hầm Ngục Hạng D',
+        labelOffsetY: 94,
+      },
+    ];
+
+    this.sprites = {
+      song: loadSpriteImg('./assets/sprites/song_chiyul.png'),
+      joohee: loadSpriteImg('./assets/sprites/lee_joohee.png'),
+      sangshik: loadSpriteImg('./assets/sprites/kim_sangshik.png'),
+      kang: loadSpriteImg('./assets/sprites/kang_taeshik.png?v=19'),
+      prisoner: loadSpriteImg('./assets/sprites/prisoner_hunter.png'),
+      raid1: loadSpriteImg('./assets/sprites/raid_hunter_1.png'),
+      raid2: loadSpriteImg('./assets/sprites/raid_hunter_2.png'),
+    };
+
+    this.npcs = [];
+    this.reset();
+  }
+
+  reset() {
+    this.npcs = [
+      {
+        id: 'song',
+        name: 'Song Chi-Yul',
+        nameColor: '#fdba74',
+        sprite: this.sprites.song,
+        x: Math.round(0.415 * this.width),
+        y: Math.round(0.47 * this.height),
+        drawHeight: 46,
+        facing: 1,
+        walkTime: 0,
+        isMoving: false,
+      },
+      {
+        id: 'joohee',
+        name: 'Lee Joo-Hee',
+        nameColor: '#86efac',
+        sprite: this.sprites.joohee,
+        x: Math.round(0.465 * this.width),
+        y: Math.round(0.53 * this.height),
+        drawHeight: 43,
+        facing: 1,
+        walkTime: 0,
+        isMoving: false,
+      },
+      {
+        id: 'sangshik',
+        name: 'Kim Sang-Shik',
+        nameColor: '#cbd5e1',
+        sprite: this.sprites.sangshik,
+        x: Math.round(0.375 * this.width),
+        y: Math.round(0.55 * this.height),
+        drawHeight: 46,
+        facing: 1,
+        walkTime: 0,
+        isMoving: false,
+      },
+      {
+        id: 'raid1',
+        name: '[Thợ săn 1]',
+        nameColor: '#93c5fd',
+        sprite: this.sprites.raid1,
+        x: Math.round(0.335 * this.width),
+        y: Math.round(0.45 * this.height),
+        drawHeight: 46,
+        facing: 1,
+        walkTime: 0,
+        isMoving: false,
+      },
+      {
+        id: 'raid2',
+        name: '[Thợ săn 2]',
+        nameColor: '#93c5fd',
+        sprite: this.sprites.raid2,
+        x: Math.round(0.325 * this.width),
+        y: Math.round(0.515 * this.height),
+        drawHeight: 46,
+        facing: 1,
+        walkTime: 0,
+        isMoving: false,
+      },
+      {
+        id: 'kang',
+        name: 'Kang Tae-Shik',
+        nameColor: '#c084fc',
+        sprite: this.sprites.kang,
+        x: Math.round(0.545 * this.width),
+        y: Math.round(0.48 * this.height),
+        drawHeight: 46,
+        facing: -1,
+        walkTime: 0,
+        isMoving: false,
+      },
+      {
+        id: 'prisoner1',
+        name: '[Tù nhân 1]',
+        nameColor: '#94a3b8',
+        sprite: this.sprites.prisoner,
+        x: Math.round(0.605 * this.width),
+        y: Math.round(0.45 * this.height),
+        drawHeight: 46,
+        facing: -1,
+        walkTime: 0,
+        isMoving: false,
+      },
+      {
+        id: 'prisoner2',
+        name: '[Tù nhân 2]',
+        nameColor: '#94a3b8',
+        sprite: this.sprites.prisoner,
+        x: Math.round(0.64 * this.width),
+        y: Math.round(0.515 * this.height),
+        drawHeight: 46,
+        facing: -1,
+        walkTime: 0,
+        isMoving: false,
+      },
+      {
+        id: 'prisoner3',
+        name: '[Tù nhân 3]',
+        nameColor: '#94a3b8',
+        sprite: this.sprites.prisoner,
+        x: Math.round(0.595 * this.width),
+        y: Math.round(0.575 * this.height),
+        drawHeight: 46,
+        facing: -1,
+        walkTime: 0,
+        isMoving: false,
+      },
+    ];
+  }
+
+  getNpc(id) {
+    return this.npcs.find((n) => n.id === id) || null;
+  }
+
+  resolveCollision(entity) {
+    resolveColliderRects(entity, this.width, this.height, this.colliders);
+  }
+
+  isNearReunionGroup(wx, wy) {
+    return Math.hypot(wx - Math.round(0.5 * this.width), wy - Math.round(0.52 * this.height)) <= 135;
+  }
+
+  getActivePortalNear(wx, wy, gateOpen = false) {
+    if (!gateOpen) return null;
+    const p = this.portals[0];
+    if (Math.hypot(wx - p.cx, wy - p.portalFootY) <= 78) return p;
+    return null;
+  }
+
+  update() {}
+
+  renderFloor(ctx, camera, time, gateOpen = false, vfx = null) {
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, camera.width, camera.height);
+    }
+
+    if (vfx?.drawPortal) {
+      const p = this.portals[0];
+      vfx.drawPortal(
+        ctx,
+        camera,
+        p.cx,
+        p.portalFootY,
+        time,
+        'blue',
+        gateOpen ? p.portalScale : p.portalScale * 0.85
+      );
+    }
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  getYSortRenderables(_eye, _cleared, _vfx, timeSec = 0) {
+    return this.npcs.map((npc) => ({
+      baseY: npc.y + 12,
+      draw: (ctx, cam) => drawLabeledChibiNpc(ctx, cam, npc, timeSec),
+    }));
+  }
+
+  renderLighting() {}
+
+  renderPortalLabels(ctx, camera, _time, gateOpen = false) {
+    if (!gateOpen) return;
+    const p = this.portals[0];
+    const px = Math.round(p.cx - camera.x);
+    const ly = Math.max(24, Math.round(p.portalFootY - camera.y - p.labelOffsetY));
+    ctx.save();
+    ctx.font = 'bold 11.5px "Segoe UI", sans-serif';
+    const tw = Math.ceil(ctx.measureText(p.label).width);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(7, 14, 30, 0.88)';
+    ctx.fillRect(px - Math.round(tw / 2) - 8, ly - 13, tw + 16, 18);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillText(p.label, px, ly);
+    ctx.restore();
+  }
+
+  renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
+    Chapter4Map.prototype.renderDebugOverlay.call(this, ctx, camera, mouseWorld);
+  }
+}
+
+/**
+ * Chapter 6 Scene 2: D-Rank Goblin Dungeon Fork (assets/maps/d_rank_dungeon_fork.png?v=19).
+ * 2.5D F9-verified rock ridges, crates, stairs, pillar foregrounds, flame-only campfires/torches & split sequence.
+ */
+export class DRankForkMap {
+  constructor() {
+    this.zoneId = 'd_rank_fork';
+    this.width = 1376;
+    this.height = 768;
+    this.bgImage = new Image();
+    this.bgLoaded = false;
+    this.bgImage.onload = () => {
+      this.bgLoaded = true;
+    };
+    this.bgImage.src = './assets/maps/d_rank_dungeon_fork.png?v=19';
+
+    this.goblinSprite = loadSpriteImg('./assets/sprites/goblin_warrior.png');
+
+    const toPx = (r) => ({
+      x: Math.round(r.nx * this.width),
+      y: Math.round(r.ny * this.height),
+      w: Math.round(r.nw * this.width),
+      h: Math.round(r.nh * this.height),
+      ...(r.baseNy !== undefined ? { baseY: Math.round(r.baseNy * this.height) } : {}),
+    });
+
+    this.colliders = [
+      // Cave perimeter walls (leaving top-left tunnel approach open to portal)
+      { nx: 0.0, ny: 0.0, nw: 1.0, nh: 0.215 },
+      { nx: 0.0, ny: 0.0, nw: 0.04, nh: 1.0 },
+      { nx: 0.955, ny: 0.0, nw: 0.045, nh: 1.0 },
+      { nx: 0.0, ny: 0.88, nw: 0.44, nh: 0.12 },
+      { nx: 0.56, ny: 0.88, nw: 0.44, nh: 0.12 },
+      { nx: 0.44, ny: 0.935, nw: 0.12, nh: 0.065 },
+      // Two mid-cave rocky ridges creating branches + stairs corridor
+      { nx: 0.04, ny: 0.415, nw: 0.30, nh: 0.17 },
+      { nx: 0.64, ny: 0.42, nw: 0.148, nh: 0.165 },
+      // Crates, barricades, tents & pillar bases
+      { nx: 0.04, ny: 0.25, nw: 0.07, nh: 0.125 },
+      { nx: 0.38, ny: 0.25, nw: 0.065, nh: 0.075 },
+      { nx: 0.525, ny: 0.255, nw: 0.065, nh: 0.075 },
+      { nx: 0.665, ny: 0.285, nw: 0.038, nh: 0.048 },
+      { nx: 0.885, ny: 0.23, nw: 0.07, nh: 0.115 },
+      { nx: 0.04, ny: 0.625, nw: 0.09, nh: 0.125 },
+      { nx: 0.04, ny: 0.775, nw: 0.065, nh: 0.105 },
+      { nx: 0.724, ny: 0.70, nw: 0.04, nh: 0.07 },
+      { nx: 0.885, ny: 0.61, nw: 0.07, nh: 0.125 },
+      // 4 stone campfire rings
+      { nx: 0.602, ny: 0.335, nw: 0.034, nh: 0.036 },
+      { nx: 0.368, ny: 0.512, nw: 0.034, nh: 0.036 },
+      { nx: 0.136, ny: 0.77, nw: 0.034, nh: 0.036 },
+      { nx: 0.832, ny: 0.755, nw: 0.034, nh: 0.036 },
+    ].map(toPx);
+
+    this.stairZones = [{ nx: 0.795, ny: 0.43, nw: 0.088, nh: 0.158 }].map(toPx);
+
+    // Strictly upper shafts of the 2 stone pillars (zero overlap near top-left tunnel)
+    this.foregroundZones = [
+      { nx: 0.662, ny: 0.075, nw: 0.044, nh: 0.22, baseNy: 0.31 },
+      { nx: 0.722, ny: 0.555, nw: 0.046, nh: 0.16, baseNy: 0.74 },
+    ].map(toPx);
+
+    this.spawnPoint = {
+      x: Math.round(0.5 * this.width),
+      y: Math.round(0.80 * this.height),
+    };
+
+    this.portals = [
+      {
+        id: 'fork_top_left_branch',
+        cx: Math.round(0.185 * this.width),
+        cy: Math.round(0.245 * this.height),
+        portalFootY: Math.round(0.27 * this.height),
+        portalScale: 0.92,
+        label: 'Tiến vào nhánh hang trên-trái',
+        labelOffsetY: 84,
+      },
+    ];
+
+    this.campfires = [
+      { x: Math.round(0.619 * this.width), y: Math.round(0.352 * this.height), phase: 0.1, scale: 0.68 },
+      { x: Math.round(0.385 * this.width), y: Math.round(0.528 * this.height), phase: 0.8, scale: 0.68 },
+      { x: Math.round(0.153 * this.width), y: Math.round(0.788 * this.height), phase: 1.4, scale: 0.68 },
+      { x: Math.round(0.849 * this.width), y: Math.round(0.772 * this.height), phase: 2.1, scale: 0.68 },
+    ];
+
+    this.torches = [
+      { x: Math.round(0.111 * this.width), y: Math.round(0.162 * this.height), phase: 0.0, scale: 0.68 },
+      { x: Math.round(0.444 * this.width), y: Math.round(0.112 * this.height), phase: 0.6, scale: 0.68 },
+      { x: Math.round(0.556 * this.width), y: Math.round(0.112 * this.height), phase: 1.2, scale: 0.68 },
+      { x: Math.round(0.89 * this.width), y: Math.round(0.162 * this.height), phase: 1.8, scale: 0.68 },
+    ];
+
+    this.sprites = {
+      song: loadSpriteImg('./assets/sprites/song_chiyul.png'),
+      joohee: loadSpriteImg('./assets/sprites/lee_joohee.png'),
+      sangshik: loadSpriteImg('./assets/sprites/kim_sangshik.png'),
+      kang: loadSpriteImg('./assets/sprites/kang_taeshik.png?v=19'),
+      prisoner: loadSpriteImg('./assets/sprites/prisoner_hunter.png'),
+      raid1: loadSpriteImg('./assets/sprites/raid_hunter_1.png'),
+      raid2: loadSpriteImg('./assets/sprites/raid_hunter_2.png'),
+    };
+
+    this.enemies = [];
+    this.allies = [];
+    this.firebolts = [];
+    this.healCooldown = 0;
+    this.splitWalking = false;
+    this.splitWalkDone = false;
+    this.reset();
+  }
+
+  reset() {
+    this.splitWalking = false;
+    this.splitWalkDone = false;
+    this.firebolts = [];
+    this.healCooldown = 1.5;
+
+    const gobSpots = [
+      { id: 'fgob_1', nx: 0.61, ny: 0.56, facing: -1 },
+      { id: 'fgob_2', nx: 0.72, ny: 0.63, facing: -1 },
+      { id: 'fgob_3', nx: 0.83, ny: 0.62, facing: -1 },
+      { id: 'fgob_4', nx: 0.84, ny: 0.48, facing: -1 },
+      { id: 'fgob_5', nx: 0.76, ny: 0.34, facing: -1 },
+      { id: 'fgob_6', nx: 0.84, ny: 0.30, facing: -1 },
+    ];
+    this.enemies = gobSpots.map((s, idx) => ({
+      id: s.id,
+      name: 'Goblin Hang Động',
+      aggroRole: idx < 3 ? 'player_hunter' : 'flanker',
+      x: Math.round(s.nx * this.width),
+      y: Math.round(s.ny * this.height),
+      hp: 165,
+      prevHp: 165,
+      maxHp: 165,
+      radius: 15,
+      drawHeight: 50,
+      atkCd: 0.45 + (idx % 3) * 0.25,
+      counterCd: 0,
+      reactiveReady: true,
+      facing: s.facing,
+      walkTime: Math.random() * 2,
+      hitFlash: 0,
+      lungeTimer: 0,
+      lungeX: 0,
+      lungeY: 0,
+      aiState: 'chase',
+      aiTimer: 0,
+      aimAngle: 0,
+      slashHitApplied: false,
+      isCounter: false,
+      strafeDir: idx % 2 === 0 ? 1 : -1,
+      deathPopped: false,
+    }));
+
+    this.allies = [
+      {
+        id: 'song',
+        name: 'Song Chi-Yul',
+        nameColor: '#fdba74',
+        sprite: this.sprites.song,
+        x: Math.round(0.41 * this.width),
+        y: Math.round(0.75 * this.height),
+        drawHeight: 46,
+        facing: 1,
+        hp: 400,
+        maxHp: 400,
+        radius: 14,
+        atkCd: 0.7,
+        walkTime: 0,
+        isMoving: false,
+        role: 'mage',
+        alpha: 1,
+        hidden: false,
+      },
+      {
+        id: 'joohee',
+        name: 'Lee Joo-Hee',
+        nameColor: '#86efac',
+        sprite: this.sprites.joohee,
+        x: Math.round(0.45 * this.width),
+        y: Math.round(0.83 * this.height),
+        drawHeight: 43,
+        facing: 1,
+        hp: 360,
+        maxHp: 360,
+        radius: 13,
+        atkCd: 1.0,
+        walkTime: 0,
+        isMoving: false,
+        role: 'healer',
+        alpha: 1,
+        hidden: false,
+      },
+      {
+        id: 'sangshik',
+        name: 'Kim Sang-Shik',
+        nameColor: '#cbd5e1',
+        sprite: this.sprites.sangshik,
+        x: Math.round(0.57 * this.width),
+        y: Math.round(0.76 * this.height),
+        drawHeight: 46,
+        facing: -1,
+        hp: 380,
+        maxHp: 380,
+        radius: 14,
+        atkCd: 0.8,
+        walkTime: 0,
+        isMoving: false,
+        role: 'melee',
+        alpha: 1,
+        hidden: false,
+      },
+      {
+        id: 'kang',
+        name: 'Kang Tae-Shik',
+        nameColor: '#c084fc',
+        sprite: this.sprites.kang,
+        x: Math.round(0.55 * this.width),
+        y: Math.round(0.69 * this.height),
+        drawHeight: 46,
+        facing: -1,
+        hp: 500,
+        maxHp: 500,
+        radius: 14,
+        atkCd: 0.55,
+        walkTime: 0,
+        isMoving: false,
+        role: 'assassin',
+        alpha: 1,
+        hidden: false,
+      },
+      {
+        id: 'prisoner1',
+        name: '[Tù nhân 1]',
+        nameColor: '#94a3b8',
+        sprite: this.sprites.prisoner,
+        x: Math.round(0.62 * this.width),
+        y: Math.round(0.71 * this.height),
+        drawHeight: 46,
+        facing: -1,
+        hp: 320,
+        maxHp: 320,
+        radius: 14,
+        atkCd: 0.9,
+        walkTime: 0,
+        isMoving: false,
+        role: 'prisoner',
+        alpha: 1,
+        hidden: false,
+      },
+      {
+        id: 'prisoner2',
+        name: '[Tù nhân 2]',
+        nameColor: '#94a3b8',
+        sprite: this.sprites.prisoner,
+        x: Math.round(0.65 * this.width),
+        y: Math.round(0.77 * this.height),
+        drawHeight: 46,
+        facing: -1,
+        hp: 320,
+        maxHp: 320,
+        radius: 14,
+        atkCd: 1.0,
+        walkTime: 0,
+        isMoving: false,
+        role: 'prisoner',
+        alpha: 1,
+        hidden: false,
+      },
+      {
+        id: 'prisoner3',
+        name: '[Tù nhân 3]',
+        nameColor: '#94a3b8',
+        sprite: this.sprites.prisoner,
+        x: Math.round(0.60 * this.width),
+        y: Math.round(0.81 * this.height),
+        drawHeight: 46,
+        facing: -1,
+        hp: 320,
+        maxHp: 320,
+        radius: 14,
+        atkCd: 1.1,
+        walkTime: 0,
+        isMoving: false,
+        role: 'prisoner',
+        alpha: 1,
+        hidden: false,
+      },
+      {
+        id: 'raid1',
+        name: '[Thợ săn 1]',
+        nameColor: '#93c5fd',
+        sprite: this.sprites.raid1,
+        x: Math.round(0.49 * this.width),
+        y: Math.round(0.67 * this.height),
+        drawHeight: 46,
+        facing: 1,
+        hp: 340,
+        maxHp: 340,
+        radius: 14,
+        atkCd: 1.0,
+        walkTime: 0,
+        isMoving: false,
+        role: 'center_scout',
+        alpha: 1,
+        hidden: false,
+      },
+      {
+        id: 'raid2',
+        name: '[Thợ săn 2]',
+        nameColor: '#93c5fd',
+        sprite: this.sprites.raid2,
+        x: Math.round(0.53 * this.width),
+        y: Math.round(0.66 * this.height),
+        drawHeight: 46,
+        facing: -1,
+        hp: 340,
+        maxHp: 340,
+        radius: 14,
+        atkCd: 1.0,
+        walkTime: 0,
+        isMoving: false,
+        role: 'center_scout',
+        alpha: 1,
+        hidden: false,
+      },
+    ];
+  }
+
+  getAlly(id) {
+    return this.allies.find((a) => a.id === id) || null;
+  }
+
+  allGoblinsCleared() {
+    return this.enemies.every((e) => e.hp <= 0);
+  }
+
+  isOnStairs(wx, wy) {
+    for (const st of this.stairZones) {
+      if (wx >= st.x && wx <= st.x + st.w && wy >= st.y && wy <= st.y + st.h) return true;
+    }
+    return false;
+  }
+
+  resolveCollision(entity) {
+    resolveColliderRects(entity, this.width, this.height, this.colliders);
+  }
+
+  startSplitWalk() {
+    this.splitWalking = true;
+    this.splitWalkDone = false;
+  }
+
+  startThreeWaySplit() {
+    this.splitWalking = true;
+    this.splitWalkDone = false;
+  }
+
+  updateEnemies(dt, player, vfx = null, _unusedAllies = [], callbacks = {}) {
+    const activeAllies = this.allies.filter((a) => !a.hidden);
+    PrologueCaveMap.prototype.updateEnemies.call(this, dt, player, vfx, activeAllies, callbacks);
+
+    // Update Song Chi-Yul fireball projectiles
+    for (let i = this.firebolts.length - 1; i >= 0; i--) {
+      const fb = this.firebolts[i];
+      fb.age += dt;
+      fb.x += fb.vx * dt;
+      fb.y += fb.vy * dt;
+      let hit = fb.age > 1.3;
+      for (const e of this.enemies) {
+        if (e.hp <= 0) continue;
+        if (Math.hypot(e.x - fb.x, e.y - fb.y) <= e.radius + 14) {
+          e.hp = Math.max(0, e.hp - fb.dmg);
+          e.hitFlash = 0.08;
+          vfx?.spawnPixelSparks(e.x, e.y - 10, '#fb923c', 7, 0.9);
+          vfx?.spawnFloatingText(e.x, e.y - 30, `-${fb.dmg}`, '#fdba74', 12);
+          hit = true;
+          break;
+        }
+      }
+      if (hit) this.firebolts.splice(i, 1);
+    }
+
+    // Update Allies (fight goblins cleanly; after split, Kang + 3 Prisoners walk into top-left branch)
+    if (this.healCooldown > 0) this.healCooldown = Math.max(0, this.healCooldown - dt);
+    const livingGobs = this.enemies.filter((e) => e.hp > 0);
+
+    for (const a of this.allies) {
+      if (a.hidden) continue;
+      if (a.atkCd > 0) a.atkCd = Math.max(0, a.atkCd - dt);
+
+      const isLeftBranchGroup = a.id === 'kang' || a.id.startsWith('prisoner');
+      const isCenterBranchGroup = a.id === 'sangshik' || a.id === 'raid1' || a.id === 'raid2';
+      if (this.splitWalking && (isLeftBranchGroup || isCenterBranchGroup)) {
+        const tx = isLeftBranchGroup ? this.portals[0].cx : Math.round(0.495 * this.width);
+        const ty = isLeftBranchGroup ? this.portals[0].cy : Math.round(0.22 * this.height);
+        const dx = tx - a.x;
+        const dy = ty - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 16) {
+          a.isMoving = true;
+          a.walkTime += dt;
+          if (Math.abs(dx) > 4) a.facing = dx >= 0 ? 1 : -1;
+          const spd = a.id === 'kang' ? 165 : 145;
+          a.x += (dx / dist) * spd * dt;
+          this.resolveCollision(a);
+          a.y += (dy / dist) * spd * dt;
+          this.resolveCollision(a);
+        } else {
+          a.isMoving = false;
+          a.alpha = Math.max(0, (a.alpha ?? 1) - dt * 2.5);
+          if (a.alpha <= 0.02) a.hidden = true;
+        }
+        continue;
+      }
+
+      if (a.id === 'joohee') {
+        const dx = player.x - 42 - a.x;
+        const dy = player.y + 18 - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 48) {
+          a.isMoving = true;
+          a.walkTime += dt;
+          if (Math.abs(dx) > 4) a.facing = dx >= 0 ? 1 : -1;
+          a.x += (dx / dist) * 118 * dt;
+          this.resolveCollision(a);
+          a.y += (dy / dist) * 118 * dt;
+          this.resolveCollision(a);
+        } else {
+          a.isMoving = false;
+        }
+        if (player.hp < player.maxHp * 0.75 && this.healCooldown <= 0 && dist < 140) {
+          this.healCooldown = 6.5;
+          const healAmt = Math.min(35, player.maxHp - player.hp);
+          if (healAmt > 0) {
+            player.hp += healAmt;
+            vfx?.spawnPixelSparks(player.x, player.y - 8, '#4ade80', 12, 1.15);
+            vfx?.spawnFloatingText(player.x, player.y - 36, `+${healAmt} HP`, '#4ade80', 14);
+          }
+        }
+        continue;
+      }
+
+      if (livingGobs.length === 0) {
+        a.isMoving = false;
+        continue;
+      }
+
+      // Pick nearest living goblin
+      let nearest = livingGobs[0];
+      let bestD = Math.hypot(nearest.x - a.x, nearest.y - a.y);
+      for (const g of livingGobs) {
+        const d = Math.hypot(g.x - a.x, g.y - a.y);
+        if (d < bestD) {
+          bestD = d;
+          nearest = g;
+        }
+      }
+      const dx = nearest.x - a.x;
+      const dy = nearest.y - a.y;
+      if (Math.abs(dx) > 4) a.facing = dx >= 0 ? 1 : -1;
+
+      if (a.id === 'song') {
+        if (bestD > 210) {
+          a.isMoving = true;
+          a.walkTime += dt;
+          a.x += (dx / bestD) * 105 * dt;
+          this.resolveCollision(a);
+          a.y += (dy / bestD) * 105 * dt;
+          this.resolveCollision(a);
+        } else {
+          a.isMoving = false;
+        }
+        if (bestD < 320 && a.atkCd <= 0) {
+          a.atkCd = 1.65;
+          const ang = Math.atan2(dy, dx);
+          this.firebolts.push({
+            x: a.x + Math.cos(ang) * 16,
+            y: a.y - 8,
+            vx: Math.cos(ang) * 320,
+            vy: Math.sin(ang) * 320,
+            angle: ang,
+            dmg: 16,
+            age: 0,
+          });
+        }
+      } else {
+        if (bestD > 44) {
+          a.isMoving = true;
+          a.walkTime += dt;
+          const spd = a.id === 'kang' ? 132 : 108;
+          a.x += (dx / bestD) * spd * dt;
+          this.resolveCollision(a);
+          a.y += (dy / bestD) * spd * dt;
+          this.resolveCollision(a);
+        } else {
+          a.isMoving = false;
+          if (a.atkCd <= 0) {
+            a.atkCd = a.id === 'kang' ? 0.9 : 1.35;
+            const dmg = a.id === 'kang' ? 18 : 8;
+            nearest.hp = Math.max(0, nearest.hp - dmg);
+            nearest.hitFlash = 0.08;
+            vfx?.spawnPixelSparks(
+              nearest.x,
+              nearest.y - 10,
+              a.id === 'kang' ? '#c084fc' : '#e2e8f0',
+              5,
+              0.85
+            );
+            vfx?.spawnFloatingText(nearest.x, nearest.y - 28, `-${dmg}`, '#cbd5e1', 11);
+          }
+        }
+      }
+    }
+  }
+
+  getActivePortalNear(wx, wy, open = false) {
+    if (!open) return null;
+    const p = this.portals[0];
+    if (Math.hypot(wx - p.cx, wy - p.portalFootY) <= 78) return p;
+    return null;
+  }
+
+  renderFloorTelegraphs(ctx, camera) {
+    PrologueCaveMap.prototype.renderFloorTelegraphs.call(this, ctx, camera);
+  }
+
+  renderFloor(ctx, camera, time, branchOpen = false, vfx = null) {
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#090c12';
+      ctx.fillRect(0, 0, camera.width, camera.height);
+    }
+
+    if (branchOpen) {
+      const p = this.portals[0];
+      const pulse = 0.28 + Math.sin(time * 5.2) * 0.1;
+      const g = ctx.createRadialGradient(ox + p.cx, oy + p.cy, 6, ox + p.cx, oy + p.cy, 74);
+      g.addColorStop(0, `rgba(192, 132, 252, ${pulse.toFixed(2)})`);
+      g.addColorStop(1, 'rgba(192, 132, 252, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(ox + p.cx, oy + p.cy, 74, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  getYSortRenderables(_eye, _cleared, vfx, timeSec = 0) {
+    const items = [];
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      for (const fg of this.foregroundZones) {
+        items.push({
+          baseY: fg.baseY,
+          draw: (ctx, cam) => {
+            const ox = -Math.round(cam.x);
+            const oy = -Math.round(cam.y);
+            ctx.drawImage(this.bgImage, fg.x, fg.y, fg.w, fg.h, ox + fg.x, oy + fg.y, fg.w, fg.h);
+          },
+        });
+      }
+    }
+
+    for (const cf of this.campfires) {
+      items.push({
+        baseY: cf.y + 4,
+        draw: (ctx, cam) => {
+          vfx?.drawBrazierFlame?.(ctx, cam, cf.x, cf.y, timeSec + cf.phase, cf.scale);
+        },
+      });
+    }
+
+    for (const tc of this.torches) {
+      items.push({
+        baseY: tc.y + 20,
+        draw: (ctx, cam) => {
+          vfx?.drawWallTorch?.(ctx, cam, tc.x, tc.y, timeSec + tc.phase, tc.scale);
+        },
+      });
+    }
+
+    for (const e of this.enemies) {
+      if (e.hp <= 0) continue;
+      items.push({
+        baseY: e.y + 12,
+        draw: (ctx, cam) => {
+          const sx = Math.round(e.x - cam.x);
+          const sy = Math.round(e.y - cam.y);
+          const prevS = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + 11, 13, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          if (this.goblinSprite.complete && this.goblinSprite.naturalHeight > 0) {
+            const aspect = this.goblinSprite.naturalWidth / this.goblinSprite.naturalHeight;
+            const dw = Math.round(e.drawHeight * aspect);
+            ctx.save();
+            ctx.translate(sx, sy - 8 + e.drawHeight/2);
+            ctx.rotate(e.aiState==='telegraph'?0:e.facing*.06);
+            ctx.scale(e.facing,1+.015*Math.sin(e.walkTime*11));
+            ctx.translate(0,-e.drawHeight/2);
+            if (e.hitFlash > 0) ctx.filter = 'brightness(0) invert(1)';
+            ctx.drawImage(this.goblinSprite, -Math.round(dw / 2), -Math.round(e.drawHeight / 2), dw, e.drawHeight);
+            if (e.aiState === 'telegraph') {
+              ctx.globalAlpha = 0.35;
+              ctx.filter = 'sepia(1) saturate(5) hue-rotate(-30deg)';
+              ctx.drawImage(this.goblinSprite, -Math.round(dw / 2), -Math.round(e.drawHeight / 2), dw, e.drawHeight);
+              ctx.filter = 'none';
+            }
+            ctx.restore();
+          }
+          // Goblin overhead HP bar
+          const pct = Math.max(0, e.hp / e.maxHp);
+          ctx.fillStyle = 'rgba(0,0,0,0.75)';
+          ctx.fillRect(sx - 18, sy - 38, 36, 4);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(sx - 17, sy - 37, Math.round(34 * pct), 2);
+          ctx.imageSmoothingEnabled = prevS;
+        },
+      });
+    }
+
+    for (const a of this.allies) {
+      if (a.hidden) continue;
+      items.push({
+        baseY: a.y + 12,
+        draw: (ctx, cam) => drawLabeledChibiNpc(ctx, cam, a, timeSec),
+      });
+    }
+
+    for (const fb of this.firebolts) {
+      items.push({
+        baseY: fb.y + 12,
+        draw: (ctx, cam) => {
+          vfx?.spritePlayer?.drawLoopingFx(ctx, cam, 'fireball', fb.x, fb.y, fb.age, {
+            angle: fb.angle,
+            scale: 0.72,
+            light: 1.0,
+          });
+        },
+      });
+    }
+
+    return items;
+  }
+
+  renderLighting(ctx, camera) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.save();
+    for (const cf of this.campfires) {
+      const glow = ctx.createRadialGradient(ox + cf.x, oy + cf.y, 4, ox + cf.x, oy + cf.y, 92);
+      glow.addColorStop(0, 'rgba(251, 146, 60, 0.24)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(ox + cf.x, oy + cf.y, 92, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  renderPortalLabels(ctx, camera, _time, branchOpen = false) {
+    if (!branchOpen) return;
+    const p = this.portals[0];
+    ctx.save();
+    ctx.font = 'bold 11.5px "Segoe UI", sans-serif';
+    const tw = Math.ceil(ctx.measureText(p.label).width);
+    const halfPad = Math.round(tw / 2) + 12;
+    const px = Math.max(halfPad, Math.min(camera.width - halfPad, Math.round(p.cx - camera.x)));
+    const ly = Math.max(24, Math.round(p.portalFootY - camera.y - p.labelOffsetY));
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(14, 10, 28, 0.9)';
+    ctx.fillRect(px - Math.round(tw / 2) - 8, ly - 13, tw + 16, 18);
+    ctx.fillStyle = '#e9d5ff';
+    ctx.fillText(p.label, px, ly);
+    ctx.restore();
+  }
+
+  renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
+    Chapter4Map.prototype.renderDebugOverlay.call(this, ctx, camera, mouseWorld);
+  }
+}
+
+/**
+ * Chapter 6 Scene 3: Dead-End Chamber — Kang Tae-Shik Boss Arena (assets/maps/kang_ambush_chamber.png?v=19).
+ * 2.5D F9-verified arena ring, 3 fallen prisoners, clean wall torches, Cartenon survivors & unobstructed Green Exit Portal.
+ */
+export class KangAmbushMap {
+  constructor() {
+    this.zoneId = 'kang_ambush_chamber';
+    this.width = 1376;
+    this.height = 768;
+    this.bgImage = new Image();
+    this.bgLoaded = false;
+    this.bgImage.onload = () => {
+      this.bgLoaded = true;
+    };
+    this.bgImage.src = './assets/maps/kang_ambush_chamber.png?v=19';
+
+    const toPx = (r) => ({
+      x: Math.round(r.nx * this.width),
+      y: Math.round(r.ny * this.height),
+      w: Math.round(r.nw * this.width),
+      h: Math.round(r.nh * this.height),
+      ...(r.baseNy !== undefined ? { baseY: Math.round(r.baseNy * this.height) } : {}),
+    });
+
+    this.colliders = [
+      // Outer cave chamber & stone ring borders
+      { nx: 0.0, ny: 0.0, nw: 1.0, nh: 0.22 },
+      { nx: 0.0, ny: 0.0, nw: 0.135, nh: 1.0 },
+      { nx: 0.865, ny: 0.0, nw: 0.135, nh: 1.0 },
+      { nx: 0.0, ny: 0.82, nw: 0.445, nh: 0.18 },
+      { nx: 0.555, ny: 0.82, nw: 0.445, nh: 0.18 },
+      { nx: 0.445, ny: 0.935, nw: 0.11, nh: 0.065 },
+      // Ring corner boulders & pillar bases
+      { nx: 0.135, ny: 0.22, nw: 0.08, nh: 0.075 },
+      { nx: 0.785, ny: 0.22, nw: 0.08, nh: 0.075 },
+      { nx: 0.275, ny: 0.22, nw: 0.036, nh: 0.045 },
+      { nx: 0.695, ny: 0.22, nw: 0.038, nh: 0.045 },
+      { nx: 0.805, ny: 0.29, nw: 0.04, nh: 0.045 },
+      { nx: 0.135, ny: 0.69, nw: 0.046, nh: 0.065 },
+      { nx: 0.72, ny: 0.78, nw: 0.046, nh: 0.065 },
+    ].map(toPx);
+
+    this.stairZones = [];
+    // Lower perimeter pillar tops only (away from northern Exit Portal and center arena)
+    this.foregroundZones = [
+      { nx: 0.134, ny: 0.525, nw: 0.046, nh: 0.165, baseNy: 0.71 },
+      { nx: 0.72, ny: 0.655, nw: 0.046, nh: 0.145, baseNy: 0.82 },
+    ].map(toPx);
+
+    this.spawnPoint = {
+      x: Math.round(0.5 * this.width),
+      y: Math.round(0.80 * this.height),
+    };
+
+    this.portals = [
+      {
+        id: 'c6_exit_portal',
+        cx: Math.round(0.5 * this.width),
+        cy: Math.round(0.32 * this.height),
+        portalFootY: Math.round(0.355 * this.height),
+        portalScale: 1.05,
+        label: 'Bước qua Cổng Thoát Xanh (Hoàn thành Chương 6)',
+        labelOffsetY: 94,
+      },
+    ];
+
+    this.torches = [
+      { x: Math.round(0.153 * this.width), y: Math.round(0.225 * this.height), phase: 0.0, scale: 0.68 },
+      { x: Math.round(0.047 * this.width), y: Math.round(0.452 * this.height), phase: 0.5, scale: 0.68 },
+      { x: Math.round(0.384 * this.width), y: Math.round(0.095 * this.height), phase: 1.0, scale: 0.68 },
+      { x: Math.round(0.618 * this.width), y: Math.round(0.095 * this.height), phase: 1.5, scale: 0.68 },
+      { x: Math.round(0.87 * this.width), y: Math.round(0.225 * this.height), phase: 2.0, scale: 0.68 },
+      { x: Math.round(0.953 * this.width), y: Math.round(0.458 * this.height), phase: 2.5, scale: 0.68 },
+    ];
+
+    this.sprites = {
+      song: loadSpriteImg('./assets/sprites/song_chiyul.png'),
+      joohee: loadSpriteImg('./assets/sprites/lee_joohee.png'),
+      sangshik: loadSpriteImg('./assets/sprites/kim_sangshik.png'),
+      kang: loadSpriteImg('./assets/sprites/kang_taeshik.png?v=19'),
+      prisoner: loadSpriteImg('./assets/sprites/prisoner_hunter.png'),
+      raid1: loadSpriteImg('./assets/sprites/raid_hunter_1.png'),
+      raid2: loadSpriteImg('./assets/sprites/raid_hunter_2.png'),
+    };
+
+    this.fallenPrisoners = [];
+    this.sangshikDying = null;
+    this.witnesses = [];
+    this.kangIntroActor = null;
+    this.cutsceneFireballs = [];
+    this.cutsceneDaggers = [];
+    this.cutsceneAfterimages = [];
+    this.healerBuffBeam = { active: false, mode: 'buff', alpha: 0 };
+    this.reset();
+  }
+
+  reset() {
+    this.cutsceneFireballs = [];
+    this.cutsceneDaggers = [];
+    this.cutsceneAfterimages = [];
+    this.healerBuffBeam = { active: false, mode: 'buff', alpha: 0 };
+    this.fallenPrisoners = [
+      { x: Math.round(0.36 * this.width), y: Math.round(0.35 * this.height), rot: -Math.PI * 0.46, kind: 'prisoner' },
+      { x: Math.round(0.45 * this.width), y: Math.round(0.31 * this.height), rot: Math.PI * 0.48, kind: 'prisoner' },
+      { x: Math.round(0.55 * this.width), y: Math.round(0.315 * this.height), rot: -Math.PI * 0.42, kind: 'prisoner' },
+      { x: Math.round(0.64 * this.width), y: Math.round(0.355 * this.height), rot: Math.PI * 0.44, kind: 'raid1' },
+      { x: Math.round(0.71 * this.width), y: Math.round(0.42 * this.height), rot: -Math.PI * 0.52, kind: 'raid2' },
+    ];
+    this.sangshikDying = {
+      x: Math.round(0.30 * this.width),
+      y: Math.round(0.47 * this.height),
+      alive: true,
+      breathPhase: 0,
+    };
+
+    this.kangIntroActor = {
+      id: 'kang_intro',
+      name: 'Kang Tae-Shik',
+      nameColor: '#c084fc',
+      sprite: this.sprites.kang,
+      x: Math.round(0.5 * this.width),
+      y: Math.round(0.45 * this.height),
+      drawHeight: 46,
+      facing: 1,
+      visible: true,
+      isMoving: false,
+      walkTime: 0,
+    };
+
+    this.witnesses = [
+      {
+        id: 'song',
+        name: 'Song Chi-Yul',
+        nameColor: '#fdba74',
+        sprite: this.sprites.song,
+        x: Math.round(0.42 * this.width),
+        y: Math.round(0.74 * this.height),
+        targetX: Math.round(0.42 * this.width),
+        targetY: Math.round(0.74 * this.height),
+        drawHeight: 46,
+        facing: 1,
+        isMoving: false,
+        walkTime: 0,
+        tremble: false,
+        bowed: false,
+      },
+      {
+        id: 'joohee',
+        name: 'Lee Joo-Hee',
+        nameColor: '#86efac',
+        sprite: this.sprites.joohee,
+        x: Math.round(0.54 * this.width),
+        y: Math.round(0.77 * this.height),
+        targetX: Math.round(0.54 * this.width),
+        targetY: Math.round(0.77 * this.height),
+        drawHeight: 43,
+        facing: -1,
+        isMoving: false,
+        walkTime: 0,
+        tremble: false,
+        bowed: false,
+      },
+    ];
+  }
+
+  getWitness(id) {
+    return this.witnesses.find((w) => w.id === id) || null;
+  }
+
+  moveWitnessesToCorner() {
+    const targets = {
+      song: [0.69, 0.72],
+      joohee: [0.79, 0.75],
+    };
+    for (const w of this.witnesses) {
+      const [nx, ny] = targets[w.id];
+      w.targetX = Math.round(nx * this.width);
+      w.targetY = Math.round(ny * this.height);
+      w.tremble = true;
+      w.bowed = false;
+      w.facing = -1;
+    }
+  }
+
+  moveWitnessesToSangShik() {
+    const base = this.sangshikDying || { x: Math.round(0.30 * this.width), y: Math.round(0.47 * this.height) };
+    const song = this.getWitness('song');
+    const joohee = this.getWitness('joohee');
+    if (joohee) {
+      joohee.targetX = Math.round(base.x + 36);
+      joohee.targetY = Math.round(base.y + 4);
+      joohee.facing = -1;
+      joohee.tremble = false;
+      joohee.bowed = false;
+    }
+    if (song) {
+      song.targetX = Math.round(base.x - 64);
+      song.targetY = Math.round(base.y + 30);
+      song.facing = 1;
+      song.tremble = false;
+      song.bowed = false;
+    }
+  }
+
+  moveWitnessesToFarewell(anchorX, anchorY) {
+    const offsets = {
+      song: [-86, -16],
+      joohee: [24, -24],
+    };
+    for (const w of this.witnesses) {
+      const [ox, oy] = offsets[w.id];
+      w.targetX = Math.max(210, Math.min(this.width - 210, Math.round(anchorX + ox)));
+      w.targetY = Math.max(210, Math.min(this.height - 165, Math.round(anchorY + oy)));
+      w.tremble = false;
+      w.bowed = false;
+    }
+  }
+
+  isNearFarewellJooHee(wx, wy) {
+    const j = this.getWitness('joohee');
+    if (!j) return false;
+    return Math.hypot(wx - j.x, wy - j.y) <= 95;
+  }
+
+  getActivePortalNear(wx, wy, exitOpen = false) {
+    if (!exitOpen) return null;
+    const p = this.portals[0];
+    if (Math.hypot(wx - p.cx, wy - p.portalFootY) <= 78) return p;
+    return null;
+  }
+
+  resolveCollision(entity) {
+    resolveColliderRects(entity, this.width, this.height, this.colliders);
+  }
+
+  update(dt) {
+    if (this.sangshikDying && this.sangshikDying.alive) {
+      this.sangshikDying.breathPhase += dt * 3.2;
+    }
+    if (this.healerBuffBeam) {
+      if (this.healerBuffBeam.active && this.healerBuffBeam.mode !== 'fade') {
+        this.healerBuffBeam.alpha = Math.min(1, this.healerBuffBeam.alpha + dt * 4);
+      } else {
+        this.healerBuffBeam.alpha = Math.max(0, this.healerBuffBeam.alpha - dt * 2.4);
+        if (this.healerBuffBeam.alpha <= 0.01) this.healerBuffBeam.active = false;
+      }
+    }
+    for (let i = this.cutsceneFireballs.length - 1; i >= 0; i--) {
+      const fb = this.cutsceneFireballs[i];
+      fb.age += dt;
+      fb.x += fb.vx * dt;
+      fb.y += fb.vy * dt;
+      if (fb.age >= fb.life) this.cutsceneFireballs.splice(i, 1);
+    }
+    for (let i = this.cutsceneDaggers.length - 1; i >= 0; i--) {
+      const dg = this.cutsceneDaggers[i];
+      dg.age += dt;
+      dg.x += dg.vx * dt;
+      dg.y += dg.vy * dt;
+      dg.spin += dt * 24;
+      if (dg.age >= dg.life) this.cutsceneDaggers.splice(i, 1);
+    }
+    for (let i = this.cutsceneAfterimages.length - 1; i >= 0; i--) {
+      this.cutsceneAfterimages[i].alpha -= dt * 2.8;
+      if (this.cutsceneAfterimages[i].alpha <= 0) this.cutsceneAfterimages.splice(i, 1);
+    }
+    for (const w of this.witnesses) {
+      const dx = w.targetX - w.x;
+      const dy = w.targetY - w.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 6) {
+        w.isMoving = true;
+        w.walkTime += dt;
+        if (Math.abs(dx) > 3) w.facing = dx >= 0 ? 1 : -1;
+        const step = Math.min(dist, 155 * dt);
+        w.x += (dx / dist) * step;
+        w.y += (dy / dist) * step;
+      } else {
+        w.isMoving = false;
+      }
+    }
+  }
+
+  renderFloor(ctx, camera, time, exitOpen = false, vfx = null) {
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#090c12';
+      ctx.fillRect(0, 0, camera.width, camera.height);
+    }
+
+    // 5 fallen bodies (3 prisoners + 2 center-branch hunters) on northern floor
+    for (const fp of this.fallenPrisoners) {
+      const sx = Math.round(ox + fp.x);
+      const sy = Math.round(oy + fp.y);
+      ctx.fillStyle = 'rgba(127, 29, 29, 0.56)';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 5, 22, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const bodySprite = this.sprites[fp.kind || 'prisoner'] || this.sprites.prisoner;
+      if (bodySprite && bodySprite.complete && bodySprite.naturalHeight > 0) {
+        const dh = 44;
+        const dw = Math.round(dh * (bodySprite.naturalWidth / bodySprite.naturalHeight));
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(fp.rot);
+        ctx.filter = 'brightness(0.68) saturate(0.55)';
+        ctx.globalAlpha = 0.9;
+        ctx.drawImage(bodySprite, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
+        ctx.filter = 'none';
+        ctx.restore();
+      }
+    }
+
+    // Critically wounded Kim Sang-Shik lying on the western stone floor
+    if (this.sangshikDying) {
+      const sd = this.sangshikDying;
+      const sx = Math.round(ox + sd.x);
+      const sy = Math.round(oy + sd.y);
+      ctx.fillStyle = sd.alive ? 'rgba(153, 27, 27, 0.55)' : 'rgba(100, 20, 20, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 6, 22, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const sImg = this.sprites.sangshik;
+      if (sImg && sImg.complete && sImg.naturalHeight > 0) {
+        const dh = 44;
+        const dw = Math.round(dh * (sImg.naturalWidth / sImg.naturalHeight));
+        const breathY = sd.alive ? Math.sin(sd.breathPhase) * 1.1 : 0;
+        ctx.save();
+        ctx.translate(sx, sy + breathY);
+        ctx.rotate(-Math.PI * 0.45);
+        if (!sd.alive) ctx.filter = 'brightness(0.68) saturate(0.55)';
+        ctx.globalAlpha = sd.alive ? 0.96 : 0.88;
+        ctx.drawImage(sImg, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
+        ctx.filter = 'none';
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.font = 'bold 10px "Segoe UI", sans-serif';
+      const label = sd.alive ? 'Kim Sang-Shik (Thoi thóp)' : 'Kim Sang-Shik';
+      const nw = Math.ceil(ctx.measureText(label).width);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
+      ctx.fillRect(sx - Math.round(nw / 2) - 4, sy - 34, nw + 8, 14);
+      ctx.fillStyle = sd.alive ? '#fca5a5' : '#94a3b8';
+      ctx.fillText(label, sx, sy - 24);
+      ctx.restore();
+    }
+
+    // PixelFX Studio holy/heal-aoe (#145) + holy/halo (#143) during Lee Joo-Hee support (ZERO tether lines)
+    if (this.healerBuffBeam?.active && this.healerBuffBeam.alpha > 0.02) {
+      const joohee = this.getWitness('joohee');
+      const isSangShik = this.healerBuffBeam.mode === 'heal_sangshik';
+      const target = isSangShik ? this.sangshikDying : this.getWitness('song');
+      if (target) {
+        const ringY = isSangShik ? target.y + 4 : target.y + 2;
+        vfx?.drawHealAoe?.(
+          ctx,
+          camera,
+          target.x,
+          ringY,
+          time,
+          isSangShik ? 0.56 : 0.68,
+          this.healerBuffBeam.alpha
+        );
+      }
+      if (joohee) {
+        vfx?.drawHolyHalo?.(ctx, camera, joohee.x, joohee.y, time, 0.92, this.healerBuffBeam.alpha);
+      }
+    }
+
+    if (exitOpen && vfx?.drawPortal) {
+      const p = this.portals[0];
+      vfx.drawPortal(ctx, camera, p.cx, p.portalFootY, time, 'green', p.portalScale);
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+
+  getYSortRenderables(_eye, _cleared, vfx, timeSec = 0) {
+    const items = [];
+    if (this.bgLoaded && this.bgImage.naturalWidth > 0) {
+      for (const fg of this.foregroundZones) {
+        items.push({
+          baseY: fg.baseY,
+          draw: (ctx, cam) => {
+            const ox = -Math.round(cam.x);
+            const oy = -Math.round(cam.y);
+            ctx.drawImage(this.bgImage, fg.x, fg.y, fg.w, fg.h, ox + fg.x, oy + fg.y, fg.w, fg.h);
+          },
+        });
+      }
+    }
+
+    for (const tc of this.torches) {
+      items.push({
+        baseY: tc.y + 20,
+        draw: (ctx, cam) => {
+          vfx?.drawWallTorch?.(ctx, cam, tc.x, tc.y, timeSec + tc.phase, tc.scale);
+        },
+      });
+    }
+
+    if (this.kangIntroActor && this.kangIntroActor.visible) {
+      items.push({
+        baseY: this.kangIntroActor.y + 12,
+        draw: (ctx, cam) => drawLabeledChibiNpc(ctx, cam, this.kangIntroActor, timeSec),
+      });
+    }
+
+    for (const w of this.witnesses) {
+      items.push({
+        baseY: w.y + 12,
+        draw: (ctx, cam) => drawLabeledChibiNpc(ctx, cam, w, timeSec),
+      });
+    }
+
+    for (const ghost of this.cutsceneAfterimages) {
+      items.push({
+        baseY: ghost.y + 11,
+        draw: (ctx, cam) => {
+          const img = this.sprites.kang;
+          if (!img || !img.complete || img.naturalHeight <= 0) return;
+          const dw = Math.round(46 * (img.naturalWidth / img.naturalHeight));
+          ctx.save();
+          ctx.globalAlpha = ghost.alpha * 0.55;
+          ctx.translate(Math.round(ghost.x - cam.x), Math.round(ghost.y - cam.y - 8));
+          ctx.scale(ghost.facing || 1, 1);
+          ctx.filter = 'hue-rotate(250deg) saturate(2.4)';
+          ctx.drawImage(img, -Math.round(dw / 2), -23, dw, 46);
+          ctx.filter = 'none';
+          ctx.restore();
+        },
+      });
+    }
+
+    for (const fb of this.cutsceneFireballs) {
+      items.push({
+        baseY: fb.y + 14,
+        draw: (ctx, cam) => {
+          vfx?.spritePlayer?.drawLoopingFx(ctx, cam, 'fireball', fb.x, fb.y, fb.age, {
+            angle: fb.angle,
+            scale: 0.92,
+            light: 1.05,
+          });
+        },
+      });
+    }
+
+    for (const dg of this.cutsceneDaggers) {
+      items.push({
+        baseY: dg.y + 14,
+        draw: (ctx, cam) => {
+          const dx = Math.round(dg.x - cam.x);
+          const dy = Math.round(dg.y - cam.y);
+          ctx.save();
+          ctx.translate(dx, dy);
+          ctx.rotate(dg.angle + Math.sin(dg.spin) * 0.24);
+          ctx.fillStyle = '#a855f7';
+          ctx.fillRect(-10, -2, 8, 4);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(-4, -2, 12, 4);
+          ctx.fillStyle = '#e11d48';
+          ctx.fillRect(-7, -3, 3, 6);
+          ctx.restore();
+        },
+      });
+    }
+
+    return items;
+  }
+
+  renderLighting() {}
+
+  renderPortalLabels(ctx, camera, _time, exitOpen = false) {
+    if (!exitOpen) return;
+    const p = this.portals[0];
+    const px = Math.round(p.cx - camera.x);
+    const ly = Math.max(24, Math.round(p.portalFootY - camera.y - p.labelOffsetY));
+    ctx.save();
+    ctx.font = 'bold 11.5px "Segoe UI", sans-serif';
+    const tw = Math.ceil(ctx.measureText(p.label).width);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(5, 18, 14, 0.88)';
+    ctx.fillRect(px - Math.round(tw / 2) - 8, ly - 13, tw + 16, 18);
+    ctx.fillStyle = '#6ee7b7';
+    ctx.fillText(p.label, px, ly);
+    ctx.restore();
+  }
+
+  renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
+    Chapter4Map.prototype.renderDebugOverlay.call(this, ctx, camera, mouseWorld);
+  }
+}
+
+function canStandInRects(width, height, colliders, x, y, r) {
+  return (
+    x >= r &&
+    x <= width - r &&
+    y >= r &&
+    y <= height - r &&
+    !colliders.some(
+      (b) => Math.max(b.x - x, 0, x - b.x - b.w) ** 2 + Math.max(b.y - y, 0, y - b.y - b.h) ** 2 < r * r
+    )
+  );
+}
+
+const BLUE_PURPLE_FLAME_PALETTE = ['#1e1b4b', '#4338ca', '#6366f1', '#818cf8', '#c7d2fe', '#ffffff'];
+
+/**
+ * Chapter 8 Scene 1: Job Change Gothic Fortress Hall (job_change_fortress_hall.png?v=31)
+ * - Magnified 1.63x (2240x1260) for sweeping follow-camera exploration and 3-wave armored combat.
+ */
+export class FortressHallMap {
+  constructor() {
+    this.zoneId = 'job_change_fortress_hall';
+    this.width = 2240;
+    this.height = 1260;
+    this.bgImage = loadSpriteImg('./assets/maps/job_change_fortress_hall.png?v=31');
+
+    const toPx = ([nx, ny, nw, nh]) => ({
+      x: Math.round(nx * this.width),
+      y: Math.round(ny * this.height),
+      w: Math.round(nw * this.width),
+      h: Math.round(nh * this.height),
+    });
+
+    this.colliders = [
+      [0, 0, 1, 0.275],       // Top wall & closed giant iron gate
+      [0, 0, 0.115, 1],       // Left outer Gothic colonnade wall
+      [0.885, 0, 0.115, 1],   // Right outer Gothic colonnade wall
+      // 3 Left Knight Statue pedestals
+      [0.21, 0.27, 0.068, 0.135],
+      [0.135, 0.43, 0.075, 0.185],
+      [0.035, 0.72, 0.095, 0.19],
+      // 3 Right Knight Statue pedestals
+      [0.722, 0.27, 0.068, 0.135],
+      [0.79, 0.43, 0.075, 0.185],
+      [0.87, 0.72, 0.095, 0.19],
+      [0, 0.94, 1, 0.06],     // Bottom southern floor boundary
+    ].map(toPx);
+
+    this.stairZones = [];
+    this.foregroundZones = [];
+    this.spawnPoint = { x: Math.round(0.5 * this.width), y: Math.round(0.855 * this.height) };
+    this.gatePos = { x: Math.round(0.5 * this.width), y: Math.round(0.285 * this.height) };
+    this.gateUnlocked = false;
+    this.portals = [
+      {
+        x: this.gatePos.x - 110,
+        y: this.gatePos.y - 44,
+        w: 220,
+        h: 112,
+        label: '[E / F] Tiến vào Phòng Ngai Vàng',
+      },
+    ];
+
+    this.braziers = [
+      [0.415, 0.205], [0.585, 0.205],
+      [0.285, 0.245], [0.715, 0.245],
+      [0.225, 0.365], [0.775, 0.365],
+      [0.155, 0.535], [0.845, 0.535],
+      [0.055, 0.775], [0.945, 0.775],
+    ].map(([nx, ny], idx) => ({
+      x: Math.round(nx * this.width),
+      y: Math.round(ny * this.height),
+      phase: idx * 0.7,
+    }));
+  }
+
+  canStand(x, y, r = 14) {
+    return canStandInRects(this.width, this.height, this.colliders, x, y, r);
+  }
+
+  resolveCollision(entity) {
+    resolveColliderRects(entity, this.width, this.height, this.colliders);
+  }
+
+  isNearThroneGate(px, py) {
+    return this.gateUnlocked && Math.hypot(px - this.gatePos.x, py - (this.gatePos.y + 24)) <= 125;
+  }
+
+  renderFloor(ctx, camera, timeSec = 0, _cleared = false, vfx = null) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const v = vfx?.drawPortal ? vfx : (_cleared?.drawPortal ? _cleared : null);
+    const prev = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    if (this.bgImage?.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#090b14';
+      ctx.fillRect(0, 0, camera.width, camera.height);
+    }
+    if (this.gateUnlocked && v?.drawPortal) {
+      v.drawPortal(ctx, camera, this.gatePos.x, this.gatePos.y + 18, timeSec, 'crimson_purple', 1.48);
+    }
+    ctx.imageSmoothingEnabled = prev;
+  }
+
+  getYSortRenderables(_eye, _cleared, vfx, timeSec = 0) {
+    return this.braziers.map((b) => ({
+      baseY: b.y + 16,
+      draw: (ctx, cam) => {
+        vfx?.drawBrazierFlame?.(ctx, cam, b.x, b.y, timeSec + b.phase, 0.56, BLUE_PURPLE_FLAME_PALETTE);
+      },
+    }));
+  }
+
+  renderLighting(ctx, camera, arg3 = 0, _arg4 = null, arg5 = null) {
+    const t = typeof arg3 === 'number' ? arg3 : (typeof arg5 === 'number' ? arg5 : 0);
+    ctx.save();
+    for (const b of this.braziers) {
+      const sx = Math.round(b.x - camera.x);
+      const sy = Math.round(b.y - camera.y);
+      const pulse = 0.14 + Math.sin(t * 4.5 + b.phase) * 0.03;
+      const g = ctx.createRadialGradient(sx, sy, 8, sx, sy, 128);
+      g.addColorStop(0, `rgba(129, 140, 248, ${pulse.toFixed(3)})`);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx - 130, sy - 130, 260, 260);
+    }
+    ctx.restore();
+  }
+
+  renderPortalLabels(ctx, camera) {
+    if (!this.gateUnlocked) return;
+    const px = Math.round(this.gatePos.x - camera.x);
+    const ly = Math.max(26, Math.round(this.gatePos.y - camera.y - 68));
+    const lbl = '[E / F] Tiến vào Phòng Ngai Vàng';
+    ctx.save();
+    ctx.font = 'bold 12px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    const tw = Math.ceil(ctx.measureText(lbl).width);
+    ctx.fillStyle = 'rgba(20, 8, 36, 0.92)';
+    ctx.fillRect(px - Math.round(tw / 2) - 9, ly - 14, tw + 18, 20);
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(px - Math.round(tw / 2) - 9, ly - 14, tw + 18, 20);
+    ctx.fillStyle = '#f3e8ff';
+    ctx.fillText(lbl, px, ly);
+    ctx.restore();
+  }
+
+  renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
+    renderZoneDebugOverlay(ctx, camera, 'Ch8 Fortress Hall (2240x1260)', this.width, this.height, this, mouseWorld);
+  }
+}
+
+/**
+ * Chapter 8 Scene 2+: Igris Crimson Throne Room (igris_throne_room.png?v=31)
+ */
+/**
+ * Chapter 8 Scene 2/3: Blood-Red Commander Igris Throne Room (igris_throne_room.png?v=31)
+ * - Magnified 1.63x (2240x1260) for sweeping boss arena visibility with zero center obstacles.
+ */
+export class IgrisThroneRoomMap {
+  constructor() {
+    this.zoneId = 'igris_throne_room';
+    this.width = 2240;
+    this.height = 1260;
+    this.bgImage = loadSpriteImg('./assets/maps/igris_throne_room.png?v=31');
+
+    const toPx = ([nx, ny, nw, nh]) => ({
+      x: Math.round(nx * this.width),
+      y: Math.round(ny * this.height),
+      w: Math.round(nw * this.width),
+      h: Math.round(nh * this.height),
+    });
+
+    this.colliders = [
+      [0, 0, 1, 0.34],        // Upper Gothic arches, balustrade, gargoyles & crimson throne dais
+      [0, 0, 0.135, 1],       // Left Gothic columns & rubble wall
+      [0.865, 0, 0.135, 1],   // Right Gothic columns & rubble wall
+      [0, 0.85, 0.21, 0.15],  // Lower-left rubble stones
+      [0.79, 0.85, 0.21, 0.15], // Lower-right rubble stones
+      [0, 0.94, 1, 0.06],     // Bottom floor edge
+    ].map(toPx);
+
+    this.stairZones = [];
+    this.foregroundZones = [];
+    this.portals = [];
+    this.spawnPoint = { x: 1120, y: 1055 };
+    this.introWalkTarget = { x: 1120, y: 815 };
+    this.throneSeat = { x: 1120, y: 408 };
+    this.bossIntroPos = { x: 1120, y: 548 };
+    this.throneCenter = { x: 1120, y: 492 };
+    this.braziers = [
+      [0.43, 0.255], [0.57, 0.255],
+      [0.17, 0.445], [0.83, 0.445],
+      [0.095, 0.655], [0.905, 0.655],
+    ].map(([nx, ny], idx) => ({
+      x: Math.round(nx * this.width),
+      y: Math.round(ny * this.height),
+      phase: idx * 0.9,
+    }));
+  }
+
+  canStand(x, y, r = 14) {
+    return canStandInRects(this.width, this.height, this.colliders, x, y, r);
+  }
+
+  resolveCollision(entity) {
+    resolveColliderRects(entity, this.width, this.height, this.colliders);
+  }
+
+  renderFloor(ctx, camera) {
+    const ox = -Math.round(camera.x);
+    const oy = -Math.round(camera.y);
+    const prev = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    if (this.bgImage?.naturalWidth > 0) {
+      ctx.drawImage(this.bgImage, ox, oy, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#0c080d';
+      ctx.fillRect(0, 0, camera.width, camera.height);
+    }
+    ctx.imageSmoothingEnabled = prev;
+  }
+
+  getYSortRenderables(_eye, _cleared, vfx, timeSec = 0) {
+    return this.braziers.map((b) => ({
+      baseY: b.y + 16,
+      draw: (ctx, cam) => {
+        vfx?.drawBrazierFlame?.(ctx, cam, b.x, b.y, timeSec + b.phase, 0.56);
+      },
+    }));
+  }
+
+  renderLighting(ctx, camera, arg3 = 0, _arg4 = null, arg5 = null) {
+    const t = typeof arg3 === 'number' ? arg3 : (typeof arg5 === 'number' ? arg5 : 0);
+    ctx.save();
+    for (const b of this.braziers) {
+      const sx = Math.round(b.x - camera.x);
+      const sy = Math.round(b.y - camera.y);
+      const pulse = 0.14 + Math.sin(t * 5 + b.phase) * 0.03;
+      const g = ctx.createRadialGradient(sx, sy, 8, sx, sy, 140);
+      g.addColorStop(0, `rgba(249, 115, 22, ${pulse.toFixed(3)})`);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx - 145, sy - 145, 290, 290);
+    }
+    ctx.restore();
+  }
+
+  renderDebugOverlay(ctx, camera, mouseWorld = { x: 0, y: 0 }) {
+    renderZoneDebugOverlay(ctx, camera, 'Ch8 Igris Throne Room (2240x1260)', this.width, this.height, this, mouseWorld);
   }
 }

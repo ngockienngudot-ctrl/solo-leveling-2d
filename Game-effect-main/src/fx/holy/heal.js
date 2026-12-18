@@ -12,7 +12,7 @@ export const meta = {
   fps: 30,
   bg: "ground",
   actor: 2,
-  options: { palette: ["#3d2027", "#7d3f35", "#c97a4a", "#f2b46a", "#ffd994", "#fff0cf", "#fffaf2", "#ffffff"], seed: 2 },
+  options: { palette: ["#3d2027", "#7d3f35", "#c97a4a", "#f2b46a", "#ffd994", "#fff0cf", "#fffaf2", "#ffffff"], seed: 2, noActor: false },
 };
 
 const HURT = { turn: 0.8, crouch: 5, lean: 3, hy: 1, fx: 1, fy: -21, bx: 7, by: -15, ffx: 4, fbx: -3 };
@@ -44,11 +44,15 @@ function heart(p, x, y, C, a) {
 }
 
 export function create(o) {
-  const C = fit(o.palette, 8), A = o.actor, S = shapeOf(A), R = new Rng(o.seed);
+  const C = fit(o.palette, 8), A = o.actor, S = (!o.noActor && A) ? shapeOf(A) : null, R = new Rng(o.seed);
   const ps = new Particles({ rng: R, ground: () => 0, sparks: [WHITE, C[6], C[5], C[4]] });
   const lights = new Lights();
   const rows = new Map();
-  for (const [x, y] of S.edge) (rows.get(y) ?? rows.set(y, []).get(y)).push(x);
+  if (S) {
+    for (const [x, y] of S.edge) (rows.get(y) ?? rows.set(y, []).get(y)).push(x);
+  } else {
+    for (let y = -40; y <= 0; y++) rows.set(y, [-10, -4, 4, 10]);
+  }
   // petals, each blooming on its own beat round the ring
   const petals = Array.from({ length: NP }, (_, k) => ({ a: (k / NP) * TAU + 0.2, t0: 0.02 + ((k * 3) % NP) * 0.035, w: R.range(4.2, 5.2) }));
   // motes riding a spiral up round the body: from the petal tips as they open, and from the hoop when it bursts
@@ -133,17 +137,19 @@ export function create(o) {
       const drain = smooth(0, 0.08, t);
       if (t < LIFT1 + 0.35) {
         const Y = t < LIFT0 ? 1 : hoopY(t), done = t >= LIFT1;
-        recolor(p, A, (c, x, y) => {
-          const d = y - Y;
-          if (!done && d < -0.5) {
-            const l = luma(c) * 0.88;
-            return mix(c, rgb(l * 236, l * 226, l * 222), 0.68 * drain);
-          }
-          if (!done && d < 1) return WHITE;
-          if (!done && d < 2.5) return C[6];
-          const k = (done ? 0.45 * (1 - seg(t, LIFT1, LIFT1 + 0.35)) : 0.5 * Math.exp(-(d - 2.5) / 5));
-          return k > 0.05 ? mix(c, C[5], k) : 0;
-        });
+        if (!o.noActor && A) {
+          recolor(p, A, (c, x, y) => {
+            const d = y - Y;
+            if (!done && d < -0.5) {
+              const l = luma(c) * 0.88;
+              return mix(c, rgb(l * 236, l * 226, l * 222), 0.68 * drain);
+            }
+            if (!done && d < 1) return WHITE;
+            if (!done && d < 2.5) return C[6];
+            const k = (done ? 0.45 * (1 - seg(t, LIFT1, LIFT1 + 0.35)) : 0.5 * Math.exp(-(d - 2.5) / 5));
+            return k > 0.05 ? mix(c, C[5], k) : 0;
+          });
+        }
         if (t > LIFT0 && !done) p.glow(0, Y, 18, C[5], 0.35);
       }
       for (let k = 0; k < NP; k++) petal(p, k, false);

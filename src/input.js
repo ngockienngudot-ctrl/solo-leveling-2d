@@ -1,5 +1,5 @@
 /**
- * Handles pure keyboard controls (WASD/Arrows, [J] Attack, [Q] Heavy Slash, [U] Dash Strike, [Space] Dodge, [1] Potion)
+ * Handles pure keyboard controls (WASD/Arrows, [J] Attack, [Q] Heavy Slash, [U] Dash Strike, [R] Stealth, [Space] Dodge, [1]/[2] HP/MP)
  * plus optional mouse tracking for F9 debug coordinates.
  */
 export class InputHandler {
@@ -12,12 +12,17 @@ export class InputHandler {
     this.attackQueued = false;
     this.heavySlashQueued = false;
     this.dashStrikeQueued = false;
-    this.usePotionQueued = false;
+    this.stealthQueued = false;
+    this.ariseQueued = false;
+    this.usePotionQueued = null;
     this.skipRunningQueued = false;
     this.debugToggleQueued = false;
     this.panelToggleQueued = null;
 
     this._onKeyDown = (e) => {
+      // Dev shortcuts have their own listeners and must not queue a skill.
+      if (e.ctrlKey && e.shiftKey && (e.code === 'KeyU' || e.code === 'KeyQ')) return;
+
       if (e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) {
@@ -38,15 +43,21 @@ export class InputHandler {
         this.heavySlashQueued = true;
       } else if (e.code === 'KeyU' && !e.repeat) {
         this.dashStrikeQueued = true;
+      } else if (e.code === 'KeyR' && !e.repeat) {
+        this.stealthQueued = true;
+      } else if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.shiftKey) {
+        this.ariseQueued = true;
       } else if ((e.code === 'Digit1' || e.code === 'Numpad1') && !e.repeat) {
-        this.usePotionQueued = true;
+        this.usePotionQueued = 'item_small_health_potion';
+      } else if ((e.code === 'Digit2' || e.code === 'Numpad2') && !e.repeat) {
+        this.usePotionQueued = 'item_small_mana_potion';
       } else if (e.code === 'F9' && !e.repeat) {
         e.preventDefault();
         this.debugToggleQueued = true;
       } else if (e.key === '?' && !e.repeat) {
         this.skipRunningQueued = true;
       } else if (
-        (e.code === 'KeyC' || e.code === 'KeyI' || e.code === 'KeyK' || e.code === 'Escape') &&
+        (e.code === 'KeyC' || e.code === 'KeyT' || e.code === 'KeyB' || e.code === 'KeyI' || e.code === 'KeyK' || e.code === 'Escape') &&
         !e.repeat
       ) {
         this.panelToggleQueued = e.code;
@@ -100,7 +111,9 @@ export class InputHandler {
     this.attackQueued = false;
     this.heavySlashQueued = false;
     this.dashStrikeQueued = false;
-    this.usePotionQueued = false;
+    this.stealthQueued = false;
+    this.ariseQueued = false;
+    this.usePotionQueued = null;
     this.skipRunningQueued = false;
     this.debugToggleQueued = false;
     this.panelToggleQueued = null;
@@ -150,12 +163,26 @@ export class InputHandler {
     return false;
   }
 
-  consumeUsePotion() {
-    if (this.usePotionQueued) {
-      this.usePotionQueued = false;
+  consumeStealth() {
+    if (this.stealthQueued) {
+      this.stealthQueued = false;
       return true;
     }
     return false;
+  }
+
+  consumeArise() {
+    if (this.ariseQueued) {
+      this.ariseQueued = false;
+      return true;
+    }
+    return false;
+  }
+
+  consumeUsePotion() {
+    const itemId = this.usePotionQueued;
+    this.usePotionQueued = null;
+    return itemId;
   }
 
   consumeSkipRunning() {

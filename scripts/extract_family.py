@@ -1,12 +1,10 @@
-"""
-Extract transparent PNG sprites for Sung Jin-Ah (sister_raw.png -> sister.png)
-and Jin-Woo's Mother on Hospital Bed (mother_bed_raw.png -> mother_bed.png)
-using 4-border flood-fill from white/light-gray backgrounds.
-"""
+"""Prepare Jin-Ah and the hospital bed from the family artwork."""
 
 from collections import deque
 from pathlib import Path
 from PIL import Image
+
+from prepare_jinah import prepare as prepare_jinah
 
 
 def is_outer_bg(r: int, g: int, b: int, a: int, min_gray: int = 228) -> bool:
@@ -66,12 +64,7 @@ def extract_sprite(input_path: Path, output_path: Path, min_gray: int = 228, str
 
 
 def main():
-    extract_sprite(
-        Path("assets/sprites/sister_raw.png"),
-        Path("assets/sprites/sister.png"),
-        min_gray=190,
-        strip_low_alpha=True,
-    )
+    prepare_jinah()
     extract_sprite(
         Path("assets/sprites/mother_bed_straight_raw.png"),
         Path("assets/sprites/mother_bed.png"),

@@ -57,11 +57,23 @@ export class SystemHUD {
     this.slotDashStrikeCdEl = document.getElementById('hotbar-u-cd');
     this.slotDashStrikeTxtEl = document.getElementById('hotbar-u-txt');
     this.dashStrikeHintEl = document.getElementById('hud-u-hint');
+    this.slotStealthEl = document.getElementById('slot-stealth');
+    this.slotStealthCdEl = document.getElementById('hotbar-r-cd');
+    this.slotStealthTxtEl = document.getElementById('hotbar-r-txt');
+    this.stealthHintEl = document.getElementById('hud-r-hint');
+    this.slotAriseEl = document.getElementById('slot-arise');
+    this.slotAriseCdEl = document.getElementById('hotbar-g-cd');
+    this.slotAriseTxtEl = document.getElementById('hotbar-g-txt');
+    this.ariseHintEl = document.getElementById('hud-g-hint');
     this.slotPotionEl = document.getElementById('slot-potion');
     this.slotPotionQtyEl = document.getElementById('hotbar-potion-qty');
+    this.slotManaEl = document.getElementById('slot-mana');
+    this.slotManaQtyEl = document.getElementById('hotbar-mana-qty');
     this._wasDashCooling = false;
     this._wasHeavyCooling = false;
     this._wasDashStrikeCooling = false;
+    this._wasStealthCooling = false;
+    this._wasAriseCooling = false;
 
     this.bossContainerEl = document.getElementById('boss-bar-container');
     this.bossNameRankEl = document.getElementById('boss-name-rank');
@@ -157,6 +169,147 @@ export class SystemHUD {
     }
   }
 
+  initContract(config, teleport) {
+    this.contractText = config.text;
+    this.gymButton = document.getElementById('gym-button');
+    this.gymButton.onclick = () => { this.gymButton.blur(); teleport(); };
+    this.gymPanel = document.getElementById('gym-panel');
+    this.minimapEl = document.getElementById('gate-minimap');
+    this.minimapKey = '';
+    this.gymPanel.innerHTML = '<strong>'+config.text.daily+'</strong><small></small>'+
+      config.daily.stations.map(([name])=>`<section><div><span>${name}</span><b></b></div><progress max="1"></progress></section>`).join('')+
+      '<footer></footer>';
+    this.gymRows = [...this.gymPanel.querySelectorAll('div')];
+  }
+
+  updateContract(contract, player, mode, workout, visible, boss) {
+    const t = this.contractText;
+    const gym = mode==='gym';
+    const show = visible;
+    document.body.classList.toggle('contract-active',true);
+    this.gymButton.classList.toggle('hidden',!show);
+    this.gymButton.disabled=!!boss;
+    this.gymPanel.classList.toggle('hidden',!gym || !show);
+    document.getElementById('gym-hint').classList.toggle('hidden',!show);
+    const write=(node,value)=>{ if(node.textContent!==value) node.textContent=value; };
+    const left=Math.max(0,Math.ceil((contract.dailyQuestResetAt-Date.now())/1000));
+    const pad=n=>String(n).padStart(2,'0');
+    const clock=left || Date.now()-contract.lastReset<1000 ?t.wait+' · '+pad(Math.floor(left/60))+':'+pad(left%60):t.ready;
+    write(this.gymButton.firstElementChild,gym?t.leave.replace('[E]','[T]'):'[T] '+t.gym);
+    write(this.gymButton.lastElementChild,clock);
+    write(this.questSummaryEl,`${t.contract}: ${contract.cleared}/${contract.total} Cổng | ${t.level}: Lv.${player.level} / Lv.${contract.goal}`);
+    if(mode==='raid' && contract.room!=null) {
+      const room=contract.config.rooms[contract.room];
+      const extra=player.frostTime>0?t.slow:player.raidSpeed>1?t.buffSpeed:player.raidAttack>1?t.buffAtk:'';
+      write(this.gymButton.lastElementChild, room.code+' · '+room.name+(extra?' · '+extra:'')+(left?' · '+clock:''));
+    }
+    if (!gym) return;
+    write(this.gymPanel.querySelector('small'),clock);
+    const {beats,stations}=contract.config.daily;
+    this.gymRows.forEach((row,i)=>{
+      const fraction=contract.reps[i]/beats;
+      const total=stations[i][1],km=i===3;
+      const val=Number((fraction*total).toFixed(km?1:0));
+      write(row.lastElementChild,val+'/'+total+(km?' km':''));
+      row.classList.toggle('training',workout?.index===i);
+      row.classList.toggle('done',fraction===1);
+      const bar = row.nextElementSibling;
+      if (bar.value!==fraction) bar.value=fraction;
+    });
+    write(this.gymPanel.querySelector('footer'),workout?t.training:
+      '+'+contract.config.daily.exp+' EXP   ·   +'+contract.config.daily.gold+' G   ·   +'+contract.config.daily.points+' '+t.benefit);
+  }
+
+  closeTree() {
+    this.minimapEl?.classList.add('hidden');
+  }
+
+  renderMinimap(contract, visible) {
+    if (!this.minimapEl) return;
+    if (!visible || !contract || contract.current == null) {
+      this.minimapEl.classList.add('hidden');
+      this.minimapKey = '';
+      return;
+    }
+    this.minimapEl.classList.remove('hidden');
+    const preCleared = ['0','1','2','3','4'].filter((id) => contract.rooms?.has(Number(id))).length;
+    const key = `${contract.cleared}|${contract.current}|${[...(contract.rooms || [])].sort().join(',')}`;
+    if (this.minimapKey === key) return;
+    this.minimapKey = key;
+
+    const coords = {
+      0: [85, 70],
+      1: [42, 48],
+      2: [128, 48],
+      3: [42, 24],
+      4: [128, 24],
+      5: [85, 11],
+    };
+    const edges = [
+      [0, 1],
+      [0, 2],
+      [1, 3],
+      [2, 4],
+      [3, 5],
+      [4, 5],
+    ];
+    const bossReady = preCleared === 5;
+    const edgeHtml = edges
+      .map(([a, b]) => {
+        const [x1, y1] = coords[a];
+        const [x2, y2] = coords[b];
+        const isBoss = b === 5;
+        const cls = isBoss
+          ? bossReady
+            ? 'mm-edge boss-ready'
+            : 'mm-edge'
+          : contract.rooms?.has(a) || contract.rooms?.has(b)
+            ? 'mm-edge open'
+            : 'mm-edge';
+        return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}" />`;
+      })
+      .join('');
+
+    const nodesHtml = contract.config.rooms
+      .map((room, i) => {
+        const [cx, cy] = coords[i];
+        const isCur = contract.current === i;
+        const isCleared = contract.rooms?.has(i);
+        const isOpen = contract.available(i);
+        if (i === 5) {
+          const cls = bossReady ? 'mm-node boss-ready' : 'mm-node boss-locked';
+          const pulse = isCur || bossReady ? `<polygon points="${cx},${cy - 9} ${cx + 9},${cy} ${cx},${cy + 9} ${cx - 9},${cy}" class="mm-pulse boss" />` : '';
+          const icon = bossReady ? '☠' : '🔒';
+          return `${pulse}<polygon points="${cx},${cy - 6} ${cx + 6},${cy} ${cx},${cy + 6} ${cx - 6},${cy}" class="${cls}" />
+            <text x="${cx}" y="${cy + 3}" class="mm-boss-icon">${icon}</text>`;
+        }
+        const cls = isCur
+          ? 'mm-node current'
+          : isCleared
+            ? 'mm-node cleared'
+            : isOpen
+              ? 'mm-node open'
+              : 'mm-node locked';
+        const pulse = isCur ? `<circle cx="${cx}" cy="${cy}" r="6" class="mm-pulse" />` : '';
+        const inner = isCleared && !isCur ? `<text x="${cx}" y="${cy + 2.8}" class="mm-check">✓</text>` : '';
+        const lblX = i === 0 ? cx + 18 : i === 1 || i === 3 ? cx - 16 : cx + 16;
+        return `${pulse}<circle cx="${cx}" cy="${cy}" r="5.5" class="${cls}" />${inner}
+          <text x="${lblX}" y="${cy + 3}" class="mm-code ${isCur ? 'active' : ''}">${room.code}</text>`;
+      })
+      .join('');
+
+    const curRoom = contract.config.rooms[contract.current];
+    const foot = curRoom
+      ? `${curRoom.code} ${curRoom.name} • Đã dọn ${preCleared}/5`
+      : `Đã dọn ${preCleared}/5`;
+
+    // The victory screen still shows the room whose reward was just counted.
+    const gateNumber = contract.rooms?.has(5) ? contract.cleared : Math.min(contract.total, contract.cleared + 1);
+    this.minimapEl.innerHTML = `
+      <div class="minimap-head"><span>Cổng #${gateNumber}</span><span>${preCleared}/5</span></div>
+      <svg class="minimap-svg" viewBox="0 0 170 82" aria-hidden="true">${edgeHtml}${nodesHtml}</svg>
+      <div class="minimap-footer" title="${foot}">${foot}</div>`;
+  }
   setQuest(quest) {
     this.objectiveNodes.clear();
     this._renderOpeningQuest(quest);
@@ -207,16 +360,15 @@ export class SystemHUD {
     this.invHintEl.classList.toggle('inv-alert-pulse', Boolean(active));
   }
 
-  updatePotionSlot(qty) {
-    if (!this.slotPotionEl) return;
-    if (qty > 0) {
-      this.slotPotionEl.classList.remove('hidden');
-      if (this.slotPotionQtyEl) {
-        this.slotPotionQtyEl.textContent = `x${qty}`;
-      }
-    } else {
-      this.slotPotionEl.classList.add('hidden');
-    }
+  updatePotionSlots(items) {
+    this._updateQuantity(this.slotPotionEl, this.slotPotionQtyEl, items.get('item_small_health_potion') || 0);
+    this._updateQuantity(this.slotManaEl, this.slotManaQtyEl, items.get('item_small_mana_potion') || 0);
+  }
+
+  _updateQuantity(slot, label, qty) {
+    if (label.textContent === `x${qty}` && slot.classList.contains('depleted') === !qty) return;
+    label.textContent = `x${qty}`;
+    slot.classList.toggle('depleted', !qty);
   }
 
   _setDelayedBar(el, newPct, prevPct, snap = false) {
@@ -249,11 +401,15 @@ export class SystemHUD {
       this.bossNameRankEl.textContent = shortName.toUpperCase();
     }
     if (this.bossRankBadgeEl) {
-      this.bossRankBadgeEl.textContent = `[RANK ${boss.rank || 'UNKNOWN'}]`;
+      this.bossRankBadgeEl.textContent = boss.badgeText ? `[${boss.badgeText}]` : `[RANK ${boss.rank || 'UNKNOWN'}]`;
     }
     if (this.bossPhaseEl) {
       const rawPhase = boss.getPhaseLabel?.() || '';
-      this.bossPhaseEl.textContent = rawPhase.includes(':') ? rawPhase.split(':')[0].trim() : rawPhase;
+      this.bossPhaseEl.textContent = boss.showFullPhaseLabel
+        ? rawPhase
+        : rawPhase.includes(':')
+          ? rawPhase.split(':')[0].trim()
+          : rawPhase;
     }
 
     const pct = boss.maxHp > 0 ? Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)) : 0;
@@ -322,7 +478,10 @@ export class SystemHUD {
       dodge: this.slotDodgeEl,
       heavy_slash: this.slotHeavyEl,
       dash_strike: this.slotDashStrikeEl,
+      stealth: this.slotStealthEl,
+      arise: this.slotAriseEl,
       potion: this.slotPotionEl,
+      mana: this.slotManaEl,
     };
     this._pulseHotbarClass(map[slotName], 'slot-cast-pulse');
   }
@@ -428,6 +587,62 @@ export class SystemHUD {
           player.dashStrikeCooldown,
           this._wasDashStrikeCooling,
           this.slotDashStrikeEl
+        );
+      }
+    }
+
+    const stealthUnlocked = Boolean(player.stealthUnlocked);
+    if (this.stealthHintEl) {
+      this.stealthHintEl.classList.toggle('hidden', !stealthUnlocked);
+    }
+    if (this.slotStealthEl && this.slotStealthCdEl && this.slotStealthTxtEl) {
+      this.slotStealthEl.classList.toggle('hidden', !stealthUnlocked);
+      this.slotStealthEl.classList.toggle('locked', !stealthUnlocked);
+      this.slotStealthEl.classList.toggle('slot-stealth-active', stealthUnlocked && player.isStealthed);
+      if (!stealthUnlocked) {
+        this.slotStealthCdEl.style.height = '0%';
+        this.slotStealthTxtEl.textContent = '';
+        this._wasStealthCooling = false;
+      } else {
+        const rRatio =
+          player.stealthCooldownMax > 0
+            ? player.stealthCooldown / player.stealthCooldownMax
+            : 0;
+        this._wasStealthCooling = this._renderCooldownSlot(
+          this.slotStealthCdEl,
+          this.slotStealthTxtEl,
+          rRatio,
+          player.stealthCooldown,
+          this._wasStealthCooling,
+          this.slotStealthEl
+        );
+      }
+    }
+
+    const ariseUnlocked = Boolean(player.ariseUnlocked);
+    if (this.ariseHintEl) {
+      this.ariseHintEl.classList.toggle('hidden', !ariseUnlocked);
+    }
+    if (this.slotAriseEl && this.slotAriseCdEl && this.slotAriseTxtEl) {
+      this.slotAriseEl.classList.toggle('hidden', !ariseUnlocked);
+      this.slotAriseEl.classList.toggle('locked', !ariseUnlocked);
+      this.slotAriseEl.classList.toggle('slot-arise-active', ariseUnlocked && player.ariseActiveTimer > 0);
+      if (!ariseUnlocked) {
+        this.slotAriseCdEl.style.height = '0%';
+        this.slotAriseTxtEl.textContent = '';
+        this._wasAriseCooling = false;
+      } else {
+        const gRatio =
+          player.ariseCooldownMax > 0
+            ? player.ariseCooldown / player.ariseCooldownMax
+            : 0;
+        this._wasAriseCooling = this._renderCooldownSlot(
+          this.slotAriseCdEl,
+          this.slotAriseTxtEl,
+          gRatio,
+          player.ariseCooldown,
+          this._wasAriseCooling,
+          this.slotAriseEl
         );
       }
     }

@@ -1013,7 +1013,7 @@ export class AllyTeam {
     for (const a of [...this.allies, ...this.redshirts]) {
       if (a.fled || a.hidden) continue;
       items.push({
-        baseY: a.y + 12,
+        baseY: a.fallen ? -5000 + a.y : a.y + 12,
         draw: (ctx, camera) => this._drawAlly(ctx, a, camera),
       });
     }
@@ -1047,8 +1047,10 @@ export class AllyTeam {
         ctx.save();
         ctx.translate(sx, sy + 4);
         ctx.rotate(Math.PI * 0.5 * a.facing);
-        ctx.globalAlpha = 0.62;
+        ctx.filter = 'brightness(0.68) saturate(0.55)';
+        ctx.globalAlpha = 0.88;
         ctx.drawImage(a.sprite, -drawW / 2, -drawH / 2, drawW, drawH);
+        ctx.filter = 'none';
         ctx.restore();
       }
       ctx.imageSmoothingEnabled = prevSmooth;
@@ -1590,5 +1592,659 @@ export class Chapter4RaidTeam {
     }
 
     ctx.imageSmoothingEnabled = prevSmooth;
+  }
+}
+
+/**
+ * Chapter 7 dungeon companion: Yoo Jin-Ho follows Sung Jin-Woo across branch rooms (01-3B)
+ * and Boss arenas (06) with canon rear-guard support, 90%-mitigated immortal HP, and celebration run.
+ */
+export class ContractJinHoAlly {
+  constructor(x, y) {
+    this.id = 'c7_jinho';
+    this.name = 'Yoo Jin-Ho';
+    this.x = x;
+    this.y = y;
+    this.radius = 14;
+    this.drawHeight = 49;
+    this.maxHp = 500;
+    this.hp = 500;
+    this.facing = -1;
+    this.walkTime = 0;
+    this.isMoving = false;
+    this.attackCd = 1.0;
+    this.emoteCd = 0.8;
+    this.bubbleText = '';
+    this.bubbleTimer = 0;
+    this.celebrateHop = 0;
+    this.mode = 'follow';
+    this.onReachedPlayer = null;
+    this.pixelEmote = null;
+    this.guardBracing = false;
+    this.sprite = new Image();
+    this.spriteLoaded = false;
+    this.sprite.onload = () => {
+      this.spriteLoaded = true;
+    };
+    this.sprite.src = './assets/sprites/yoo_jinho.png?v=4';
+  }
+
+  takeDamage(rawAmount = 0) {
+    const reduced = Math.max(1, Math.round(rawAmount * 0.1));
+    const floorHp = Math.round(this.maxHp * 0.3);
+    this.hp = Math.max(floorHp, this.hp - reduced);
+    return reduced;
+  }
+
+  move(dx, dy, map) {
+    this.x += dx;
+    map.resolveCollision(this);
+    this.y += dy;
+    map.resolveCollision(this);
+  }
+
+  celebrateTo(player, onDone = null) {
+    this.mode = 'celebrate_walk';
+    // Keep the conversation reachable even if the spot beside the player is blocked.
+    this.celebrateTimeLeft = Math.hypot(player.x - this.x, player.y - this.y) / 240 + 1;
+    this.onReachedPlayer = onDone;
+    this.guardBracing = false;
+    this.facing = player.x >= this.x ? 1 : -1;
+  }
+
+  _stepToward(tx, ty, speed, dt, map) {
+    const dx = tx - this.x;
+    const dy = ty - this.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 6) {
+      this.isMoving = false;
+      return true;
+    }
+    this.isMoving = true;
+    this.walkTime += dt;
+    if (Math.abs(dx) > 3) this.facing = dx >= 0 ? 1 : -1;
+    const wp = map.waypoint ? map.waypoint(this, { x: tx, y: ty, radius: this.radius }) : { x: tx, y: ty };
+    const wx = wp.x - this.x;
+    const wy = wp.y - this.y;
+    const wl = Math.hypot(wx, wy) || 1;
+    const step = Math.min(dist, speed * dt);
+    this.move((wx / wl) * step, (wy / wl) * step, map);
+    return false;
+  }
+
+  update(dt, player, map, enemies, boss, vfx, roomDone, isBossRoom) {
+    this.attackCd = Math.max(0, this.attackCd - dt);
+    this.emoteCd = Math.max(0, this.emoteCd - dt);
+    this.bubbleTimer = Math.max(0, this.bubbleTimer - dt);
+    this.celebrateHop = Math.max(0, this.celebrateHop - dt);
+    this.hp = Math.min(this.maxHp, this.hp + 25 * dt);
+
+    if (this.mode === 'celebrate_walk') {
+      const tx = player.x + (player.x > 688 ? -56 : 56);
+      const ty = Math.min(640, player.y + 8);
+      const arrived = this._stepToward(tx, ty, 240, dt, map) || Math.hypot(tx - this.x, ty - this.y) <= 22;
+      this.celebrateTimeLeft -= dt;
+      if (arrived || this.celebrateTimeLeft <= 0) {
+        this.isMoving = false;
+        this.facing = player.x >= this.x ? 1 : -1;
+        this.celebrateHop = 0.36;
+        this.mode = 'follow';
+        const cb = this.onReachedPlayer;
+        this.onReachedPlayer = null;
+        cb?.();
+      }
+      return;
+    }
+
+    if (isBossRoom && boss && !boss.dead) {
+      this.guardBracing = true;
+      let tx = boss.x > 688 ? 440 : 936;
+      let ty = 585;
+      const distBoss = Math.hypot(boss.x - this.x, boss.y - this.y);
+      if (distBoss < 200) {
+        tx = boss.x > 688 ? 390 : 986;
+        ty = boss.y < 430 ? 600 : 280;
+      }
+      this._stepToward(tx, ty, 225, dt, map);
+      this.facing = boss.x >= this.x ? 1 : -1;
+      if ((boss.warning || boss.leap) && this.emoteCd <= 0) {
+        this.emoteCd = 3.8;
+        const intense = boss.isEnraged || boss.leap || boss.warning?.kind === 'rain' || boss.warning?.kind === 'flood';
+        vfx?.showEmote?.(this, intense ? 'SHOCK' : 'SWEAT', 1.8);
+        this.bubbleText = intense ? 'Cẩn thận anh Jin-Woo ơi!!' : 'Chiêu đó lớn quá... cố lên anh!';
+        this.bubbleTimer = 2.1;
+      }
+      return;
+    }
+
+    this.guardBracing = false;
+    const distP = Math.hypot(player.x - this.x, player.y - this.y);
+    if (distP > 130) {
+      this._stepToward(player.x, player.y, 215, dt, map);
+    } else if (distP < 82) {
+      const awayX = this.x - player.x;
+      const awayY = this.y - player.y;
+      const len = Math.hypot(awayX, awayY) || 1;
+      this.isMoving = true;
+      this.walkTime += dt;
+      this.move((awayX / len) * 135 * dt, (awayY / len) * 135 * dt, map);
+    } else {
+      this.isMoving = false;
+      if (Math.abs(player.x - this.x) > 8) this.facing = player.x >= this.x ? 1 : -1;
+    }
+
+    if (!roomDone && this.attackCd <= 0 && enemies?.length) {
+      const target = enemies.find((e) => !e.dead && !e.isBossUnit && Math.hypot(e.x - this.x, e.y - this.y) <= 68);
+      if (target) {
+        const chip = Math.max(8, Math.round(target.maxHp * 0.045));
+        if (target.hp > chip * 2) {
+          target.hp -= chip;
+          target.hitFlash = 0.08;
+          const a = Math.atan2(target.y - this.y, target.x - this.x);
+          this.facing = Math.cos(a) >= 0 ? 1 : -1;
+          vfx?.spawnSlashArc?.(this.x, this.y - 6, a, 32, '#93c5fd');
+          vfx?.spawnFloatingText?.(target.x, target.y - 28, '-' + chip, '#93c5fd', 12);
+          if (Math.random() < 0.35 && this.bubbleTimer <= 0) {
+            this.bubbleText = 'Em bọc hậu cho anh!';
+            this.bubbleTimer = 1.6;
+          }
+          this.attackCd = 2.2;
+        }
+      }
+    }
+  }
+
+  draw(ctx, camera, timeSec = 0) {
+    const sx = Math.round(this.x - camera.x);
+    const sy = Math.round(this.y - camera.y);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+
+    const hopY = this.celebrateHop > 0 ? -Math.sin((1 - this.celebrateHop / 0.36) * Math.PI) * 11 : 0;
+    const walkBob = this.isMoving ? -Math.abs(Math.sin(this.walkTime * 11)) * 3 : 0;
+    const totalBob = hopY + walkBob;
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 11, 13, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (this.guardBracing) {
+      ctx.strokeStyle = 'rgba(96, 165, 250, 0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 9, 17, 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (this.spriteLoaded && this.sprite.naturalHeight > 0) {
+      const dw = Math.round(this.drawHeight * (this.sprite.naturalWidth / this.sprite.naturalHeight));
+      ctx.save();
+      ctx.translate(sx, Math.round(sy - 8 + totalBob));
+      ctx.scale(this.facing, 1);
+      ctx.drawImage(this.sprite, -Math.round(dw / 2), -Math.round(this.drawHeight / 2), dw, this.drawHeight);
+      ctx.restore();
+    }
+
+    // Compact name label + green immortal HP bar (above sprite)
+    if (!this.pixelEmote) {
+      ctx.save();
+      ctx.font = 'bold 10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      const nw = Math.ceil(ctx.measureText(this.name).width);
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
+      ctx.fillRect(sx - Math.round(nw / 2) - 4, sy - this.drawHeight - 4, nw + 8, 13);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(this.name, sx, sy - this.drawHeight + 6);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(sx - 16, sy - this.drawHeight - 9, 32, 3);
+      ctx.fillStyle = '#34d399';
+      ctx.fillRect(sx - 16, sy - this.drawHeight - 9, Math.round(32 * Math.max(0.3, this.hp / this.maxHp)), 3);
+      ctx.restore();
+    }
+
+    if (this.bubbleTimer > 0 && this.bubbleText) {
+      const by = sy - this.drawHeight - (this.pixelEmote ? 28 : 18);
+      ctx.save();
+      ctx.font = 'bold 10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      const tw = Math.ceil(ctx.measureText(this.bubbleText).width);
+      ctx.fillStyle = 'rgba(8, 18, 36, 0.92)';
+      ctx.fillRect(sx - Math.round(tw / 2) - 6, by - 12, tw + 12, 16);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(sx - Math.round(tw / 2) - 6, by - 12, tw + 12, 16);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText(this.bubbleText, sx, by);
+      ctx.restore();
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+}
+
+const SHADOW_PAL = ['#090414', '#1e1b4b', '#4c1d95', '#7c3aed', '#a855f7', '#38bdf8', '#e0f2fe'];
+
+/**
+ * Shadow Army Manager ([G] ARISE — Shadow Igris 4-frame AI + Shadow Soldiers).
+ * Handles both the Throne Room extraction showcase and persistent 20s battle summons across all chapters.
+ */
+export class ShadowArmyManager {
+  constructor() {
+    this.units = [];
+    this.afterimages = [];
+    this.smokeReturns = [];
+    this.mode = 'idle'; // 'idle' | 'battle' | 'showcase'
+    this.timer = 0;
+
+    this.igrisSheet = new Image();
+    this.igrisSheetLoaded = false;
+    this.igrisSheet.onload = () => {
+      this.igrisSheetLoaded = true;
+    };
+    this.igrisSheet.src = './assets/sprites/shadow_igris_sheet.png?v=31';
+
+    this.soldierImg = new Image();
+    this.soldierLoaded = false;
+    this.soldierImg.onload = () => {
+      this.soldierLoaded = true;
+    };
+    this.soldierImg.src = './assets/sprites/fortress_knight.png?v=31';
+  }
+
+  clear() {
+    this.units = [];
+    this.afterimages = [];
+    this.smokeReturns = [];
+    this.mode = 'idle';
+    this.timer = 0;
+  }
+
+  _makeUnit(role, x, y) {
+    return {
+      role,
+      name: role === 'igris' ? 'Kỵ Sĩ Bóng Tối Igris' : 'Chiến Binh Bóng Tối',
+      x,
+      y,
+      radius: role === 'igris' ? 20 : 15,
+      drawHeight: role === 'igris' ? 76 : 56,
+      facing: -1,
+      speed: role === 'igris' ? 285 : 235,
+      gaitDist: 0,
+      gaitStep: 0,
+      moving: false,
+      windup: 0,
+      strikeHold: 0,
+      cooldown: 0.2,
+      leanAngle: 0,
+      afterimageCd: 0,
+      attackTarget: null,
+      offsetAng: Math.random() * Math.PI * 2,
+    };
+  }
+
+  summonBattle(player, vfx = null, duration = 20) {
+    this.units = [];
+    this.afterimages = [];
+    this.smokeReturns = [];
+    this.mode = 'battle';
+    this.timer = duration;
+
+    const slots = [
+      ['igris', -48, -22],
+      ['soldier', 52, -16],
+      ['soldier', -36, 42],
+    ];
+    for (const [role, ox, oy] of slots) {
+      const u = this._makeUnit(role, player.x + ox, player.y + oy);
+      u.facing = ox < 0 ? -1 : 1;
+      this.units.push(u);
+      vfx?.playFx?.('shadow_flames', u.x, u.y + 4, { scale: role === 'igris' ? 1.15 : 0.8, palette: SHADOW_PAL });
+      vfx?.spawnPixelSparks?.(u.x, u.y - 12, '#a855f7', 12, 1.15);
+    }
+  }
+
+  summonShowcase(player, igrisPos, vfx = null) {
+    this.units = [];
+    this.afterimages = [];
+    this.smokeReturns = [];
+    this.mode = 'showcase';
+    this.timer = 0;
+
+    const igris = this._makeUnit('igris', igrisPos.x, igrisPos.y);
+    igris.facing = player.x >= igris.x ? 1 : -1;
+    this.units.push(igris);
+    vfx?.playFx?.('shadow_flames', igris.x, igris.y + 4, { scale: 1.3, palette: SHADOW_PAL });
+
+    const knightOffsets = [
+      [-130, -45],
+      [135, -35],
+      [-15, 118],
+    ];
+    for (const [ox, oy] of knightOffsets) {
+      const sx = player.x + ox;
+      const sy = player.y + oy;
+      const s = this._makeUnit('soldier', sx, sy);
+      s.facing = player.x >= sx ? 1 : -1;
+      this.units.push(s);
+      vfx?.playFx?.('shadow_flames', sx, sy + 4, { scale: 0.85, palette: SHADOW_PAL });
+      vfx?.spawnPixelSparks?.(sx, sy - 10, '#7c3aed', 10, 1.0);
+    }
+  }
+
+  _dissolveToShadow(player, vfx) {
+    for (const u of this.units) {
+      for (let k = 0; k < 7; k++) {
+        this.smokeReturns.push({
+          x: u.x + (Math.random() - 0.5) * 18,
+          y: u.y - 10 + (Math.random() - 0.5) * 18,
+          life: 0.45 + k * 0.03,
+          maxLife: 0.65,
+        });
+      }
+      vfx?.spawnPixelSparks?.(u.x, u.y - 12, '#7c3aed', 10, 1.0);
+    }
+    this.units = [];
+    this.afterimages = [];
+    this.mode = 'idle';
+    this.timer = 0;
+  }
+
+  _nearestEnemy(u, targets) {
+    let best = null;
+    let bestD = Infinity;
+    for (const t of targets || []) {
+      if (!t || t.dead || t.isDead || t.hp <= 0) continue;
+      const d = Math.hypot(t.x - u.x, t.y - u.y);
+      if (d < bestD) {
+        bestD = d;
+        best = t;
+      }
+    }
+    return best ? { target: best, dist: bestD } : null;
+  }
+
+  update(dt, player, targets = [], map = null, vfx = null) {
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      this.afterimages[i].alpha -= dt * 3.8;
+      if (this.afterimages[i].alpha <= 0) this.afterimages.splice(i, 1);
+    }
+    for (let i = this.smokeReturns.length - 1; i >= 0; i--) {
+      const sm = this.smokeReturns[i];
+      sm.life -= dt;
+      sm.x += (player.x - sm.x) * Math.min(1, dt * 8.5);
+      sm.y += (player.y + 6 - sm.y) * Math.min(1, dt * 8.5);
+      if (sm.life <= 0) this.smokeReturns.splice(i, 1);
+    }
+
+    if (this.mode === 'idle' || this.units.length === 0) return;
+
+    if (this.mode === 'battle') {
+      this.timer -= dt;
+      if (this.timer <= 0) {
+        this._dissolveToShadow(player, vfx);
+        return;
+      }
+    }
+
+    for (let idx = 0; idx < this.units.length; idx++) {
+      const u = this.units[idx];
+      u.cooldown = Math.max(0, u.cooldown - dt);
+      u.strikeHold = Math.max(0, u.strikeHold - dt);
+
+      if (this.mode === 'showcase') {
+        const ang = u.role === 'igris' ? -Math.PI * 0.72 : (idx * 2.1 - 0.8);
+        const rad = u.role === 'igris' ? 76 : 112;
+        const gx = player.x + Math.cos(ang) * rad;
+        const gy = player.y + Math.sin(ang) * rad;
+        const dx = gx - u.x;
+        const dy = gy - u.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 14) {
+          const step = Math.min(d, u.speed * 0.65 * dt);
+          u.x += (dx / d) * step;
+          u.y += (dy / d) * step;
+          map?.resolveCollision?.(u);
+          u.moving = true;
+          u.facing = dx >= 0 ? 1 : -1;
+          u.gaitDist += step;
+          if (u.gaitDist >= 32) {
+            u.gaitDist -= 32;
+            u.gaitStep = 1 - u.gaitStep;
+          }
+        } else {
+          u.moving = false;
+          u.facing = player.facing;
+        }
+        continue;
+      }
+
+      // Windup -> Cleave (Frame 2 -> Frame 3)
+      if (u.windup > 0) {
+        u.windup -= dt;
+        if (u.windup <= 0) {
+          u.strikeHold = 0.22;
+          u.cooldown = u.role === 'igris' ? 0.75 : 0.95;
+          const t = u.attackTarget;
+          const ang = t ? Math.atan2(t.y - u.y, t.x - u.x) : (u.facing >= 0 ? 0 : Math.PI);
+          u.facing = Math.cos(ang) >= 0 ? 1 : -1;
+          const cx = u.x + Math.cos(ang) * (u.role === 'igris' ? 42 : 30);
+          const cy = u.y + Math.sin(ang) * (u.role === 'igris' ? 42 : 30);
+          vfx?.playFx?.(u.role === 'igris' ? 'double_slash' : 'sword_slash', cx, cy - 8, {
+            angle: ang,
+            scale: u.role === 'igris' ? 1.35 : 0.95,
+            palette: SHADOW_PAL,
+          });
+          const cleaveR = u.role === 'igris' ? 104 : 76;
+          const intVal = player.stats?.int || 10;
+          const dmg =
+            u.role === 'igris'
+              ? Math.round(player.attack * 1.15 + intVal * 3.5)
+              : Math.round(player.attack * 0.65 + intVal * 1.6);
+          for (const e of targets || []) {
+            if (!e || e.dead || e.isDead || e.hp <= 0) continue;
+            if (Math.hypot(e.x - cx, e.y - cy) <= cleaveR + (e.radius || 16)) {
+              e.hp = Math.max(0, e.hp - dmg);
+              e.hitFlash = 0.08;
+              if (typeof e.move === 'function' && map) {
+                e.move(Math.cos(ang) * 14, Math.sin(ang) * 14, map);
+              }
+              vfx?.spawnPixelSparks?.(e.x, e.y - 12, '#a855f7', 7, 1.0);
+              vfx?.spawnFloatingText?.(e.x, e.y - 32, `-${dmg}`, u.role === 'igris' ? '#c084fc' : '#93c5fd', 14);
+            }
+          }
+          u.attackTarget = null;
+        }
+        continue;
+      }
+
+      const found = this._nearestEnemy(u, targets);
+      if (found) {
+        const { target, dist } = found;
+        const dx = target.x - u.x;
+        const dy = target.y - u.y;
+        u.facing = dx >= 0 ? 1 : -1;
+        const atkDist = (u.role === 'igris' ? 78 : 58) + (target.radius || 16);
+        if (dist <= atkDist && u.cooldown <= 0) {
+          u.moving = false;
+          u.leanAngle = 0;
+          u.attackTarget = target;
+          u.windup = u.role === 'igris' ? 0.18 : 0.24;
+        } else if (dist > atkDist * 0.72) {
+          const spd = u.speed;
+          const stepX = (dx / dist) * spd * dt;
+          const stepY = (dy / dist) * spd * dt;
+          const px = u.x, py = u.y;
+          u.x += stepX;
+          map?.resolveCollision?.(u);
+          u.y += stepY;
+          map?.resolveCollision?.(u);
+          const moved = Math.hypot(u.x - px, u.y - py);
+          u.moving = moved > 0.2;
+          u.leanAngle = u.moving ? (dx >= 0 ? 0.06 : -0.06) : 0;
+          if (u.moving) {
+            u.gaitDist += moved;
+            if (u.gaitDist >= 32) {
+              u.gaitDist -= 32;
+              u.gaitStep = 1 - u.gaitStep;
+            }
+            if (u.role === 'igris') {
+              u.afterimageCd -= dt;
+              if (u.afterimageCd <= 0) {
+                u.afterimageCd = 0.075;
+                this.afterimages.push({ x: u.x, y: u.y, facing: u.facing, frame: 1, alpha: 0.65 });
+              }
+            }
+          }
+        } else {
+          u.moving = false;
+          u.leanAngle = 0;
+        }
+      } else {
+        // Orbit / guard Jin-Woo smoothly
+        const ang = u.role === 'igris' ? -Math.PI * 0.75 : idx * 2.2;
+        const distHome = u.role === 'igris' ? 76 : 108;
+        const gx = player.x + Math.cos(ang) * distHome;
+        const gy = player.y + Math.sin(ang) * distHome;
+        const dx = gx - u.x;
+        const dy = gy - u.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 18) {
+          const step = Math.min(d, u.speed * 0.85 * dt);
+          u.x += (dx / d) * step;
+          u.y += (dy / d) * step;
+          map?.resolveCollision?.(u);
+          u.moving = true;
+          u.facing = dx >= 0 ? 1 : -1;
+          u.gaitDist += step;
+          if (u.gaitDist >= 32) {
+            u.gaitDist -= 32;
+            u.gaitStep = 1 - u.gaitStep;
+          }
+        } else {
+          u.moving = false;
+          u.facing = player.facing;
+          u.leanAngle = 0;
+        }
+      }
+    }
+  }
+
+  renderFloorEffects(ctx, cam, timeSec = 0) {
+    if (!this.units.length && !this.smokeReturns.length) return;
+    ctx.save();
+    for (const u of this.units) {
+      const ux = Math.round(u.x - cam.x);
+      const uy = Math.round(u.y - cam.y + 10);
+      const pulse = 0.25 + Math.sin(timeSec * 5 + u.offsetAng) * 0.08;
+      ctx.fillStyle = `rgba(124, 58, 237, ${pulse.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(ux, uy, u.role === 'igris' ? 30 : 20, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const sm of this.smokeReturns) {
+      const sx = Math.round(sm.x - cam.x);
+      const sy = Math.round(sm.y - cam.y);
+      ctx.globalAlpha = Math.max(0, sm.life / sm.maxLife);
+      ctx.fillStyle = '#581c87';
+      ctx.fillRect(sx - 5, sy - 5, 10, 10);
+      ctx.fillStyle = '#c084fc';
+      ctx.fillRect(sx - 2, sy - 2, 4, 4);
+    }
+    ctx.restore();
+  }
+
+  getYSortRenderables() {
+    if (!this.units.length) return [];
+    const list = [];
+    for (const g of this.afterimages) {
+      list.push({
+        baseY: g.y + 8,
+        draw: (ctx, cam) => {
+          if (!this.igrisSheetLoaded || !this.igrisSheet.naturalWidth) return;
+          const prev = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+          const cellW = Math.round(this.igrisSheet.naturalWidth / 4);
+          const cellH = this.igrisSheet.naturalHeight;
+          const dw = Math.round(76 * (cellW / cellH));
+          ctx.save();
+          ctx.translate(Math.round(g.x - cam.x), Math.round(g.y - cam.y + 12));
+          ctx.scale(-g.facing, 1);
+          ctx.globalAlpha = g.alpha * 0.45;
+          ctx.filter = 'drop-shadow(0 0 6px #a855f7)';
+          ctx.drawImage(this.igrisSheet, g.frame * cellW, 0, cellW, cellH, -Math.round(dw / 2), -76, dw, 76);
+          ctx.restore();
+          ctx.imageSmoothingEnabled = prev;
+        },
+      });
+    }
+
+    for (const u of this.units) {
+      list.push({
+        baseY: u.y + 12,
+        draw: (ctx, cam) => {
+          const prev = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+          const sx = Math.round(u.x - cam.x);
+          const sy = Math.round(u.y - cam.y + 12);
+
+          if (u.role === 'igris') {
+            if (this.igrisSheetLoaded && this.igrisSheet.naturalWidth > 0) {
+              const cellW = Math.round(this.igrisSheet.naturalWidth / 4);
+              const cellH = this.igrisSheet.naturalHeight;
+              const dw = Math.round(u.drawHeight * (cellW / cellH));
+              const frameIdx = u.windup > 0 ? 2 : u.strikeHold > 0 ? 3 : u.moving ? u.gaitStep : 0;
+              ctx.save();
+              ctx.translate(sx, sy);
+              ctx.scale(-u.facing, 1);
+              if (u.leanAngle) ctx.rotate(u.leanAngle * (u.facing >= 0 ? -1 : 1));
+              ctx.filter = 'drop-shadow(0 0 6px rgba(168, 85, 247, 0.72))';
+              ctx.drawImage(
+                this.igrisSheet,
+                frameIdx * cellW,
+                0,
+                cellW,
+                cellH,
+                -Math.round(dw / 2),
+                -u.drawHeight,
+                dw,
+                u.drawHeight
+              );
+              ctx.restore();
+            }
+            ctx.save();
+            ctx.font = 'bold 10px "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = '#090414';
+            ctx.lineWidth = 3;
+            ctx.strokeText(u.name, sx, sy - u.drawHeight - 8);
+            ctx.fillStyle = '#c084fc';
+            ctx.fillText(u.name, sx, sy - u.drawHeight - 8);
+            ctx.restore();
+          } else {
+            if (this.soldierLoaded && this.soldierImg.naturalWidth > 0) {
+              const dw = Math.round(u.drawHeight * (this.soldierImg.naturalWidth / this.soldierImg.naturalHeight));
+              ctx.save();
+              ctx.translate(sx, sy);
+              ctx.scale(u.facing, 1);
+              if (u.strikeHold > 0) ctx.rotate(0.14);
+              else if (u.moving) ctx.rotate((u.gaitStep ? 1 : -1) * 0.05);
+              ctx.globalAlpha = 0.92;
+              ctx.filter = 'brightness(0.18) drop-shadow(0 0 5px rgba(139, 92, 246, 0.85))';
+              ctx.drawImage(this.soldierImg, -Math.round(dw / 2), -u.drawHeight, dw, u.drawHeight);
+              ctx.restore();
+            }
+            // Shadow Soldier glowing cyan-violet eye slit
+            ctx.fillStyle = '#a855f7';
+            ctx.fillRect(sx + u.facing * 2 - 4, sy - u.drawHeight + 13, 3, 2);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(sx + u.facing * 2 + 2, sy - u.drawHeight + 13, 3, 2);
+          }
+
+          ctx.imageSmoothingEnabled = prev;
+        },
+      });
+    }
+    return list;
   }
 }

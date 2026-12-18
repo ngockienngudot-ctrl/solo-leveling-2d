@@ -4,7 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Solo Leveling: Shadow Awakening — 2D MVP</title>
-    <link rel="stylesheet" href="./ui/hud.css" />
+    <link rel="icon" type="image/png" href="./assets/icons/skill_slash.png?v=12" />
+    <link rel="stylesheet" href="./ui/hud.css?v=29" />
   </head>
   <body>
     <div id="game-container">
@@ -64,6 +65,9 @@
       </aside>
     </div>
 
+    <button id="gym-button" type="button" class="system-panel hidden"><b></b><small></small></button>
+    <aside id="gym-panel" class="system-panel hidden"></aside>
+    <aside id="gate-minimap" class="system-panel hidden" aria-label="Sơ đồ hầm ngục"></aside>
     <!-- Skill Hotbar (Bottom Right) -->
     <div id="skill-hotbar" class="skill-hotbar hud-hidden" aria-label="Thanh kỹ năng">
       <div class="hotbar-slot" id="slot-attack" title="Đánh thường [J]">
@@ -92,10 +96,29 @@
         <div class="slot-cd-overlay" id="hotbar-u-cd"></div>
         <span class="slot-cd-text" id="hotbar-u-txt"></span>
       </div>
-      <div class="hotbar-slot hidden" id="slot-potion" title="Bình Hồi Phục HP [1]">
-        <img class="slot-img" src="./assets/icons/skill_potion.png?v=12" alt="Bình HP" />
+      <div class="hotbar-slot hidden" id="slot-stealth" title="Tàng Hình [R]">
+        <img class="slot-img" src="./assets/icons/skill_stealth.png?v=19" alt="Tàng Hình" />
+        <span class="slot-key">R</span>
+        <span class="slot-cost">20 MP</span>
+        <div class="slot-cd-overlay" id="hotbar-r-cd"></div>
+        <span class="slot-cd-text" id="hotbar-r-txt"></span>
+      </div>
+      <div class="hotbar-slot slot-arise hidden" id="slot-arise" title="ARISE — Trích Xuất Bóng Tối [G]">
+        <img class="slot-img" src="./assets/icons/skill_arise.png?v=31" alt="ARISE" />
+        <span class="slot-key">G</span>
+        <span class="slot-cost">40 MP</span>
+        <div class="slot-cd-overlay" id="hotbar-g-cd"></div>
+        <span class="slot-cd-text" id="hotbar-g-txt"></span>
+      </div>
+      <div class="hotbar-slot" id="slot-potion" title="Bình Hồi Máu [1]">
+        <img class="slot-img" src="./assets/icons/skill_potion.png?v=21" alt="Bình HP" />
         <span class="slot-key">1</span>
-        <span class="slot-cost" id="hotbar-potion-qty">x1</span>
+        <span class="slot-cost" id="hotbar-potion-qty">x0</span>
+      </div>
+      <div class="hotbar-slot" id="slot-mana" title="Bình Hồi Mana [2]">
+        <img class="slot-img" src="./assets/sprites/mp_potion.png?v=21" alt="Bình MP" />
+        <span class="slot-key">2</span>
+        <span class="slot-cost" id="hotbar-mana-qty">x0</span>
       </div>
     </div>
 
@@ -189,12 +212,37 @@
       <div id="status-derived-list" class="derived-grid"></div>
     </div>
 
+    <section id="panel-shop" class="system-panel center-modal system-menu-modal hidden" role="dialog" aria-label="Cửa hàng Hệ Thống">
+      <div class="menu-header">
+        <span class="menu-title">[ CỬA HÀNG HỆ THỐNG ]</span>
+        <strong class="wallet" id="shop-wallet"></strong>
+        <button type="button" class="close-x" data-close-panel aria-label="Đóng cửa hàng">✕</button>
+      </div>
+      <div class="shop-modes">
+        <button data-mode="buy">MUA ĐỒ</button>
+        <button data-mode="sell">BÁN VẬT LIỆU</button>
+      </div>
+      <div class="shop-tabs">
+        <button data-category="weapon">Vũ khí</button>
+        <button data-category="armor">Giáp</button>
+        <button data-category="consumable">Bình máu / Mana</button>
+        <button data-category="material">Vật liệu</button>
+      </div>
+      <div id="shop-items"></div>
+      <div class="shop-footer">
+        <button data-panel="status">‹ Chỉ số [C]</button>
+        <output id="shop-feedback" role="status"></output>
+        <button data-panel="inventory">Túi đồ [I] ›</button>
+      </div>
+    </section>
+
     <!-- [I] Inventory Modal -->
     <div id="panel-inventory" class="system-panel center-modal system-menu-modal inventory-modal hidden" role="dialog" aria-label="Túi Đồ">
       <div class="menu-header">
         <span class="menu-title">[ TÚI ĐỒ (INVENTORY) ]</span>
         <button type="button" class="close-x" data-close-panel>✕</button>
       </div>
+      <div id="equipped-slots"></div>
       <div class="inv-tabs">
         <button type="button" class="inv-tab active" data-tab="all">Tất cả</button>
         <button type="button" class="inv-tab" data-tab="equipment">Trang bị</button>
@@ -299,6 +347,24 @@
               <span class="chapter-name">Lâu Đài Quỷ</span>
               <span class="chapter-sub">Khóa — Hoàn thành Chương 4</span>
             </button>
+            <button type="button" class="chapter-card locked" data-chapter="6" role="radio" aria-checked="false" disabled>
+              <span class="chapter-lock" aria-hidden="true">🔒</span>
+              <span class="chapter-num">CHƯƠNG 6</span>
+              <span class="chapter-name">Sát Thủ Kang</span>
+              <span class="chapter-sub">Khóa — Hoàn thành Chương 5</span>
+            </button>
+            <button type="button" class="chapter-card locked" data-chapter="7" role="radio" aria-checked="false" disabled>
+              <span class="chapter-lock" aria-hidden="true">🔒</span>
+              <span class="chapter-num">CHƯƠNG 7</span>
+              <span class="chapter-name">Hợp đồng 19 cổng</span>
+              <span class="chapter-sub">Khóa — Hoàn thành Chương 6</span>
+            </button>
+            <button type="button" class="chapter-card locked" data-chapter="8" role="radio" aria-checked="false" disabled>
+              <span class="chapter-lock" aria-hidden="true">🔒</span>
+              <span class="chapter-num">CHƯƠNG 8</span>
+              <span class="chapter-name">Chuyển Chức · Igris</span>
+              <span class="chapter-sub">Khóa — Hoàn thành Chương 7</span>
+            </button>
           </div>
         </div>
 
@@ -355,8 +421,13 @@
       <span class="hint-sep">·</span>
       <span><kbd>Q</kbd> Trảm Kích</span>
       <span id="hud-u-hint" class="hidden"><span class="hint-sep">·</span> <span><kbd>U</kbd> Đột kích</span></span>
+      <span id="hud-r-hint" class="hidden"><span class="hint-sep">·</span> <span><kbd>R</kbd> Tàng Hình</span></span>
+      <span id="hud-g-hint" class="hidden"><span class="hint-sep">·</span> <span><kbd>G</kbd> ARISE</span></span>
       <span class="hint-sep">·</span>
       <span><kbd>C</kbd> Chỉ số</span>
+      <span class="hint-sep">·</span>
+      <span><kbd>B</kbd> Cửa hàng</span>
+      <span id="gym-hint" class="hidden"><kbd>T</kbd> Phòng tập</span>
       <span class="hint-sep">·</span>
       <span id="hud-inv-hint" class="hud-inv-hint"><kbd>I</kbd> Túi đồ</span>
       <span class="hint-sep">·</span>
@@ -364,6 +435,6 @@
     </div>
     </div>
 
-    <script type="module" src="./src/main.js"></script>
+    <script type="module" src="./src/main.js?v=37"></script>
   </body>
 </html>

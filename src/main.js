@@ -1,4 +1,6 @@
 import { InputHandler } from './input.js';
+import { ChapterSeven } from './chapter7.js?v=37';
+import { ChapterEight } from './chapter8.js?v=37';
 import { Camera } from './camera.js';
 import {
   Dungeon,
@@ -14,30 +16,34 @@ import {
   Chapter4Map,
   SeoulCafeMap,
   DemonCastleMap,
+  DRankParkMap,
+  DRankForkMap,
+  KangAmbushMap,
   DroppedItem,
-} from './dungeon.js';
-import { Player } from './player.js';
+} from './dungeon.js?v=37';
+import { Player } from './player.js?v=37';
 import { QuestManager } from './questManager.js';
-import { StatueOfGodBoss, KasakaBoss, SpiderBoss, CerberusBoss } from './boss.js';
+import { StatueOfGodBoss, KasakaBoss, SpiderBoss, CerberusBoss, KangTaeShikBoss } from './boss.js?v=37';
 import {
   createHapjeongEnemies,
   createCrystalTunnelSpiders,
   createHwangPvpSquad,
-} from './enemy.js';
+} from './enemy.js?v=37';
 import {
   SceneManager,
   unlockChapterProgress,
   unlockAllChaptersTemp,
   recordCartenonSurvivors,
-} from './sceneManager.js';
+  grantDungeonRewards,
+} from './sceneManager.js?v=37';
 import { InventoryManager } from './inventory.js';
-import { AllyTeam, Chapter4RaidTeam } from './ally.js';
-import { VFXManager } from './vfx.js';
+import { AllyTeam, Chapter4RaidTeam, ShadowArmyManager } from './ally.js?v=37';
+import { VFXManager } from './vfx.js?v=37';
 import { DesertPenaltyMap } from './penalty.js';
-import { SystemHUD } from '../ui/hud.js';
-import { DialogueSystem } from '../ui/dialogue.js';
+import { SystemHUD } from '../ui/hud.js?v=37';
+import { DialogueSystem } from '../ui/dialogue.js?v=37';
 import { SystemPanels } from '../ui/panels.js';
-import { CharacterSelectUI, PrologueProfileUI } from '../ui/prologue.js';
+import { CharacterSelectUI, PrologueProfileUI } from '../ui/prologue.js?v=37';
 
 const MAX_DT = 0.05; // Cap dt to prevent wall tunneling on tab switch
 
@@ -72,12 +78,17 @@ async function init() {
   const dodgeSkillData = gameData.skills?.find((s) => s.id === 'skill_dodge');
   const heavySlashData = gameData.skills?.find((s) => s.id === 'skill_heavy_slash');
   const dashStrikeData = gameData.skills?.find((s) => s.id === 'skill_dash_strike');
+  const stealthSkillData = gameData.skills?.find((s) => s.id === 'skill_stealth');
   const statueBossData = gameData.bosses?.find((b) => b.id === 'boss_statue_of_god');
   const kasakaBossData = gameData.bosses?.find((b) => b.id === 'boss_kasaka');
   const spiderBossData = gameData.bosses?.find((b) => b.id === 'boss_giant_spider');
   const cerberusBossData = gameData.bosses?.find((b) => b.id === 'boss_cerberus');
+  const kangBossData = gameData.bosses?.find((b) => b.id === 'boss_kang_taeshik');
 
-  const familyHospital = new FamilyHospitalRoomMap();
+  const sister = gameData.npcs.find(npc => npc.id === 'npc_sister');
+  const jinAh = { id: sister.id, name: sister.name_vi, sprite: new Image(), heightRatio: sister.height_ratio };
+  jinAh.sprite.src = sister.sprite;
+  const familyHospital = new FamilyHospitalRoomMap(jinAh);
   const streetPlaza = new StreetPlazaMap();
   const portalPlaza = new PortalPlazaMap();
   const prologueCave = new PrologueCaveMap();
@@ -90,12 +101,15 @@ async function init() {
   const hapjeongZone1 = new HapjeongSubwayMap('zone1');
   const hapjeongZone2 = new HapjeongSubwayMap('zone2');
   const hapjeongZone3 = new HapjeongSubwayMap('zone3');
-  const c4ApartmentMap = new Chapter4Map('apartment');
+  const c4ApartmentMap = new Chapter4Map('apartment', jinAh);
   const c4GateMap = new Chapter4Map('construction_site');
   const c4TunnelMap = new Chapter4Map('crystal_cave_tunnel');
   const c4BossRoomMap = new Chapter4Map('spider_boss_room');
   const seoulCafeMap = new SeoulCafeMap();
   const demonCastleMap = new DemonCastleMap();
+  const dRankParkMap = new DRankParkMap();
+  const dRankForkMap = new DRankForkMap();
+  const kangAmbushMap = new KangAmbushMap();
 
   const penaltyBannerEl = document.getElementById('penalty-timer-banner');
   const penaltyClockEl = document.getElementById('penalty-clock-text');
@@ -118,6 +132,7 @@ async function init() {
   player.recalculateStats(inventory.getEquipmentBonuses());
   player.configureHeavySlash(heavySlashData);
   player.configureDashStrike(dashStrikeData);
+  player.configureStealth(stealthSkillData);
 
   const camera = new Camera(canvas.width, canvas.height);
   camera.snapTo(player, activeMap.width, activeMap.height);
@@ -126,9 +141,12 @@ async function init() {
   const sceneManager = new SceneManager();
   const allyTeam = new AllyTeam();
   const c4RaidTeam = new Chapter4RaidTeam();
+  const shadowArmy = new ShadowArmyManager();
   const vfx = new VFXManager();
   const hud = new SystemHUD(null);
   const questManager = new QuestManager(gameData.quests, hud);
+  const cafeSeatPrompt = gameData.quests.find(q => q.id === 'quest_chapter5_cerberus')
+    ?.objectives.find(obj => obj.id === 'obj_c5_cafe_meet')?.description;
   const dialogueUI = new DialogueSystem(gameData);
   const charSelectUI = new CharacterSelectUI();
   const prologueUI = new PrologueProfileUI();
@@ -165,7 +183,32 @@ async function init() {
     syncHudVisibility();
   };
 
+  function useItem(itemId) {
+    const effect = inventory.catalog.get(itemId)?.effect;
+    if (!effect) return;
+    const mana = effect.type === 'restore_mp';
+    const before = mana ? player.mp : player.hp;
+    if (!inventory.useConsumable(itemId, player)) {
+      const msg = !inventory.items.get(itemId) ? 'potion_empty' : mana ? 'potion_mp_full' : 'potion_hp_full';
+      dialogueUI.showNotificationById(msg, 1600);
+      return;
+    }
+    if (effect.type === 'permanent_attack') {
+      playLootPickupSound();
+      dialogueUI.showNotificationById('stone_used', 2000);
+      return;
+    }
+    if (!mana) ddPotionTutDone = true;
+    hud.triggerSkillCast(mana ? 'mana' : 'potion');
+    const color = mana ? '#38bdf8' : '#34d399';
+    const amount = Math.round((mana ? player.mp : player.hp) - before);
+    vfx.spawnPixelSparks(player.x, player.y - 16, color, 18, 1.1);
+    vfx.spawnFloatingText(player.x, player.y - 40, `+${amount} ${mana ? 'MP' : 'HP'}`, color);
+  }
+
   const panels = new SystemPanels(gameData, player, inventory, {
+    onTrade: () => playSoundTone('sine', 660, 990, 0.14, 0.065),
+    onUseItem: useItem,
     onExerciseDone: (objectiveId) => {
       questManager.completeObjective(objectiveId);
     },
@@ -255,12 +298,67 @@ async function init() {
         );
       }
     },
+    onAbsorbRuneStone: (usedItem) => {
+      if (usedItem?.id !== 'item_stealth_rune_stone') return;
+      if ((inventory.items.get('item_stealth_rune_stone') || 0) <= 0) return;
+
+      inventory.removeItem('item_stealth_rune_stone', 1);
+      panels.closeAll();
+      hud.setInventoryAlert(false);
+      player.unlockStealth();
+      c6StealthAbsorbed = true;
+      questManager.completeObjective('obj_c6_absorb_stealth');
+
+      playLootPickupSound();
+      sceneManager.triggerFlash(0.6, '168, 85, 247');
+      sceneManager.triggerShake(7, 0.25);
+      vfx.spawnPixelSparks(player.x, player.y - 16, '#a855f7', 24, 1.35);
+      vfx.spawnPixelSparks(player.x, player.y - 16, '#38bdf8', 16, 1.15);
+        dialogueUI.showSkillUnlockNotification('Tàng Hình', '[R]', './assets/icons/skill_stealth.png?v=19');
+      if (currentScene === 'chapter6_ambush') {
+        kangAmbushMap.moveWitnessesToSangShik();
+        kangAmbushMap.healerBuffBeam = { active: true, mode: 'heal_sangshik', alpha: 0.4 };
+      }
+      dialogueUI.triggerDialogueById('dialogue_c6_stealth_unlocked', {
+        onClose: () => {
+          if (currentScene === 'chapter6_ambush') {
+            const joohee = kangAmbushMap.getWitness('joohee');
+            const song = kangAmbushMap.getWitness('song');
+            if (joohee) vfx.showEmote(joohee, 'SWEAT', 2.8);
+            if (song) vfx.showEmote(song, 'CALM', 2.6);
+            dialogueUI.triggerDialogueByEvent('c6_sangshik_dying', {
+              onClose: () => {
+                if (currentScene !== 'chapter6_ambush') return;
+                if (kangAmbushMap.sangshikDying) {
+                  kangAmbushMap.sangshikDying.alive = false;
+                }
+                if (kangAmbushMap.healerBuffBeam) {
+                  kangAmbushMap.healerBuffBeam.mode = 'fade';
+                }
+                if (song) song.bowed = true;
+                if (joohee) joohee.bowed = true;
+                c6AmbushStage = 'exit';
+                c6ExitPortalOpen = true;
+                dialogueUI.showNotification(gameData.chapter7.text.exit, 'success', 4500);
+              },
+            });
+          }
+        },
+      });
+    },
   });
 
   const boss = new StatueOfGodBoss(statueBossData, doubleDungeon);
   const kasakaBoss = new KasakaBoss(kasakaBossData, hapjeongZone3);
   const spiderBoss = new SpiderBoss(spiderBossData, c4BossRoomMap);
   const cerberusBoss = new CerberusBoss(cerberusBossData, demonCastleMap);
+  const kangBoss = new KangTaeShikBoss(kangBossData, kangAmbushMap);
+  const goblinRewards = gameData.enemies.find(e => e.id === 'enemy_goblin_scout').rewards;
+  const spiderRewards = gameData.enemies.find(e => e.id === 'enemy_crystal_spider').rewards;
+  const onSpiderDeath = (spider) => {
+    awardPlayerExp(spider.expReward);
+    grantDungeonRewards(spiderRewards, player, inventory);
+  };
 
   let statueHallReached = false;
   let hiddenGateTriggered = false;
@@ -297,9 +395,29 @@ async function init() {
   let c5GateInspected = false;
   let c5ExitPortalOpen = false;
   let c5NecklaceLooted = false;
+  let c5HomeTalkDone = false;
+  let c5HomePhonePending = false;
+  let c6ParkReunionDone = false;
+  let c6ForkSplitStage = 'idle'; // 'idle' | 'three_way_active' | 'scream_done'
+  let c6ForkScreamDelay = 0;
+  let c6AmbushStage = 'intro'; // 'intro' | 'song_vs_kang' | 'fighting' | 'defeated' | 'post_stealth' | 'farewell_done'
+  let c6ClashTimer = 0;
+  let c6ClashStep = 0;
+  let c6SpectatorEmoteCd = 0;
+  let c6RuneLooted = false;
+  let c6StealthAbsorbed = false;
+  let c6ExitPortalOpen = false;
   let droppedItems = [];
   let debugHitboxMode = false;
   let hitStopTimer = 0;
+  player.onImpact=(target,angle,pause,source)=>{
+    hitStopTimer=Math.max(hitStopTimer,pause);
+    sceneManager.kick={angle,life:.17,strength:pause?7:2.5};
+    vfx.spawnPixelSparks(target.x,target.y-8,'#fff2bb',pause?10:5,1.35,angle);
+    if(target===player && source && !source.def?.skills && source.aimAngle==null && activeMap.resolveCollision) {
+      player.applyKnockback(angle,pause?8:4,activeMap);
+    }
+  };
   let playerWaterSplashCd = 0;
 
   const grantChapter3Unlock = () => {
@@ -365,11 +483,13 @@ async function init() {
   let prologueCaveStage = 'intro'; // 'intro' | 'combat' | 'extras_returning' | 'cleared'
   let prologueReunionTimer = 0;
 
+  let toneContext;
   const playSoundTone = (type, startFreq, endFreq, durSec, peakGain = 0.09) => {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
-      const actx = new AudioCtx();
+      const actx = toneContext ??= new AudioCtx();
+      if (actx.state === 'suspended') actx.resume().catch(() => {});
       const osc = actx.createOscillator();
       const gain = actx.createGain();
       osc.type = type;
@@ -963,6 +1083,34 @@ async function init() {
     c4RaidTeam.setMode('hidden');
     c4BossRoomMap.setEntranceBlocked(false);
     spiderBoss.reset(c4BossRoomMap);
+    cerberusBoss.reset(demonCastleMap);
+    kangBoss.reset(kangAmbushMap);
+    dRankParkMap.reset();
+    dRankForkMap.reset();
+    kangAmbushMap.reset();
+    shadowArmy.clear();
+    c5InterrogationStage = 'idle';
+    c5InterrogationActors = [];
+    c5MeetingDone = false;
+    c5SeatStage = 'idle';
+    c5RedPortalOpen = false;
+    c5CerberusAwakened = false;
+    c5CerberusIntroLock = false;
+    c5GateInspected = false;
+    c5ExitPortalOpen = false;
+    c5NecklaceLooted = false;
+    c5HomeTalkDone = false;
+    c5HomePhonePending = false;
+    c6ParkReunionDone = false;
+    c6ForkSplitStage = 'idle';
+    c6ForkScreamDelay = 0;
+    c6AmbushStage = 'intro';
+    c6ClashTimer = 0;
+    c6ClashStep = 0;
+    c6SpectatorEmoteCd = 0;
+    c6RuneLooted = false;
+    c6StealthAbsorbed = false;
+    c6ExitPortalOpen = false;
     droppedItems = [];
     ddExploreTutDone = false;
     ddDodgeTutDone = false;
@@ -1392,11 +1540,7 @@ async function init() {
       },
       () => {
         questManager.startQuest('quest_chapter5_cerberus');
-        dialogueUI.showNotification(
-          'Đến bàn góc trên bên phải và nhấn [E] trước ghế trống để ngồi nói chuyện với Yoo Jin-Ho.',
-          'important',
-          4500
-        );
+        dialogueUI.showNotificationById('system_c5_cafe_seat', 4500);
       }
     );
   };
@@ -1550,6 +1694,272 @@ async function init() {
     });
   };
 
+  const startChapter6Bootstrap = (contractStart = false) => {
+    const startGear = ['item_kasaka_venom_fang', 'item_old_clothes', 'item_gatekeeper_necklace'];
+    resetSessionState(
+      [
+        { id: 'item_rusty_dagger', quantity: 1 },
+        { id: 'item_kasaka_venom_fang', quantity: 1 },
+        { id: 'item_old_clothes', quantity: 1 },
+        { id: 'item_gatekeeper_necklace', quantity: 1 },
+        { id: 'item_small_health_potion', quantity: 5 },
+        { id: 'item_small_mana_potion', quantity: 2 },
+      ],
+      startGear
+    );
+    dailyCompleted = true;
+    chapter3Eligible = true;
+    chapter3KeyGranted = true;
+    chapter3PortalOpen = true;
+    if (contractStart) {
+      const checkpoint = gameData.chapter7.checkpoint;
+      player.gainExp(checkpoint.exp, inventory.getEquipmentBonuses());
+      player.stats = { ...checkpoint.stats };
+      player.statPoints = checkpoint.points;
+      player.recalculateStats(inventory.getEquipmentBonuses());
+      player.restoreFull();
+      player.unlockStealth();
+      for(const prior of [kasakaBossData,spiderBossData,cerberusBossData,kangBossData])
+        grantDungeonRewards(prior.rewards, player, inventory, false);
+      chapter7.start(true);
+      return;
+    }
+    player.gainExp(2600, inventory.getEquipmentBonuses());
+    player.stats = { str: 28, vit: 24, agi: 18, int: 18, per: 16 };
+    player.statPoints = 10;
+    player.recalculateStats(inventory.getEquipmentBonuses());
+    player.restoreFull();
+    startChapter6FromAssociationMessage();
+  };
+
+  const startChapter8Bootstrap = ({ skipIntro = false } = {}) => {
+    const startGear = ['item_kasaka_venom_fang', 'item_shadow_hunter_armor', 'item_gatekeeper_necklace'];
+    resetSessionState(
+      [
+        { id: 'item_knight_killer', quantity: 1 },
+        { id: 'item_kasaka_venom_fang', quantity: 1 },
+        { id: 'item_shadow_hunter_armor', quantity: 1 },
+        { id: 'item_gatekeeper_necklace', quantity: 1 },
+        { id: 'item_small_health_potion', quantity: 6 },
+        { id: 'item_small_mana_potion', quantity: 4 },
+      ],
+      startGear
+    );
+    dailyCompleted = true;
+    chapter3Eligible = true;
+    chapter3KeyGranted = true;
+    chapter3PortalOpen = true;
+    const cp = gameData.chapter8.checkpoint;
+    player.level = cp.level ?? 18;
+    player.exp = cp.exp ?? 0;
+    player.gold = cp.gold ?? 2500;
+    player.stats = { ...cp.stats };
+    player.statPoints = cp.points ?? 10;
+    player.unlockStealth();
+    player.recalculateStats(inventory.getEquipmentBonuses());
+    player.restoreFull();
+    chapter8.start({ skipIntro });
+  };
+
+  const enterChapter5HomeTransition = () => {
+    hud.setInteractPrompt(false);
+    sceneManager.startBlackCaptionSequence(
+      0.75,
+      1.1,
+      0.7,
+      '[ TRỞ VỀ NHÀ SAU LÂU ĐÀI QUỶ — CĂN HỘ SUNG JIN-WOO ]',
+      () => {
+        currentScene = 'chapter5_home_epilogue';
+        activeMap = c4ApartmentMap;
+        vfx.clear();
+        allyTeam.setMode('hidden');
+        c4RaidTeam.setMode('hidden');
+        c5HomeTalkDone = false;
+        c5HomePhonePending = false;
+        player.isSitting = false;
+        player.x = c4ApartmentMap.homeTalkPoint.x;
+        player.y = c4ApartmentMap.homeTalkPoint.y;
+        player.facing = -1;
+        player.renderScale = 1.15;
+        camera.snapTo(player, activeMap.width, activeMap.height);
+        hudAllowed = true;
+        isModalPaused = false;
+        syncHudVisibility();
+      },
+      () => {
+        dialogueUI.showNotification(
+          'Về tới nhà bình an! Lại gần nói chuyện với em gái Sung Jin-Ah [E].',
+          'important',
+          4200
+        );
+      }
+    );
+  };
+
+  const enterChapter6Park = () => {
+    sceneManager.startBlackCaptionSequence(
+      0.75,
+      1.15,
+      0.7,
+      '[ CHƯƠNG 6 — CÔNG VIÊN TẬP KẾT CỔNG HẠNG D ]',
+      () => {
+        currentScene = 'chapter6_park';
+        activeMap = dRankParkMap;
+        dRankParkMap.reset();
+        vfx.clear();
+        allyTeam.setMode('hidden');
+        c4RaidTeam.setMode('hidden');
+        c6ParkReunionDone = false;
+        player.isSitting = false;
+        player.x = dRankParkMap.spawnPoint.x;
+        player.y = dRankParkMap.spawnPoint.y;
+        player.facing = 1;
+        player.renderScale = 1;
+        player.restoreFull();
+        camera.snapTo(player, activeMap.width, activeMap.height);
+        questManager.startQuest('quest_chapter6_kang');
+        hudAllowed = true;
+        isModalPaused = false;
+        syncHudVisibility();
+      },
+      () => {
+        dialogueUI.showNotification(
+          'Tiến vào quảng trường giữa công viên và nhấn [E] gặp tổ đội Đột kích Hạng D!',
+          'important',
+          4200
+        );
+      }
+    );
+  };
+
+  const startChapter6FromAssociationMessage = () => {
+    enterChapter6Park();
+    sceneManager.scheduleDelay(2.1, () => {
+      if (currentScene === 'chapter6_park') {
+        playAlertChime();
+        dialogueUI.showNotification(
+          'Tin nhắn triệu tập mới từ Hiệp Hội Thợ Săn!',
+          'association',
+          3800,
+          null,
+          '[ CUỘC GỌI / TIN NHẮN — HIỆP HỘI THỢ SĂN ]'
+        );
+        dialogueUI.triggerDialogueById('dialogue_c6_assoc_sms');
+      }
+    });
+  };
+
+  const enterChapter6Fork = () => {
+    sceneManager.startBlackCaptionSequence(
+      0.75,
+      1.1,
+      0.7,
+      '[ HẦM NGỤC HẠNG D — NGÃ BA HANG ĐỘNG GOBLIN ]',
+      () => {
+        currentScene = 'chapter6_fork';
+        activeMap = dRankForkMap;
+        dRankForkMap.reset();
+        vfx.clear();
+        c6ForkSplitStage = 'idle';
+        c6ForkScreamDelay = 0;
+        player.x = dRankForkMap.spawnPoint.x;
+        player.y = dRankForkMap.spawnPoint.y;
+        player.facing = 1;
+        player.restoreFull();
+        camera.snapTo(player, activeMap.width, activeMap.height);
+        hudAllowed = true;
+        isModalPaused = false;
+        syncHudVisibility();
+      },
+      () => {
+        dialogueUI.triggerDialogueByEvent('c6_fork_enter', {
+          onClose: () => {
+            if (currentScene === 'chapter6_fork') {
+              c6ForkSplitStage = 'three_way_active';
+              dRankForkMap.startThreeWaySplit();
+              dialogueUI.showNotification(
+                'Đoàn đã chia 3 hướng! Cùng Song Chi-Yul & Lee Joo-Hee dọn bầy Goblin ở nhánh phải!',
+                'important',
+                4200
+              );
+            }
+          },
+        });
+      }
+    );
+  };
+
+  const enterChapter6Ambush = () => {
+    sceneManager.startBlackCaptionSequence(
+      0.75,
+      1.15,
+      0.75,
+      '[ NHÁNH HANG CỤT — ÂM MƯU CỦA KANG TAE-SHIK ]',
+      () => {
+        currentScene = 'chapter6_ambush';
+        activeMap = kangAmbushMap;
+        kangAmbushMap.reset();
+        kangBoss.reset(kangAmbushMap);
+        vfx.clear();
+        droppedItems = [];
+        c6AmbushStage = 'intro';
+        c6ClashTimer = 0;
+        c6ClashStep = 0;
+        c6SpectatorEmoteCd = 1.6;
+        c6RuneLooted = false;
+        c6StealthAbsorbed = false;
+        c6ExitPortalOpen = false;
+        player.x = Math.round(kangAmbushMap.width * 0.5);
+        player.y = Math.round(kangAmbushMap.height * 0.65);
+        player.facing = 1;
+        player.restoreFull();
+        questManager.completeObjective('obj_c6_enter_ambush');
+        camera.snapTo(player, activeMap.width, activeMap.height);
+        hudAllowed = true;
+        isModalPaused = false;
+        syncHudVisibility();
+      },
+      () => {
+        vfx.showEmote(player, 'SHOCK', 2.4);
+        const song = kangAmbushMap.getWitness('song');
+        const joohee = kangAmbushMap.getWitness('joohee');
+        if (song) vfx.showEmote(song, 'SHOCK', 2.4);
+        if (joohee) vfx.showEmote(joohee, 'SHOCK', 2.4);
+
+        dialogueUI.triggerDialogueByEvent('c6_ambush_preclash', {
+          onClose: () => {
+            if (currentScene !== 'chapter6_ambush') return;
+            c6AmbushStage = 'song_vs_kang';
+            c6ClashTimer = 0;
+            c6ClashStep = 0;
+            input.clearQueued();
+            player.isMoving = false;
+          },
+        });
+      }
+    );
+  };
+
+  const triggerChapter6Defeat = () => {
+    isModalPaused = true;
+    sceneManager.setRedTint(0);
+    syncHudVisibility();
+    dialogueUI.showDefeatModal(() => {
+      player.restoreFull();
+      vfx.clear();
+      player.x = kangAmbushMap.spawnPoint.x;
+      player.y = Math.round(kangAmbushMap.height * 0.68);
+      kangBoss.reset(kangAmbushMap);
+      kangBoss.awaken();
+      kangAmbushMap.healerBuffBeam = { active: false, mode: 'buff', alpha: 0 };
+      kangAmbushMap.moveWitnessesToCorner();
+      c6SpectatorEmoteCd = 1.6;
+      c6AmbushStage = 'fighting';
+      isModalPaused = false;
+      syncHudVisibility();
+    });
+  };
+
   const startChapter5Bootstrap = () => {
     const startGear = ['item_kasaka_venom_fang', 'item_old_clothes'];
     resetSessionState(
@@ -1593,16 +2003,158 @@ async function init() {
     enterChapter4Apartment({ unlockedJustNow: false });
   };
 
-  // Dev console helper to temporarily unlock all 4 chapters for testing
+  const chapter8 = new ChapterEight({
+    config: gameData.chapter8,
+    config7: gameData.chapter7,
+    player,
+    inventory,
+    panels,
+    input,
+    vfx,
+    hud,
+    quest: questManager,
+    scene: sceneManager,
+    dialogue: dialogueUI,
+    awardExp: awardPlayerExp,
+    penaltyMap,
+    shadowArmy,
+    penaltyBannerEl,
+    penaltyClockEl,
+    onHitStop: (sec) => {
+      hitStopTimer = Math.max(hitStopTimer, sec || 0);
+    },
+    terrain: { home: c4ApartmentMap },
+    mount(map) {
+      currentScene = 'chapter8';
+      activeMap = map;
+      hitStopTimer = 0;
+      player.stealthTimer = 0;
+      player.frostTime = 0;
+      player.attackCooldown = 0;
+      allyTeam.setMode('hidden');
+      c4RaidTeam.setMode('hidden');
+      if (chapter8.throneStage !== 'monarch_done') {
+        shadowArmy.clear();
+      }
+      droppedItems.length = 0;
+      sceneManager.setRedTint(0);
+      camera.snapTo(player, map.width, map.height);
+      isModalPaused = false;
+      hudAllowed = true;
+      syncHudVisibility();
+    },
+  });
+
+  const chapter7 = new ChapterSeven({
+    config: gameData.chapter7, player, inventory, panels, input, vfx, hud,
+    quest: questManager, scene: sceneManager, dialogue: dialogueUI,
+    awardExp: awardPlayerExp, phone: playPhoneRingSound,
+    onCompleteChapter7: () => chapter8.start({ fromChapter7: true }),
+    terrain: { home:c4ApartmentMap, park:dRankParkMap, hub:null,
+      deep:kangAmbushMap, fork:dRankForkMap },
+    mount(map) {
+      currentScene = 'chapter7';
+      activeMap = map;
+      hitStopTimer = 0;
+      player.stealthTimer = 0;
+      player.frostTime = 0;
+      player.attackCooldown = 0;
+      allyTeam.setMode('hidden');
+      c4RaidTeam.setMode('hidden');
+      droppedItems.length = 0;
+      sceneManager.setRedTint(0);
+      camera.snapTo(player, map.width, map.height);
+      isModalPaused = false;
+      hudAllowed = true;
+      syncHudVisibility();
+    },
+  });
+
+  window.addEventListener('pagehide',()=>{if(currentScene==='chapter7')chapter7.save();});
+  const startChapterByNumber = (chosenChapter = 1) => {
+    if (chosenChapter === 8) {
+      startChapter8Bootstrap();
+      return;
+    } else if (chosenChapter === 7) {
+      startChapter6Bootstrap(true);
+    } else if (chosenChapter === 6) {
+      startChapter6Bootstrap();
+    } else if (chosenChapter === 5) {
+      startChapter5Bootstrap();
+    } else if (chosenChapter === 4) {
+      startChapter4Bootstrap();
+    } else if (chosenChapter === 3) {
+      startChapter3Bootstrap();
+    } else if (chosenChapter === 2) {
+      const starterGear = jinWooData?.initial_equipment || ['item_rusty_dagger', 'item_old_clothes'];
+      resetSessionState(
+        [
+          ...starterGear.map((id) => ({ id, quantity: 1 })),
+          { id: 'item_small_health_potion', quantity: 1 },
+        ],
+        starterGear
+      );
+      startHospitalChapter2({ unlockedJustNow: false });
+    } else {
+      resetSessionState();
+      enterFamilyHospital();
+    }
+    if (chosenChapter === 7) return;
+    if (chosenChapter >= 4) grantDungeonRewards(kasakaBossData.rewards, player, inventory, false);
+    if (chosenChapter >= 5) grantDungeonRewards(spiderBossData.rewards, player, inventory, false);
+    if (chosenChapter >= 6) grantDungeonRewards(cerberusBossData.rewards, player, inventory, false);
+  };
+
+  const showCharacterSelectScreen = () => {
+    isModalPaused = true;
+    hudAllowed = false;
+    syncHudVisibility();
+    currentScene = 'char_select';
+    charSelectUI.show({
+      onStart: startChapterByNumber,
+      onSkip: () => {
+        resetSessionState();
+        enterDoubleDungeon();
+      },
+      onDevUnlock: () => {
+        dialogueUI.showNotification('[DEV] Đã mở khóa tạm thời cả 8 Chương (1–8)!', 'important', 3200);
+      },
+      onResetProgress: () => {
+        dialogueUI.showNotification('Đã đặt lại tiến độ mở khóa chương về Chương 1.', 'important', 2800);
+      },
+    });
+  };
+
+  // Dev console helper to temporarily unlock all 7 chapters for testing
   window.unlockAllChapters = () => {
-    unlockAllChaptersTemp();
+    const maxCh = unlockAllChaptersTemp();
     charSelectUI.renderChapters(true);
-    console.info('[DEV] Đã mở khóa tạm cả 4 chương.');
-    return 4;
+    console.info(`[DEV] Đã mở khóa tạm cả ${maxCh} chương.`);
+    return maxCh;
   };
   window.__testQuestComplete = () => vfx.playQuestComplete();
   window.__testPenaltyWarp = () => startPenaltyQuest();
   window.__testPenaltyReturn = () => finishPenaltySuccess();
+  const jumpToChapter8 = (stage) => {
+    // Finish an in-flight map swap before installing the requested checkpoint.
+    if (sceneManager.isTransitioning()) {
+      requestAnimationFrame(() => jumpToChapter8(stage));
+      return;
+    }
+    charSelectUI.hide();
+    dialogueUI.dismissJobChangeModal?.();
+    dialogueUI.clearQueue();
+    dialogueUI.clearNotification();
+    input.clearQueued();
+    panels.closeAll();
+    hud.setInteractPrompt(false);
+    if (currentScene === 'chapter8') chapter8.start({ skipIntro: true });
+    else startChapter8Bootstrap({ skipIntro: true });
+    chapter8.jumpToThroneForQA(stage);
+  };
+  window.__jumpToIgris = () => jumpToChapter8('fight');
+  window.__jumpToCh8Twist = () => jumpToChapter8('twist');
+  window.__jumpToCh8Arise = () => jumpToChapter8('arise');
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.shiftKey && !e.repeat) {
       if (e.code === 'KeyQ') {
@@ -1620,34 +2172,13 @@ async function init() {
   hud.setSystemVisible(false);
   allyTeam.setMode('hidden');
   charSelectUI.show({
-    onStart: (chosenChapter = 1) => {
-      if (chosenChapter === 5) {
-        startChapter5Bootstrap();
-      } else if (chosenChapter === 4) {
-        startChapter4Bootstrap();
-      } else if (chosenChapter === 3) {
-        startChapter3Bootstrap();
-      } else if (chosenChapter === 2) {
-        const starterGear = jinWooData?.initial_equipment || ['item_rusty_dagger', 'item_old_clothes'];
-        resetSessionState(
-          [
-            ...starterGear.map((id) => ({ id, quantity: 1 })),
-            { id: 'item_small_health_potion', quantity: 1 },
-          ],
-          starterGear
-        );
-        startHospitalChapter2({ unlockedJustNow: false });
-      } else {
-        resetSessionState();
-        enterFamilyHospital();
-      }
-    },
+    onStart: startChapterByNumber,
     onSkip: () => {
       resetSessionState();
       enterDoubleDungeon();
     },
     onDevUnlock: () => {
-      dialogueUI.showNotification('[DEV] Đã mở khóa tạm thời cả 4 Chương (1–4)!', 'important', 3200);
+      dialogueUI.showNotification('[DEV] Đã mở khóa tạm thời cả 8 Chương (1–8)!', 'important', 3200);
     },
     onResetProgress: () => {
       dialogueUI.showNotification('Đã đặt lại tiến độ mở khóa chương về Chương 1.', 'important', 2800);
@@ -1756,9 +2287,6 @@ async function init() {
     onFirstBeamImpact: () => {
       allyTeam.triggerBeamCollapse(vfx);
     },
-    onGuardianStep: () => {
-      sceneManager.triggerShake(2.5, 0.08);
-    },
     onGuardianSlashImpact: (ix, iy) => {
       sceneManager.triggerShake(7.5, 0.22);
       vfx.playFx('earth_spike', ix, iy + 6, { scale: 1.05, layer: 'floor' });
@@ -1811,8 +2339,15 @@ async function init() {
 
   function handlePanelHotkeys() {
     const toggleKey = input.consumePanelToggle();
+    if (toggleKey === 'KeyT') {
+      if (currentScene === 'chapter7') chapter7.teleport();
+      return;
+    }
+    if (currentScene === 'chapter7' && (chapter7.locked || dialogueUI.isOpen())) return;
+    if (currentScene === 'chapter8' && (chapter8.locked || dialogueUI.isOpen())) return;
     if (
       !toggleKey ||
+      (currentScene === 'chapter5_cafe' && c5SeatStage !== 'idle') ||
       isModalPaused ||
       sceneManager.isTransitioning() ||
       currentScene === 'char_select' ||
@@ -1824,6 +2359,7 @@ async function init() {
       return;
     }
     if (toggleKey === 'KeyC') panels.toggle('status');
+    else if (toggleKey === 'KeyB') panels.toggle('shop');
     else if (toggleKey === 'KeyI') {
       hud.setInventoryAlert(false);
       panels.toggle('inventory');
@@ -1834,9 +2370,14 @@ async function init() {
   let lastTime = performance.now();
 
   function gameLoop(now) {
+    let cafePortalPrompt = false;
     const rawDt = (now - lastTime) / 1000;
     lastTime = now;
     const dt = Math.min(Math.max(rawDt, 0), MAX_DT);
+    if(hitStopTimer>0){
+      hitStopTimer=Math.max(0,hitStopTimer-rawDt);
+      if(hitStopTimer>0){requestAnimationFrame(gameLoop);return;}
+    }
     const timeSec = now / 1000;
 
     if (input.consumeDebugToggle()) {
@@ -1847,6 +2388,9 @@ async function init() {
     vfx.update(dt);
     player.updateVisualEffects(dt, activeMap);
     handlePanelHotkeys();
+    if (panels.isOpen() || isModalPaused || dialogueUI.isOpen() || sceneManager.isTransitioning()) {
+      input.consumeUsePotion();
+    }
 
     if (penaltyWarpAnim) {
       penaltyWarpAnim.timer += dt;
@@ -1869,9 +2413,7 @@ async function init() {
       }
     }
 
-    if (hitStopTimer > 0) {
-      hitStopTimer = Math.max(0, hitStopTimer - dt);
-    }
+
 
     if (currentScene === 'desert_penalty' && penaltyIntroLock) {
       penaltyMap.update(dt, player, vfx);
@@ -1889,10 +2431,13 @@ async function init() {
       currentScene === 'hapjeong_zone2' ||
       currentScene === 'hapjeong_boss_room' ||
       currentScene === 'chapter4_apartment' ||
+      currentScene === 'chapter5_home_epilogue' ||
       currentScene === 'chapter4_gate' ||
       currentScene === 'chapter4_tunnel' ||
       currentScene === 'chapter4_boss_room' ||
-      currentScene === 'chapter5_demon_castle'
+      currentScene === 'chapter5_demon_castle' ||
+      currentScene === 'chapter6_park' ||
+      currentScene === 'chapter6_ambush'
     ) {
       activeMap.update?.(dt, vfx);
     } else if (currentScene === 'chapter5_cafe') {
@@ -1909,9 +2454,15 @@ async function init() {
         input.consumeInteract();
         input.consumeAttack();
         input.consumeDashStrike();
+        input.consumeStealth();
       } else if (dialogueUI.isOpen()) {
         if (currentScene === 'chapter4_boss_room' && c4BossPhase === 'victory') {
           c4RaidTeam.update(dt, player, [], c4BossRoomMap, vfx);
+        }
+        if (currentScene === 'chapter7') {
+          chapter7.tickVisuals(dt);
+        } else if (currentScene === 'chapter8') {
+          chapter8.tickVisuals(dt);
         }
         if (input.consumeDash()) {
           dialogueUI.advance();
@@ -1919,6 +2470,345 @@ async function init() {
         input.consumeInteract();
         input.consumeAttack();
         input.consumeDashStrike();
+        input.consumeStealth();
+        input.consumeArise();
+      } else if (currentScene === 'chapter7' && chapter7.locked) {
+        chapter7.updateLocked(dt);
+      } else if (currentScene === 'chapter8' && chapter8.locked) {
+        chapter8.updateLocked(dt);
+      } else if (currentScene === 'chapter6_ambush' && c6AmbushStage === 'song_vs_kang') {
+        input.clearQueued();
+        player.isMoving = false;
+        c6ClashTimer += dt;
+        const song = kangAmbushMap.getWitness('song');
+        const joohee = kangAmbushMap.getWitness('joohee');
+        const kang = kangAmbushMap.kangIntroActor;
+
+        // Beat 1 (0.0s - 2.6s): Fire Magic Opening + Kang Zic-Zac Counter Daggers
+        if (c6ClashStep === 0 && song && joohee && kang) {
+          c6ClashStep = 1;
+          joohee.targetX = Math.round(kangAmbushMap.width * 0.51);
+          joohee.targetY = Math.round(kangAmbushMap.height * 0.71);
+          joohee.facing = -1;
+          song.targetX = Math.round(kangAmbushMap.width * 0.43);
+          song.targetY = Math.round(kangAmbushMap.height * 0.61);
+          song.facing = 1;
+          kangAmbushMap.healerBuffBeam = { active: true, mode: 'buff', alpha: 0.48 };
+
+          const ang = Math.atan2(kang.y - song.y, kang.x - song.x);
+          for (let k = -1; k <= 1; k++) {
+            const a = ang + k * 0.14;
+            kangAmbushMap.cutsceneFireballs.push({
+              x: song.x + Math.cos(a) * 18,
+              y: song.y - 8,
+              vx: Math.cos(a) * 430,
+              vy: Math.sin(a) * 430,
+              angle: a,
+              age: 0,
+              life: 0.78,
+            });
+          }
+          vfx.playFx('fire_breath', song.x + Math.cos(ang) * 14, song.y - 8, {
+            angle: ang,
+            scale: 1.32,
+          });
+          playDashStrikeSound();
+        } else if (c6ClashStep === 1 && c6ClashTimer >= 0.65 && song && kang) {
+          c6ClashStep = 2;
+          const evadeLeftX = Math.round(kangAmbushMap.width * 0.34);
+          const evadeLeftY = Math.round(kangAmbushMap.height * 0.44);
+          for (let g = 0; g < 5; g++) {
+            const frac = g / 5;
+            kangAmbushMap.cutsceneAfterimages.push({
+              x: kang.x + (evadeLeftX - kang.x) * frac,
+              y: kang.y + (evadeLeftY - kang.y) * frac,
+              facing: -1,
+              alpha: 0.82 - g * 0.1,
+            });
+          }
+          kang.x = evadeLeftX;
+          kang.y = evadeLeftY;
+          kang.facing = 1;
+          vfx.spawnPixelSparks(kang.x, kang.y - 10, '#a855f7', 12, 1.0);
+          const dAng = Math.atan2(song.y - kang.y, song.x - kang.x);
+          for (let k = -1; k <= 1; k++) {
+            const a = dAng + k * 0.13;
+            kangAmbushMap.cutsceneDaggers.push({
+              x: kang.x + Math.cos(a) * 14,
+              y: kang.y - 8,
+              vx: Math.cos(a) * 510,
+              vy: Math.sin(a) * 510,
+              angle: a,
+              spin: Math.random() * Math.PI * 2,
+              age: 0,
+              life: 0.56,
+            });
+          }
+        } else if (c6ClashStep === 2 && c6ClashTimer >= 1.5 && song && kang) {
+          c6ClashStep = 3;
+          const evadeRightX = Math.round(kangAmbushMap.width * 0.64);
+          const evadeRightY = Math.round(kangAmbushMap.height * 0.45);
+          for (let g = 0; g < 4; g++) {
+            const frac = g / 4;
+            kangAmbushMap.cutsceneAfterimages.push({
+              x: kang.x + (evadeRightX - kang.x) * frac,
+              y: kang.y + (evadeRightY - kang.y) * frac,
+              facing: 1,
+              alpha: 0.8 - g * 0.1,
+            });
+          }
+          kang.x = evadeRightX;
+          kang.y = evadeRightY;
+          kang.facing = -1;
+          vfx.playFx('hit_spark', song.x + 12, song.y - 8, { scale: 0.95 });
+          const dAng = Math.atan2(song.y - kang.y, song.x - kang.x);
+          for (const k of [-0.1, 0.1]) {
+            const a = dAng + k;
+            kangAmbushMap.cutsceneDaggers.push({
+              x: kang.x + Math.cos(a) * 14,
+              y: kang.y - 8,
+              vx: Math.cos(a) * 520,
+              vy: Math.sin(a) * 520,
+              angle: a,
+              spin: Math.random() * Math.PI * 2,
+              age: 0,
+              life: 0.56,
+            });
+          }
+        } else if (c6ClashStep === 3 && c6ClashTimer >= 2.6 && song && kang) {
+          // Beat 2 (2.6s - 5.4s): Kang wounds Song Chi-Yul; Lee Joo-Hee shines with holy/heal-aoe & holy/heal!
+          c6ClashStep = 4;
+          const hitX = song.x + 14;
+          const hitY = song.y - 18;
+          for (let g = 0; g < 5; g++) {
+            const frac = g / 5;
+            kangAmbushMap.cutsceneAfterimages.push({
+              x: kang.x + (hitX - kang.x) * frac,
+              y: kang.y + (hitY - kang.y) * frac,
+              facing: -1,
+              alpha: 0.86 - g * 0.1,
+            });
+          }
+          kang.x = hitX;
+          kang.y = hitY;
+          vfx.playFx('sword_slash', song.x, song.y - 6, {
+            angle: Math.PI * 0.5,
+            scale: 1.25,
+            palette: ['#2e054e', '#6b21a8', '#a855f7', '#e11d48', '#fb7185', '#ffffff'],
+          });
+          vfx.playFx('crit_hit', song.x, song.y - 6, {
+            scale: 1.05,
+            palette: ['#2e054e', '#7e22ce', '#a855f7', '#e11d48', '#fb7185', '#fda4af', '#fff1f2', '#ffffff'],
+          });
+          vfx.spawnPixelSparks(song.x, song.y - 12, '#e11d48', 22, 1.3);
+          vfx.spawnFloatingText(song.x, song.y - 36, '-84!', '#f43f5e', 16);
+          sceneManager.triggerFlash(0.45, '239, 68, 68');
+          sceneManager.triggerShake(10, 0.28);
+          playDashStrikeSound();
+          if (kangAmbushMap.healerBuffBeam) kangAmbushMap.healerBuffBeam.mode = 'fade';
+          song.x = Math.round(kangAmbushMap.width * 0.36);
+          song.y = Math.round(kangAmbushMap.height * 0.68);
+          song.targetX = song.x;
+          song.targetY = song.y;
+          vfx.showEmote(song, 'SHOCK', 0.9);
+          sceneManager.scheduleDelay(0.42, () => vfx.showEmote(song, 'SWEAT', 1.2));
+        } else if (c6ClashStep === 4 && c6ClashTimer >= 3.55 && song && joohee && kang) {
+          c6ClashStep = 5;
+          joohee.targetX = Math.round(kangAmbushMap.width * 0.44);
+          joohee.targetY = Math.round(kangAmbushMap.height * 0.70);
+          joohee.facing = -1;
+          kangAmbushMap.healerBuffBeam = { active: true, mode: 'buff', alpha: 0.72 };
+          vfx.playFx('heal_aoe', song.x, song.y + 10, { scale: 0.74, speed: 1.3 });
+          vfx.playFx('holy_heal', song.x, song.y + 10, { scale: 1.25, speed: 1.25 });
+          vfx.spawnFloatingText(joohee.x, joohee.y - 42, 'Hồi Phục & Cường Hóa [Hạng B]!', '#fde047', 13);
+          vfx.spawnFloatingText(song.x, song.y - 34, '+120 HP', '#4ade80', 15);
+          vfx.showEmote(song, 'CALM', 1.1);
+          song.targetX = Math.round(kangAmbushMap.width * 0.45);
+          song.targetY = Math.round(kangAmbushMap.height * 0.60);
+          kang.x = Math.round(kangAmbushMap.width * 0.56);
+          kang.y = Math.round(kangAmbushMap.height * 0.43);
+          kang.facing = -1;
+        } else if (c6ClashStep === 5 && c6ClashTimer >= 5.4 && song && kang) {
+          // Beat 3 (5.4s - 8.1s): Fire Tornado + 5-Fireball Barrage vs 3 Cross-Arena Assassin Dashes
+          c6ClashStep = 6;
+          vfx.playFx('fire_tornado', kang.x, kang.y + 10, { scale: 1.24 });
+          const baseAng = Math.atan2(kang.y - song.y, kang.x - song.x);
+          for (let k = -2; k <= 2; k++) {
+            const a = baseAng + k * 0.16;
+            kangAmbushMap.cutsceneFireballs.push({
+              x: song.x + Math.cos(a) * 18,
+              y: song.y - 8,
+              vx: Math.cos(a) * 465,
+              vy: Math.sin(a) * 465,
+              angle: a,
+              age: 0,
+              life: 0.82,
+            });
+          }
+          sceneManager.triggerShake(6.5, 0.22);
+          playDashStrikeSound();
+        } else if (c6ClashStep === 6 && c6ClashTimer >= 6.05 && kang) {
+          c6ClashStep = 7;
+          vfx.spawnFloatingText(kang.x, kang.y - 46, 'Phép hỗ trợ Hạng B phiền phức thật!', '#e9d5ff', 13);
+          const d1x = Math.round(kangAmbushMap.width * 0.32);
+          const d1y = Math.round(kangAmbushMap.height * 0.48);
+          for (let g = 0; g < 5; g++) {
+            const frac = g / 5;
+            kangAmbushMap.cutsceneAfterimages.push({
+              x: kang.x + (d1x - kang.x) * frac,
+              y: kang.y + (d1y - kang.y) * frac,
+              facing: -1,
+              alpha: 0.85 - g * 0.1,
+            });
+          }
+          kang.x = d1x;
+          kang.y = d1y;
+          kang.facing = 1;
+          vfx.playFx('sword_slash', kang.x + 14, kang.y - 6, {
+            angle: 0.4,
+            scale: 1.0,
+            palette: ['#2e054e', '#7e22ce', '#a855f7', '#e11d48', '#ffffff'],
+          });
+        } else if (c6ClashStep === 7 && c6ClashTimer >= 6.65 && kang) {
+          c6ClashStep = 8;
+          const d2x = Math.round(kangAmbushMap.width * 0.66);
+          const d2y = Math.round(kangAmbushMap.height * 0.52);
+          for (let g = 0; g < 5; g++) {
+            const frac = g / 5;
+            kangAmbushMap.cutsceneAfterimages.push({
+              x: kang.x + (d2x - kang.x) * frac,
+              y: kang.y + (d2y - kang.y) * frac,
+              facing: 1,
+              alpha: 0.85 - g * 0.1,
+            });
+          }
+          kang.x = d2x;
+          kang.y = d2y;
+          kang.facing = -1;
+          vfx.playFx('sword_slash', kang.x - 14, kang.y - 6, {
+            angle: Math.PI - 0.3,
+            flipX: true,
+            scale: 1.0,
+            palette: ['#2e054e', '#7e22ce', '#a855f7', '#e11d48', '#ffffff'],
+          });
+        } else if (c6ClashStep === 8 && c6ClashTimer >= 7.25 && kang) {
+          c6ClashStep = 9;
+          const d3x = Math.round(kangAmbushMap.width * 0.48);
+          const d3y = Math.round(kangAmbushMap.height * 0.42);
+          for (let g = 0; g < 5; g++) {
+            const frac = g / 5;
+            kangAmbushMap.cutsceneAfterimages.push({
+              x: kang.x + (d3x - kang.x) * frac,
+              y: kang.y + (d3y - kang.y) * frac,
+              facing: -1,
+              alpha: 0.85 - g * 0.1,
+            });
+          }
+          kang.x = d3x;
+          kang.y = d3y;
+          kang.facing = 1;
+          vfx.spawnPixelSparks(kang.x, kang.y - 10, '#e11d48', 14, 1.15);
+        } else if (c6ClashStep === 9 && c6ClashTimer >= 8.1 && song && kang) {
+          // Beat 4 (8.1s - 10.5s): Kang knocks Song out, lunges at Joo-Hee -> Jin-Woo split-second parry!
+          c6ClashStep = 10;
+          const strikeX = song.x - 10;
+          const strikeY = song.y - 16;
+          for (let g = 0; g < 5; g++) {
+            const frac = g / 5;
+            kangAmbushMap.cutsceneAfterimages.push({
+              x: kang.x + (strikeX - kang.x) * frac,
+              y: kang.y + (strikeY - kang.y) * frac,
+              facing: -1,
+              alpha: 0.88 - g * 0.1,
+            });
+          }
+          kang.x = strikeX;
+          kang.y = strikeY;
+          vfx.playFx('heavy_cleave', song.x, song.y - 8, {
+            angle: Math.PI * 0.5,
+            scale: 1.08,
+            palette: ['#3b0764', '#7e22ce', '#a855f7', '#e11d48', '#ffffff'],
+          });
+          vfx.spawnPixelSparks(song.x, song.y - 12, '#e11d48', 22, 1.35);
+          vfx.spawnFloatingText(song.x, song.y - 34, '-96!', '#f43f5e', 16);
+          sceneManager.triggerFlash(0.45, '239, 68, 68');
+          sceneManager.triggerShake(10, 0.26);
+          playDashStrikeSound();
+          if (kangAmbushMap.healerBuffBeam) kangAmbushMap.healerBuffBeam.mode = 'fade';
+          song.x = Math.round(kangAmbushMap.width * 0.33);
+          song.y = Math.round(kangAmbushMap.height * 0.70);
+          song.targetX = song.x;
+          song.targetY = song.y;
+          vfx.showEmote(song, 'SWEAT', 2.0);
+        } else if (c6ClashStep === 10 && c6ClashTimer >= 8.85 && joohee && kang) {
+          c6ClashStep = 11;
+          const lungeX = joohee.x - 24;
+          const lungeY = joohee.y - 22;
+          for (let g = 0; g < 5; g++) {
+            const frac = g / 5;
+            kangAmbushMap.cutsceneAfterimages.push({
+              x: kang.x + (lungeX - kang.x) * frac,
+              y: kang.y + (lungeY - kang.y) * frac,
+              facing: 1,
+              alpha: 0.88 - g * 0.1,
+            });
+          }
+          kang.x = lungeX;
+          kang.y = lungeY;
+          kang.facing = 1;
+          vfx.showEmote(joohee, 'SHOCK', 1.8);
+          vfx.spawnFloatingText(kang.x, kang.y - 42, 'Diệt Healer trước!', '#fda4af', 14);
+        } else if (c6ClashStep === 11 && c6ClashTimer >= 9.3 && joohee && kang) {
+          c6ClashStep = 12;
+          const parryX = joohee.x - 12;
+          const parryY = joohee.y - 24;
+          for (let g = 0; g < 4; g++) {
+            const frac = g / 4;
+            player.afterimages.push({
+              x: player.x + (parryX - player.x) * frac,
+              y: player.y + (parryY - player.y) * frac,
+              facing: player.facing,
+              alpha: 0.78 - g * 0.14,
+            });
+          }
+          player.x = parryX;
+          player.y = parryY;
+          player.angle = -Math.PI * 0.5;
+          vfx.playFx('crit_hit', (player.x + kang.x) * 0.5, (player.y + kang.y) * 0.5 - 10, { scale: 1.08 });
+          vfx.playFx('shield_block', player.x, player.y - 8, { scale: 1.0 });
+          vfx.spawnPixelSparks(player.x, player.y - 18, '#38bdf8', 26, 1.4);
+          vfx.spawnPixelSparks(kang.x, kang.y - 10, '#facc15', 20, 1.25);
+          vfx.spawnFloatingText(player.x, player.y - 44, 'ĐỠ ĐÒN!!', '#7dd3fc', 17);
+          sceneManager.triggerShake(12, 0.3);
+          playDashStrikeSound();
+          kang.x = Math.round(kangAmbushMap.width * 0.5);
+          kang.y = Math.round(kangAmbushMap.height * 0.43);
+          kang.facing = 1;
+          vfx.showEmote(kang, 'SHOCK', 1.2);
+        } else if (c6ClashStep === 12 && c6ClashTimer >= 10.5) {
+          c6ClashStep = 13;
+          c6AmbushStage = 'intro';
+          dialogueUI.triggerDialogueByEvent('c6_ambush_postclash', {
+            onClose: () => {
+              if (currentScene !== 'chapter6_ambush') return;
+              kangAmbushMap.moveWitnessesToCorner();
+              if (kangAmbushMap.kangIntroActor) {
+                kangAmbushMap.kangIntroActor.visible = false;
+              }
+              c6AmbushStage = 'fighting';
+              c6SpectatorEmoteCd = 1.4;
+              kangBoss.awaken();
+              playAlertChime();
+              sceneManager.triggerFlash(0.68, '239, 68, 68');
+              sceneManager.triggerShake(9, 0.32);
+              dialogueUI.showNotification(
+                '[ NHIỆM VỤ KHẨN CẤP: HẠ GỤC KẺ ĐỊCH — KANG TAE-SHIK (RANK B) ]',
+                'danger',
+                4600
+              );
+            },
+          });
+        }
       } else if (hospitalReactionLock || penaltyIntroLock || corridorIgnitionLock) {
         if (currentScene === 'temple_corridor' && corridorIgnitionLock) {
           player.isMoving = false;
@@ -1929,6 +2819,7 @@ async function init() {
         input.consumeAttack();
         input.consumeDash();
         input.consumeDashStrike();
+        input.consumeStealth();
       } else if (currentScene === 'double_dungeon' && ddIntroStage === 'entering') {
         ddIntroTimer -= dt;
         player.y -= 150 * dt;
@@ -1971,7 +2862,7 @@ async function init() {
             onClose: () => {
               doubleDungeon.bossSmiling = true;
               doubleDungeon.statuesAwakened = true;
-              doubleDungeon.statuesShaking = true;
+              doubleDungeon.wakeTime = performance.now() / 1000;
               for (const st of doubleDungeon.subStatues) {
                 vfx.spawnPixelSparks(st.x, st.y, '#94a3b8', 10, 1.0);
               }
@@ -2161,30 +3052,13 @@ async function init() {
           }
         }
       } else if (currentScene === 'chapter5_cafe' && c5SeatStage !== 'idle') {
-        input.consumeInteract();
-        input.consumeAttack();
-        input.consumeDash();
-        input.consumeDashStrike();
+        input.clearQueued();
         if (c5SeatStage === 'walking_to_seat') {
-          const tx = seoulCafeMap.seatPos.x;
-          const ty = seoulCafeMap.seatPos.y;
-          const dx = tx - player.x;
-          const dy = ty - player.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist > 6) {
-            const step = Math.min(dist, 195 * dt);
-            player.x += (dx / dist) * step;
-            player.y += (dy / dist) * step;
-            player.isMoving = true;
-            player.walkTime += dt;
-            if (Math.abs(dx) > 2) player.facing = dx >= 0 ? 1 : -1;
-          } else {
-            player.x = tx;
-            player.y = ty;
+          if (seoulCafeMap.moveToChair(player, dt, false)) {
             player.isMoving = false;
             player.isSitting = true;
-            player.facing = 1;
-            seoulCafeMap.jinhoNpc.facing = -1;
+            player.facing = seoulCafeMap.seatPos.facing;
+            player.angle = 0;
             c5SeatStage = 'seated';
             vfx.showEmote(seoulCafeMap.jinhoNpc, 'CALM', 2.0);
             dialogueUI.triggerDialogueById('dialogue_c5_cafe_jinho_001');
@@ -2203,22 +3077,8 @@ async function init() {
             });
           }
         } else if (c5SeatStage === 'standing_up') {
-          const tx = seoulCafeMap.standPos.x;
-          const ty = seoulCafeMap.standPos.y;
-          const dx = tx - player.x;
-          const dy = ty - player.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist > 6) {
-            const step = Math.min(dist, 195 * dt);
-            player.x += (dx / dist) * step;
-            player.y += (dy / dist) * step;
-            player.isMoving = true;
-            player.walkTime += dt;
-          } else {
-            player.x = tx;
-            player.y = ty;
+          if (seoulCafeMap.moveToChair(player, dt, true)) {
             player.isMoving = false;
-            player.isSitting = false;
             c5SeatStage = 'idle';
             if (!c5MeetingDone) {
               c5MeetingDone = true;
@@ -2263,16 +3123,8 @@ async function init() {
           }
         }
 
-        if (input.consumeUsePotion()) {
-          if (inventory.useConsumable('item_small_health_potion', player)) {
-            ddPotionTutDone = true;
-            hud.triggerSkillCast('potion');
-            vfx.spawnPixelSparks(player.x, player.y - 16, '#34d399', 12, 1.1);
-            dialogueUI.showNotification('Đã dùng Bình máu nhỏ (+50 HP).', 'success', 2200);
-          } else if ((inventory.items.get('item_small_health_potion') || 0) > 0 && player.hp >= player.maxHp) {
-            dialogueUI.showNotification('HP đã đầy, không cần dùng Bình máu.', 'important', 1800);
-          }
-        }
+        const potionId = input.consumeUsePotion();
+        if (potionId) useItem(potionId);
 
         const c4Targets =
           currentScene === 'chapter4_tunnel'
@@ -2293,6 +3145,8 @@ async function init() {
                 : [];
 
         const activeSkillTargets =
+          currentScene === 'chapter7' ? chapter7.targets :
+          currentScene === 'chapter8' ? chapter8.targets :
           currentScene === 'prologue_cave'
             ? prologueCave.enemies
             : currentScene === 'desert_penalty'
@@ -2303,9 +3157,40 @@ async function init() {
                   !cerberusBoss.dissolving &&
                   cerberusBoss.hp > 0
                 ? [cerberusBoss]
-                : currentScene.startsWith('chapter4_')
-                  ? c4Targets
-                  : hapjeongTargets;
+                : currentScene === 'chapter6_fork'
+                  ? dRankForkMap.enemies
+                  : currentScene === 'chapter6_ambush' &&
+                      kangBoss.active &&
+                      !kangBoss.isDead &&
+                      !kangBoss.dissolving &&
+                      kangBoss.hp > 0
+                    ? [kangBoss]
+                    : currentScene.startsWith('chapter4_')
+                      ? c4Targets
+                      : hapjeongTargets;
+
+        if (input.consumeStealth()) {
+          const stRes = player.activateStealth(vfx);
+          if (stRes.status === 'ok') {
+            hud.triggerSkillCast('stealth');
+            playSoundTone('sine', 420, 680, 0.08, 0.14);
+          } else if (stRes.status === 'no_mp') {
+            dialogueUI.showNotificationById('system_insufficient_mp', 2500);
+          }
+        }
+
+        if (!(currentScene === 'chapter8' && chapter8.isHandlingAriseRitual()) && input.consumeArise()) {
+          const arRes = player.activateArise(vfx);
+          if (arRes.status === 'ok') {
+            hud.triggerSkillCast('arise');
+            shadowArmy.summonBattle(player, vfx, player.ariseDurationMax || 20);
+            sceneManager.triggerShake(7.5, 0.22);
+            sceneManager.triggerFlash(0.32, '139, 92, 246');
+            playSoundTone('sawtooth', 160, 85, 0.18, 0.2);
+          } else if (arRes.status === 'no_mp') {
+            dialogueUI.showNotificationById('system_insufficient_mp', 2500);
+          }
+        }
 
         if (input.consumeHeavySlash()) {
           const hsRes = player.performHeavySlash(activeSkillTargets, vfx, activeMap);
@@ -2340,11 +3225,16 @@ async function init() {
           }
         }
 
-        if (currentScene === 'prologue_cave') {
+        if (currentScene === 'chapter7') {
+          chapter7.tick(dt);
+        } else if (currentScene === 'chapter8') {
+          chapter8.tick(dt);
+        } else if (currentScene === 'prologue_cave') {
           if (input.consumeAttack(true) && player.performWeakAttack(prologueCave.enemies, vfx)) {
             hud.triggerSkillCast('attack');
           }
           prologueCave.updateEnemies(dt, player, vfx, allyTeam.allies, {
+            onDeath: () => grantDungeonRewards(goblinRewards, player, inventory),
             onPlayerHit: () => {
               sceneManager.triggerShake(5.5, 0.16);
             },
@@ -2397,7 +3287,7 @@ async function init() {
             hud.triggerSkillCast('attack');
             const atkRes = player.performComboAttack(hapjeongTargets, vfx, activeMap);
             if (atkRes.hits > 0) {
-              hitStopTimer = atkRes.hitStop;
+              hitStopTimer = Math.max(hitStopTimer,atkRes.hitStop);
               if (atkRes.critHit) sceneManager.triggerShake(4.5, 0.12);
             }
           }
@@ -2456,7 +3346,7 @@ async function init() {
             hud.triggerSkillCast('attack');
             const atkRes = player.performComboAttack(hapjeongTargets, vfx, activeMap);
             if (atkRes.hits > 0) {
-              hitStopTimer = atkRes.hitStop;
+              hitStopTimer = Math.max(hitStopTimer,atkRes.hitStop);
               if (atkRes.critHit) sceneManager.triggerShake(5, 0.14);
             }
           }
@@ -2467,7 +3357,7 @@ async function init() {
                 questManager.completeObjective('obj_hapjeong_kasaka');
                 vfx.playQuestComplete();
                 awardPlayerExp(300);
-                player.gold += 250;
+                grantDungeonRewards(kasakaBossData.rewards, player, inventory);
                 const venomFangDef = gameData.items?.find((it) => it.id === 'item_kasaka_venom_fang');
                 const dropSpriteUrl = venomFangDef?.icon || './assets/sprites/kasaka_venom_fang.png?v=8';
                 droppedItems.push(
@@ -2545,14 +3435,14 @@ async function init() {
             hud.triggerSkillCast('attack');
             const atkRes = player.performComboAttack(c4TunnelEnemies, vfx, activeMap);
             if (atkRes.hits > 0) {
-              hitStopTimer = atkRes.hitStop;
+              hitStopTimer = Math.max(hitStopTimer,atkRes.hitStop);
               if (atkRes.critHit) sceneManager.triggerShake(4.5, 0.12);
             }
           }
           c4RaidTeam.update(dt, player, c4TunnelEnemies, c4TunnelMap, vfx);
           for (const e of c4TunnelEnemies) {
             e.update(dt, player, c4TunnelMap, vfx, {
-              onDeath: (deadSp) => awardPlayerExp(deadSp.expReward),
+              onDeath: onSpiderDeath,
               onPlayerHit: () => sceneManager.triggerShake(5, 0.18),
             });
           }
@@ -2572,7 +3462,7 @@ async function init() {
               hud.triggerSkillCast('attack');
               const atkRes = player.performComboAttack(c4Targets, vfx, activeMap);
               if (atkRes.hits > 0) {
-                hitStopTimer = atkRes.hitStop;
+                hitStopTimer = Math.max(hitStopTimer,atkRes.hitStop);
                 if (atkRes.critHit) sceneManager.triggerShake(5.5, 0.14);
               }
             }
@@ -2583,7 +3473,7 @@ async function init() {
           if (c4BossPhase === 'fight_boss') {
             for (const m of c4BossRoomMinions) {
               m.update(dt, player, c4BossRoomMap, vfx, {
-                onDeath: (d) => awardPlayerExp(d.expReward),
+                onDeath: onSpiderDeath,
                 onPlayerHit: () => sceneManager.triggerShake(4.5, 0.16),
               });
             }
@@ -2611,7 +3501,7 @@ async function init() {
                 c4BossRoomMinions = [];
                 questManager.completeObjective('obj_c4_boss');
                 awardPlayerExp(spiderBoss.expReward);
-                inventory.addItem('item_c_rank_mana_crystal', 1);
+                grantDungeonRewards(spiderBossData.rewards, player, inventory);
                 c4BossPhase = 'false_ranker';
                 const jinhoNpc = c4RaidTeam.getMember('jinho');
                 const hwangNpc = c4RaidTeam.getMember('hwang');
@@ -2726,7 +3616,7 @@ async function init() {
                 : [];
             const atkRes = player.performComboAttack(targets, vfx, demonCastleMap);
             if (atkRes.hits > 0) {
-              hitStopTimer = atkRes.hitStop;
+              hitStopTimer = Math.max(hitStopTimer,atkRes.hitStop);
               if (atkRes.critHit) sceneManager.triggerShake(4.8, 0.14);
             }
           }
@@ -2748,7 +3638,7 @@ async function init() {
                 vfx.playQuestComplete();
                 questManager.completeObjective('obj_c5_defeat_cerberus');
                 awardPlayerExp(1100);
-                player.gold += 850;
+                grantDungeonRewards(cerberusBossData.rewards, player, inventory);
                 inventory.addItem('item_demon_castle_entry_key', 1);
 
                 const necklaceDef = gameData.items?.find((it) => it.id === 'item_gatekeeper_necklace');
@@ -2797,6 +3687,146 @@ async function init() {
           if (player.hp <= 0) {
             triggerChapter5Defeat();
           }
+        } else if (currentScene === 'chapter6_fork') {
+          if (input.consumeAttack(true) && player.attackCooldown <= 0) {
+            hud.triggerSkillCast('attack');
+            const atkRes = player.performComboAttack(dRankForkMap.enemies, vfx, dRankForkMap);
+            if (atkRes.hits > 0) {
+              hitStopTimer = Math.max(hitStopTimer,atkRes.hitStop);
+              if (atkRes.critHit) sceneManager.triggerShake(4.2, 0.12);
+            }
+          }
+
+          dRankForkMap.updateEnemies(dt, player, vfx, [], {
+            onPlayerHit: () => sceneManager.triggerShake(5.2, 0.16),
+          });
+
+          if (c6ForkSplitStage === 'three_way_active' && dRankForkMap.allGoblinsCleared()) {
+            c6ForkSplitStage = 'waiting_scream';
+            c6ForkScreamDelay = 0.55;
+            questManager.completeObjective('obj_c6_fork_goblins');
+          } else if (c6ForkSplitStage === 'waiting_scream') {
+            c6ForkScreamDelay -= dt;
+            if (c6ForkScreamDelay <= 0) {
+              c6ForkSplitStage = 'scream_done';
+              sceneManager.triggerShake(10, 0.38);
+              sceneManager.triggerFlash(0.45, '239, 68, 68');
+              playAlertChime();
+              const joohee = dRankForkMap.getAlly('joohee');
+              const song = dRankForkMap.getAlly('song');
+              if (joohee) vfx.showEmote(joohee, 'SHOCK', 2.6);
+              if (song) vfx.showEmote(song, 'SHOCK', 2.6);
+              vfx.showEmote(player, 'SHOCK', 2.4);
+              dialogueUI.triggerDialogueByEvent('c6_fork_scream', {
+                onClose: () => {
+                  dialogueUI.showNotification(
+                    'Chạy gấp tới nhánh hang trên-trái và nhấn [E] để kiểm tra!',
+                    'danger',
+                    4500
+                  );
+                },
+              });
+            }
+          }
+        } else if (currentScene === 'chapter6_ambush') {
+          if (c6AmbushStage === 'fighting') {
+            c6SpectatorEmoteCd -= dt;
+            if (c6SpectatorEmoteCd <= 0) {
+              c6SpectatorEmoteCd = 3.4;
+              const song = kangAmbushMap.getWitness('song');
+              const joohee = kangAmbushMap.getWitness('joohee');
+              if (song) vfx.showEmote(song, 'SWEAT', 1.8);
+              if (joohee) vfx.showEmote(joohee, 'SHOCK', 1.8);
+            }
+            if (input.consumeAttack(true) && player.attackCooldown <= 0) {
+              hud.triggerSkillCast('attack');
+              const targets =
+                kangBoss.active && !kangBoss.isDead && !kangBoss.dissolving && kangBoss.hp > 0
+                  ? [kangBoss]
+                  : [];
+              const atkRes = player.performComboAttack(targets, vfx, kangAmbushMap);
+              if (atkRes.hits > 0) {
+                hitStopTimer = Math.max(hitStopTimer,atkRes.hitStop);
+                if (atkRes.critHit) sceneManager.triggerShake(4.8, 0.14);
+              }
+            }
+
+            if (kangBoss.active) {
+              kangBoss.update(dt, player, kangAmbushMap, vfx, {
+                onPlayerHit: () => sceneManager.triggerShake(7.5, 0.18),
+                onCameraShake: (mag, dur) => sceneManager.triggerShake(mag, dur),
+                onPhase2: () => {
+                  playAlertChime();
+                  vfx.showEmote(kangBoss, 'SHOCK', 0.85);
+                  dialogueUI.showNotification(
+                    'Kang Tae-Shik: "Tên Hạng E này... tốc độ gì thế?! Được lắm, ta sẽ không nương tay nữa!"',
+                    'danger',
+                    4000,
+                    null,
+                    '[ GIAI ĐOẠN 2: SÁT THỦ NGHIÊM TÚC — TÀNG HÌNH ]'
+                  );
+                },
+                onDefeated: (bx, by) => {
+                  c6AmbushStage = 'defeated';
+                  player.bleedTimer = 0;
+                  questManager.completeObjective('obj_c6_defeat_kang');
+                  awardPlayerExp(1350);
+                  player.gold += 1100;
+
+                  const runeDef = gameData.items?.find((it) => it.id === 'item_stealth_rune_stone');
+                  const dropSpriteUrl = runeDef?.icon || './assets/sprites/stealth_rune_stone.png?v=19';
+                  droppedItems.push(
+                    new DroppedItem(bx, by, runeDef, dropSpriteUrl, {
+                      drawHeight: 26,
+                      beamTheme: 'purple',
+                      bounds: { minX: 240, maxX: 1120, minY: 230, maxY: 560 },
+                      onCollected: (drop) => {
+                        const def = drop.itemDef;
+                        inventory.addItem(def?.id || 'item_stealth_rune_stone', 1);
+                        c6RuneLooted = true;
+                        kangAmbushMap.moveWitnessesToSangShik();
+                        kangAmbushMap.healerBuffBeam = { active: true, mode: 'heal_sangshik', alpha: 0.4 };
+                        hud.setInventoryAlert(true);
+                        playLootPickupSound();
+                        vfx.spawnPixelSparks(player.x, player.y - 16, '#a855f7', 20, 1.35);
+                        dialogueUI.showNotification(
+                          `[ ĐÃ NHẬN VẬT PHẨM: ${def?.name_vi || 'Đá Kỹ Năng: Tàng Hình'} (Hạng B) ] — Mở Kho đồ [I] và nhấn [ SỬ DỤNG / HẤP THỤ ]!`,
+                          'important',
+                          5600,
+                          dropSpriteUrl
+                        );
+                        if (panels.activePanel === 'inventory') {
+                          panels.renderInventory();
+                        }
+                      },
+                    })
+                  );
+
+                  playAlertChime();
+                  dialogueUI.triggerDialogueById('dialogue_c6_kang_defeat', {
+                    onClose: () => {
+                      dialogueUI.showNotification(
+                        'Kang Tae-Shik đánh rơi [Đá Kỹ Năng: Tàng Hình] trên sàn! Lại gần nhấn [E] để nhặt.',
+                        'important',
+                        4800
+                      );
+                    },
+                  });
+                },
+              });
+            }
+
+            if (player.hp <= 0) {
+              triggerChapter6Defeat();
+            }
+          } else {
+            for (let i = droppedItems.length - 1; i >= 0; i--) {
+              droppedItems[i].update(dt, vfx);
+              if (droppedItems[i].collected) {
+                droppedItems.splice(i, 1);
+              }
+            }
+          }
         } else if (currentScene === 'double_dungeon') {
           allyTeam.update(
             dt,
@@ -2818,10 +3848,22 @@ async function init() {
             boss.update(dt, player, bossCallbacks, allyTeam, vfx);
           }
         }
+        shadowArmy.update(dt, player, activeSkillTargets, activeMap, vfx);
       }
     }
 
-    camera.update(player, activeMap.width, activeMap.height, dt, dialogueUI.isOpen());
+    // Keep Jin-Woo above the hotbar while revealing the giant approaching from the throne.
+    let cameraTarget = player;
+    if (currentScene === 'double_dungeon' && boss.active && boss.standingBoss.active) {
+      const giant = boss.standingBoss;
+      const headY = giant.y - giant.drawHeight * (0.76 + 0.24 * giant.rise);
+      const roomBelow = Math.max(0, camera.height * 0.5 - 112);
+      const rise = Math.min(roomBelow, Math.max(0, (player.y - headY) * 0.5));
+      cameraTarget = { x: player.x, y: player.y - rise };
+    }
+    const ch8Cam = currentScene === 'chapter8' ? chapter8.getCameraTarget() : null;
+    if (ch8Cam?.target) cameraTarget = ch8Cam.target;
+    camera.update(cameraTarget, activeMap.width, activeMap.height, dt, dialogueUI.isOpen(), ch8Cam?.speed ?? null);
 
     // Scene 1: Family Hospital Room progression
     if (currentScene === 'family_hospital') {
@@ -3422,27 +4464,31 @@ async function init() {
         hud.setInteractPrompt(false);
       }
     } else if (currentScene === 'chapter5_cafe') {
-      const canAct = !dialogueUI.isOpen() && !panels.isOpen() && c5SeatStage === 'idle';
+      const canAct = !dialogueUI.isOpen() && !panels.isOpen() && c5SeatStage === 'idle' &&
+        !sceneManager.isTransitioning() && !player.isDashing && !player.isDashStriking;
+      const interact = input.consumeInteract();
       const nearCashier = canAct && seoulCafeMap.isNearCashier(player.x, player.y);
       const nearSeat = canAct && !c5MeetingDone && seoulCafeMap.isNearMeetingSeat(player.x, player.y);
       const nearPortal =
         canAct && c5RedPortalOpen ? seoulCafeMap.getActivePortalNear(player.x, player.y, c5RedPortalOpen) : null;
 
       if (nearSeat) {
-        hud.setInteractPrompt(true, 'Nhấn [E] hoặc [F] — Ngồi xuống bàn chuyện với Yoo Jin-Ho');
-        if (input.consumeInteract()) {
+        hud.setInteractPrompt(true, cafeSeatPrompt);
+        if (interact) {
           hud.setInteractPrompt(false);
+          dialogueUI.clearNotification();
           c5SeatStage = 'walking_to_seat';
         }
       } else if (nearCashier) {
         hud.setInteractPrompt(true, 'Nhấn [E] hoặc [F] — Nói chuyện với Thu ngân Quán Cà Phê');
-        if (input.consumeInteract()) {
+        if (interact) {
           hud.setInteractPrompt(false);
           dialogueUI.triggerDialogueById('dialogue_c5_cafe_cashier');
         }
       } else if (nearPortal) {
         hud.setInteractPrompt(true, `Nhấn [E] hoặc [F] — ${nearPortal.label}`);
-        if (input.consumeInteract()) {
+        cafePortalPrompt = !interact;
+        if (interact) {
           hud.setInteractPrompt(false);
           questManager.completeObjective('obj_c5_open_red_gate');
           sceneManager.startSlashWipe(() => {
@@ -3500,50 +4546,144 @@ async function init() {
           hud.setInteractPrompt(false);
           questManager.completeObjective('obj_c5_loot_and_retreat');
           questManager.completeActiveQuest(false);
+          const ch6Unlock = unlockChapterProgress(6);
           vfx.playQuestComplete();
-          dialogueUI.triggerDialogueById('dialogue_c5_ch6_teaser', {
+          if (ch6Unlock.unlocked) {
+            dialogueUI.showNotification('[ Đã mở khóa Chương 6: Sát Thủ Kang Tae-Shik ]', 'success', 3600);
+          }
+          enterChapter5HomeTransition();
+        }
+      } else {
+        hud.setInteractPrompt(false);
+      }
+    } else if (currentScene === 'chapter5_home_epilogue') {
+      const npc = c4ApartmentMap.jinAhNpc;
+      const nearJinAh =
+        npc &&
+        !dialogueUI.isOpen() &&
+        !panels.isOpen() &&
+        !isModalPaused &&
+        !c5HomeTalkDone &&
+        !c5HomePhonePending &&
+        Math.hypot(player.x - npc.x, player.y - npc.y) <= 88;
+      if (nearJinAh) {
+        hud.setInteractPrompt(true, 'Nhấn [E] hoặc [F] — Nói chuyện với em gái Sung Jin-Ah');
+        if (input.consumeInteract()) {
+          hud.setInteractPrompt(false);
+          vfx.showEmote(npc, 'HAPPY', 2.2);
+          dialogueUI.triggerDialogueByEvent('c5_home_epilogue', {
             onClose: () => {
-              sceneManager.startBlackCaptionSequence(
-                0.75,
-                1.6,
-                0.75,
-                '[ CHƯƠNG 5 HOÀN TẤT — HẸN GẶP LẠI TẠI CHƯƠNG 6: KANG TAE-SHIK ]',
-                () => {
-                  isModalPaused = true;
-                  hudAllowed = false;
-                  syncHudVisibility();
-                  currentScene = 'char_select';
-                  charSelectUI.show({
-                    onStart: (chosenChapter = 1) => {
-                      if (chosenChapter === 5) startChapter5Bootstrap();
-                      else if (chosenChapter === 4) startChapter4Bootstrap();
-                      else if (chosenChapter === 3) startChapter3Bootstrap();
-                      else if (chosenChapter === 2) {
-                        resetSessionState();
-                        startHospitalChapter2({ unlockedJustNow: false });
-                      } else {
-                        resetSessionState();
-                        enterFamilyHospital();
-                      }
-                    },
-                    onSkip: () => {
-                      resetSessionState();
-                      enterDoubleDungeon();
-                    },
-                    onDevUnlock: () => {
-                      dialogueUI.showNotification('[DEV] Đã mở khóa tạm thời cả 5 Chương (1–5)!', 'important', 3200);
-                    },
-                    onResetProgress: () => {
-                      dialogueUI.showNotification('Đã đặt lại tiến độ mở khóa chương về Chương 1.', 'important', 2800);
-                    },
-                  });
-                },
-                () => {
-                  dialogueUI.showNotification('Chúc mừng! Bạn đã hoàn tất toàn bộ Chương 5!', 'success', 4800);
-                }
+              player.restoreFull();
+              vfx.spawnHealEffect(player.x, player.y, player.maxHp);
+              c5HomePhonePending = true;
+              playPhoneRingSound();
+              vfx.showEmote(player, 'PHONE', 2.4);
+              sceneManager.scheduleDelay(0.95, () => {
+                playAlertChime();
+                dialogueUI.showNotification(
+                  'Cuộc gọi triệu tập khẩn cấp từ Hiệp Hội Thợ Săn!',
+                  'association',
+                  4200,
+                  null,
+                  '[ CUỘC GỌI / TIN NHẮN — HIỆP HỘI THỢ SĂN ]'
+                );
+                dialogueUI.triggerDialogueById('dialogue_c6_assoc_sms', {
+                  onClose: () => {
+                    c5HomePhonePending = false;
+                    c5HomeTalkDone = true;
+                    enterChapter6Park();
+                  },
+                });
+              });
+            },
+          });
+        }
+      } else {
+        hud.setInteractPrompt(false);
+      }
+    } else if (currentScene === 'chapter6_park') {
+      const canAct = !dialogueUI.isOpen() && !panels.isOpen() && !isModalPaused;
+      const nearGroup = canAct && !c6ParkReunionDone && dRankParkMap.isNearReunionGroup(player.x, player.y);
+      const nearGate =
+        canAct && c6ParkReunionDone ? dRankParkMap.getActivePortalNear(player.x, player.y, c6ParkReunionDone) : null;
+
+      if (nearGroup) {
+        hud.setInteractPrompt(true, 'Nhấn [E] hoặc [F] — Nói chuyện với tổ đội & Thanh tra Kang Tae-Shik');
+        if (input.consumeInteract()) {
+          hud.setInteractPrompt(false);
+          c6ParkReunionDone = true;
+          const joohee = dRankParkMap.getNpc('joohee');
+          const sangshik = dRankParkMap.getNpc('sangshik');
+          const kang = dRankParkMap.getNpc('kang');
+          if (joohee) vfx.showEmote(joohee, 'SHOCK', 2.4);
+          sceneManager.scheduleDelay(1.3, () => {
+            if (sangshik) vfx.showEmote(sangshik, 'SWEAT', 2.2);
+          });
+          sceneManager.scheduleDelay(2.4, () => {
+            if (kang) vfx.showEmote(kang, 'CALM', 2.2);
+          });
+          dialogueUI.triggerDialogueByEvent('c6_park_reunion', {
+            onClose: () => {
+              questManager.completeObjective('obj_c6_park_reunion');
+              playAlertChime();
+              dialogueUI.showNotification(
+                'Cổng Hầm Ngục Hạng D ở phía trên đã sẵn sàng! Bước tới và nhấn [E].',
+                'important',
+                4200
               );
             },
           });
+        }
+      } else if (nearGate) {
+        hud.setInteractPrompt(true, `Nhấn [E] hoặc [F] — ${nearGate.label}`);
+        if (input.consumeInteract()) {
+          hud.setInteractPrompt(false);
+          enterChapter6Fork();
+        }
+      } else {
+        hud.setInteractPrompt(false);
+      }
+    } else if (currentScene === 'chapter6_fork') {
+      const canAct = !dialogueUI.isOpen() && !panels.isOpen() && !isModalPaused;
+      const nearBranch =
+        canAct && c6ForkSplitStage === 'scream_done'
+          ? dRankForkMap.getActivePortalNear(player.x, player.y, true)
+          : null;
+      if (nearBranch) {
+        hud.setInteractPrompt(true, `Nhấn [E] hoặc [F] — ${nearBranch.label}`);
+        if (input.consumeInteract()) {
+          hud.setInteractPrompt(false);
+          enterChapter6Ambush();
+        }
+      } else {
+        hud.setInteractPrompt(false);
+      }
+    } else if (currentScene === 'chapter6_ambush') {
+      const canAct = !dialogueUI.isOpen() && !panels.isOpen() && !isModalPaused;
+      const nearDrop = canAct ? droppedItems.find((d) => d.canPickup(player.x, player.y)) : null;
+      const nearExit =
+        canAct && c6ExitPortalOpen
+          ? kangAmbushMap.getActivePortalNear(player.x, player.y, c6ExitPortalOpen)
+          : null;
+
+      if (nearDrop) {
+        hud.setInteractPrompt(
+          true,
+          `Nhấn [E] để nhặt [ ${nearDrop.itemDef?.name_vi || 'Đá Kỹ Năng: Tàng Hình'} ]`
+        );
+        if (input.consumeInteract()) {
+          hud.setInteractPrompt(false);
+          nearDrop.startMagnet(player);
+        }
+      } else if (nearExit) {
+        hud.setInteractPrompt(true, `Nhấn [E] hoặc [F] — ${nearExit.label}`);
+        if (input.consumeInteract()) {
+          hud.setInteractPrompt(false);
+          questManager.completeObjective('obj_c6_farewell_exit');
+          questManager.completeActiveQuest(false);
+          vfx.playQuestComplete();
+          c6ExitPortalOpen = false;
+          chapter7.start();
         }
       } else {
         hud.setInteractPrompt(false);
@@ -3555,6 +4695,12 @@ async function init() {
     } else {
       hud.setInteractPrompt(false);
       hud.setDailyWarning(null);
+    }
+
+    if (currentScene === 'chapter7') {
+      chapter7.updateHud(!dialogueUI.isOpen() && !panels.isOpen() && !isModalPaused && !sceneManager.isTransitioning());
+    } else if (currentScene === 'chapter8') {
+      chapter8.updateHud(!dialogueUI.isOpen() && !panels.isOpen() && !isModalPaused && !sceneManager.isTransitioning());
     }
 
     // Render world
@@ -3579,7 +4725,9 @@ async function init() {
                   ? kasakaBoss.defeated
                   : currentScene === 'chapter4_apartment'
                     ? c4DinnerDone
-                    : currentScene === 'chapter4_gate'
+                    : currentScene === 'chapter5_home_epilogue'
+                      ? false
+                      : currentScene === 'chapter4_gate'
                       ? c4GateMeetingDone
                       : currentScene === 'chapter4_tunnel'
                         ? c4TunnelCleared
@@ -3588,9 +4736,16 @@ async function init() {
                         : currentScene === 'chapter5_interrogation'
                           ? false
                           : currentScene === 'chapter5_cafe'
-                            ? c5RedPortalOpen
-                            : c5ExitPortalOpen;
+                            ? c5RedPortalOpen && !cafePortalPrompt
+                            : currentScene === 'chapter6_park'
+                              ? c6ParkReunionDone
+                              : currentScene === 'chapter6_fork'
+                                ? c6ForkSplitStage === 'scream_done'
+                                : currentScene === 'chapter6_ambush'
+                                  ? c6ExitPortalOpen
+                                  : c5ExitPortalOpen;
       if (currentScene === 'chapter5_cafe') {
+        seoulCafeMap.frameMeeting(ctx, camera);
         seoulCafeMap.renderFloor(ctx, camera, timeSec, !c5MeetingDone && c5SeatStage === 'idle', c5RedPortalOpen, vfx);
       } else {
         activeMap.renderFloor(ctx, camera, timeSec, hapjeongClearedFlag, vfx);
@@ -3609,12 +4764,25 @@ async function init() {
       } else if (currentScene === 'chapter4_boss_room') {
         if (c4BossPhase === 'fight_boss' && spiderBoss.active) {
           spiderBoss.renderFloorTelegraphs(ctx, camera);
-        } else if (c4BossPhase === 'pvp') {
-          for (const e of c4PvpEnemies) e.renderFloorTelegraph?.(ctx, camera);
+        } else if (c4BossPhase === 'pvp' || c4BossPhase === 'victory') {
+          for (const e of c4PvpEnemies) {
+            e.renderFloorTelegraph?.(ctx, camera);
+            if (e.isHuman && e.dead) e.drawCorpse?.(ctx, camera);
+          }
         }
       } else if (currentScene === 'chapter5_demon_castle' && cerberusBoss.active) {
         cerberusBoss.renderFloorEffects(ctx, camera, timeSec, vfx);
+      } else if (currentScene === 'chapter6_fork') {
+        dRankForkMap.renderFloorTelegraphs(ctx, camera);
+      } else if (currentScene === 'chapter6_ambush') {
+        kangBoss.renderCorpse?.(ctx, camera);
+        if (kangBoss.active) {
+          kangBoss.renderFloorEffects(ctx, camera, timeSec);
+        }
+      } else if (currentScene === 'chapter8') {
+        chapter8.renderFloorOverlay(ctx, camera, timeSec);
       }
+      shadowArmy.renderFloorEffects(ctx, camera, timeSec);
 
       const c4EnemyRenderables =
         currentScene === 'chapter4_tunnel'
@@ -3639,7 +4807,9 @@ async function init() {
           : [];
 
       const droppedRenderables =
-        currentScene === 'hapjeong_boss_room' || currentScene === 'chapter5_demon_castle'
+        currentScene === 'hapjeong_boss_room' ||
+        currentScene === 'chapter5_demon_castle' ||
+        currentScene === 'chapter6_ambush'
           ? droppedItems
               .filter((d) => !d.collected)
               .map((d) => ({
@@ -3690,19 +4860,23 @@ async function init() {
           currentScene === 'double_dungeon' ? Math.max(boss.getEyeGlow(), altarEyeFlare) : 0,
           hapjeongClearedFlag,
           vfx,
-          timeSec
+          timeSec,
+          player
         ),
         ...(currentScene === 'double_dungeon' && boss.active ? boss.getYSortRenderables() : []),
         ...(currentScene === 'hapjeong_boss_room' && kasakaBoss.active ? kasakaBoss.getYSortRenderables() : []),
         ...(currentScene === 'chapter4_boss_room' ? spiderBoss.getYSortRenderables() : []),
         ...(currentScene === 'chapter5_demon_castle' ? cerberusBoss.getYSortRenderables() : []),
+        ...(currentScene === 'chapter6_ambush' ? kangBoss.getYSortRenderables() : []),
+        ...(currentScene === 'chapter8' ? chapter8.getYSortRenderables() : []),
         ...c4EnemyRenderables,
         ...hapjeongEnemyRenderables,
         ...droppedRenderables,
         ...c5ActorRenderables,
         ...allyTeam.getYSortRenderables(),
         ...c4RaidTeam.getYSortRenderables(),
-        { baseY: player.y + 12, draw: (c, cam) => player.render(c, cam) },
+        ...shadowArmy.getYSortRenderables(),
+        { baseY: player.y + 12, draw: (c, cam, time) => player.render(c, cam, time) },
       ];
       renderables.sort((a, b) => a.baseY - b.baseY);
       for (const item of renderables) {
@@ -3711,6 +4885,9 @@ async function init() {
 
       activeMap.renderLighting(ctx, camera, player, allyTeam.getAllActiveUnits(), timeSec);
       activeMap.renderPortalLabels?.(ctx, camera, timeSec, hapjeongClearedFlag);
+      if (currentScene === 'chapter8') {
+        chapter8.renderPortalOverlay(ctx, camera);
+      }
 
       if (currentScene === 'double_dungeon' && boss.active) {
         boss.renderAirBeams(ctx, camera);
@@ -3725,24 +4902,34 @@ async function init() {
       ctx.restore();
     }
 
+    if (currentScene === 'chapter8') {
+      chapter8.renderScreenOverlay(ctx, camera, canvas.width, canvas.height, timeSec);
+    }
+
     sceneManager.applySpatialWarpEffect(ctx, canvas.width, canvas.height);
     sceneManager.renderOverlay(ctx, canvas.width, canvas.height);
     vfx.renderScreenEffects(ctx, canvas.width, canvas.height);
 
     hud.update(player);
-    hud.updatePotionSlot(inventory.items.get('item_small_health_potion') || 0);
+    hud.updatePotionSlots(inventory.items);
     const activeHudBoss =
+      currentScene === 'chapter7' ? chapter7.boss :
+      currentScene === 'chapter8' ? chapter8.hudBoss :
       currentScene === 'double_dungeon'
         ? boss
         : currentScene === 'hapjeong_boss_room'
           ? kasakaBoss
           : currentScene === 'chapter5_demon_castle'
             ? (!c5CerberusIntroLock ? cerberusBoss : null)
-            : currentScene === 'chapter4_boss_room' && c4BossPhase === 'fight_boss'
+            : currentScene === 'chapter6_ambush'
+              ? (c6AmbushStage === 'fighting' ? kangBoss : null)
+              : currentScene === 'chapter4_boss_room' && c4BossPhase === 'fight_boss'
               ? spiderBoss
               : currentScene === 'chapter4_boss_room' && c4BossPhase === 'pvp'
                 ? c4PvpEnemies.find((e) => e.rank && e.active) || null
                 : null;
+    document.body.classList.toggle('cafe-active', currentScene === 'chapter5_cafe');
+    document.body.classList.toggle('cafe-portal-prompt', cafePortalPrompt);
     hud.updateBoss(
       activeHudBoss && !dialogueUI.isOpen() && !isModalPaused ? activeHudBoss : null
     );

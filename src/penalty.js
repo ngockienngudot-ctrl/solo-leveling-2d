@@ -385,7 +385,7 @@ export class DesertPenaltyMap {
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const w = this.enemies[i];
       if (w.hp < w.prevHp) {
-        w.hitFlash = 0.18;
+        w.hitFlash = 0.08;
         w.prevHp = w.hp;
       }
       if (w.hitFlash > 0) w.hitFlash = Math.max(0, w.hitFlash - dt);
@@ -482,7 +482,7 @@ export class DesertPenaltyMap {
           if (distToPlayer <= 66) {
             const dmg = 18 + Math.floor(Math.random() * 5);
             if (player.takeDamage(dmg, 0, false)) {
-              vfx?.spawnFloatingText(player.x, player.y - 32, `-${dmg}`, '#ef4444');
+              vfx?.spawnFloatingText(player.x, player.y - 32, `-${player.lastDamageTaken}`, '#ef4444');
             }
           }
         }
@@ -517,7 +517,7 @@ export class DesertPenaltyMap {
             if (dist <= 105) {
               const dmg = 16 + Math.floor(Math.random() * 5);
               if (player.takeDamage(dmg, 0, false)) {
-                vfx?.spawnFloatingText(player.x, player.y - 32, `-${dmg}`, '#ef4444');
+                vfx?.spawnFloatingText(player.x, player.y - 32, `-${player.lastDamageTaken}`, '#ef4444');
               }
             }
           } else {
@@ -589,7 +589,7 @@ export class DesertPenaltyMap {
       }
       if (Math.hypot(pr.x - player.x, pr.y - player.y) <= player.radius + pr.r) {
         if (player.takeDamage(pr.dmg, 0, false)) {
-          vfx?.spawnFloatingText(player.x, player.y - 30, `-${pr.dmg}`, '#ef4444');
+          vfx?.spawnFloatingText(player.x, player.y - 30, `-${player.lastDamageTaken}`, '#ef4444');
         }
         vfx?.spawnPixelSparks(pr.x, pr.y, '#a3e635', 8, 0.85);
         this.projectiles.splice(i, 1);
@@ -896,7 +896,7 @@ export class DesertPenaltyMap {
             ctx.clip();
             ctx.translate(Math.round(sx + swayX), footY + offsetY);
             ctx.scale(w.facing, 1);
-            if (w.hitFlash > 0) ctx.globalAlpha = 0.72;
+            if (w.hitFlash > 0) ctx.filter = 'brightness(0) invert(1)';
             ctx.drawImage(this.wormSprite, -Math.round(drawW / 2), -drawH, drawW, drawH);
 
             if (w.hitFlash > 0) {

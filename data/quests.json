@@ -21,6 +21,7 @@
       "expression": "100 + (level - 1) * 50"
     },
     "combat": {
+      "defense_scale": 100,
       "normal_attack_cooldown": 0.45,
       "dodge_cooldown": 2.0,
       "dodge_duration": 0.25,
@@ -139,7 +140,7 @@
       "description": "Lướt nhanh theo hướng di chuyển và tránh sát thương trong thời gian ngắn.",
       "mp_cost": 0,
       "cooldown": 2.0,
-      "duration": 0.3,
+      "duration": 0.25,
       "invulnerability": true,
       "unlocked_by_default": true
     },
@@ -166,13 +167,27 @@
       "unlock_level": 3
     },
     {
-      "id": "skill_shadow_extraction",
-      "name": "Shadow Extraction",
-      "name_vi": "Trích xuất bóng tối",
-      "type": "shadow",
-      "description": "Trích xuất bóng tối từ kẻ địch đủ điều kiện sau khi bị đánh bại.",
+      "id": "skill_stealth",
+      "name": "Stealth",
+      "name_vi": "Tàng Hình",
+      "type": "active",
+      "description": "Ẩn mình hoàn toàn vào bóng tối trong 5 giây (Phím [R]). Tăng 25% tốc độ, kẻ địch mất dấu và đòn đánh đầu tiên phá ẩn gây chí mạng Ám Sát x2.0.",
+      "damage_multiplier": 2.0,
       "mp_cost": 20,
       "cooldown": 10,
+      "duration": 5,
+      "unlock_condition": "absorb_stealth_rune_stone",
+      "icon": "./assets/icons/skill_stealth.png?v=19"
+    },
+    {
+      "id": "skill_shadow_extraction",
+      "name": "Shadow Extraction",
+      "name_vi": "ARISE — Trích Xuất Bóng Tối",
+      "type": "shadow",
+      "description": "Khẩu lệnh [G] ARISE: Triệu hồi Kỵ Sĩ Bóng Tối Igris (4-frame) cùng 2 Chiến Binh Bóng Tối chiến đấu trong 20 giây (sát thương tăng theo INT + ATK).",
+      "mp_cost": 40,
+      "cooldown": 18,
+      "duration": 20,
       "unlock_condition": "quest_job_change_completed"
     },
     {
@@ -187,7 +202,657 @@
     }
   ],
 
+  "chapter7": {
+    "minLevel": 18,
+    "levelGain": 6,
+    "checkpoint": {
+      "exp": 3950,
+      "stats": {
+        "str": 32,
+        "vit": 26,
+        "agi": 20,
+        "int": 20,
+        "per": 18
+      },
+      "points": 12
+    },
+    "daily": {
+      "seconds": 600,
+      "beats": 6,
+      "interval": 0.56,
+      "exp": 1200,
+      "gold": 350,
+      "points": 3,
+      "stations": [
+        [
+          "Chống đẩy",
+          100,
+          0.155,
+          0.447
+        ],
+        [
+          "Gập bụng",
+          100,
+          0.13,
+          0.646
+        ],
+        [
+          "Squat",
+          100,
+          0.5,
+          0.6
+        ],
+        [
+          "Chạy bộ",
+          10,
+          0.875,
+          0.54
+        ]
+      ]
+    },
+    "maps": [
+      [
+        "ruins",
+        "Di Tích Đá Ngầm",
+        "c_rank_ancient_ruins"
+      ],
+      [
+        "amber",
+        "Hang Mỏ Hổ Phách",
+        "c_rank_amber_mine"
+      ],
+      [
+        "crystal",
+        "Hang Tinh Thể Ma Thuật",
+        "c_rank_crystal_cavern"
+      ],
+      [
+        "fork",
+        "Hang Động Ngã Ba",
+        "d_rank_dungeon_fork"
+      ],
+      [
+        "deep",
+        "Hang Đá Sâu",
+        "kang_ambush_chamber"
+      ]
+    ],
+    "bossArenas": {
+      "frost_yeti": [
+        "boss_ice",
+        "Đấu Trường Băng Giá",
+        "boss_arena_ice"
+      ],
+      "storm_minotaur": [
+        "boss_lightning",
+        "Đấu Trường Lôi Điện",
+        "boss_arena_lightning"
+      ],
+      "abyssal_naga": [
+        "boss_water",
+        "Đấu Trường Hải Lưu",
+        "boss_arena_water"
+      ],
+      "magma_ogre": [
+        "boss_fire",
+        "Đấu Trường Dung Nham",
+        "boss_arena_fire"
+      ],
+      "mana_golem": [
+        "crystal",
+        "Hang Tinh Thể Ma Thuật",
+        "c_rank_crystal_cavern"
+      ]
+    },
+    "mobs": [
+      {
+        "name": "Chiến binh người thằn lằn",
+        "asset": "lizardman_warrior",
+        "height": 56,
+        "hp": 535,
+        "attack": 46,
+        "speed": 183,
+        "delay": 0.84,
+        "armored": true
+      },
+      {
+        "name": "Goblin tinh anh",
+        "asset": "goblin_warrior",
+        "height": 48,
+        "hp": 425,
+        "attack": 41,
+        "speed": 206,
+        "delay": 0.74,
+        "armored": false
+      },
+      {
+        "name": "Sói răng thép",
+        "asset": "lycan_wolf",
+        "height": 51,
+        "hp": 475,
+        "attack": 44,
+        "speed": 221,
+        "delay": 0.78,
+        "armored": false
+      }
+    ],
+    "bosses": [
+      {
+        "id": "mana_golem",
+        "name": "Golem Đá Tinh Thể",
+        "element": "Tinh Thể",
+        "color": "#66caff",
+        "asset": "mana_golem_boss_sheet",
+        "height": 142,
+        "hp": 5000,
+        "attack": 58,
+        "speed": 171,
+        "delay": 0.98,
+        "armored": true,
+        "skills": [
+          "slam",
+          "charge",
+          "burst"
+        ]
+      },
+      {
+        "id": "frost_yeti",
+        "name": "Băng Hùng Vương",
+        "element": "Băng",
+        "color": "#b2f5ff",
+        "asset": "frost_yeti_boss_sheet",
+        "height": 146,
+        "hp": 5400,
+        "attack": 62,
+        "speed": 204,
+        "delay": 0.86,
+        "armored": true,
+        "skills": [
+          "freeze",
+          "breath",
+          "rain"
+        ]
+      },
+      {
+        "id": "storm_minotaur",
+        "name": "Lôi Ngưu Vương",
+        "element": "Sét",
+        "color": "#81aaff",
+        "asset": "storm_minotaur_boss_sheet",
+        "height": 142,
+        "hp": 4800,
+        "attack": 58,
+        "speed": 215,
+        "delay": 0.96,
+        "armored": true,
+        "skills": [
+          "bolt",
+          "thunder",
+          "orbs"
+        ]
+      },
+      {
+        "id": "abyssal_naga",
+        "name": "Hải Xà Chiến Tướng",
+        "element": "Nước",
+        "color": "#2ce2cf",
+        "asset": "abyssal_naga_boss_sheet",
+        "height": 142,
+        "hp": 4800,
+        "attack": 58,
+        "speed": 185,
+        "delay": 0.98,
+        "armored": true,
+        "skills": [
+          "trident",
+          "vortex",
+          "flood"
+        ]
+      },
+      {
+        "id": "magma_ogre",
+        "name": "Dung Nham Quỷ Vương",
+        "element": "Lửa",
+        "color": "#ff7e37",
+        "asset": "magma_ogre_boss_sheet",
+        "height": 142,
+        "hp": 4900,
+        "attack": 58,
+        "speed": 161,
+        "delay": 0.98,
+        "armored": true,
+        "skills": [
+          "rift",
+          "rock",
+          "rage"
+        ]
+      }
+    ],
+    "skills": {
+      "slam": [
+        "Nện Đất Địa Chấn",
+        185,
+        0.86
+      ],
+      "charge": [
+        "Lao Húc Đá Tảng",
+        345,
+        0.68
+      ],
+      "burst": [
+        "Bùng Nổ Tinh Thể",
+        260,
+        0.96
+      ],
+      "strike": [
+        "Tấn công",
+        66,
+        0.51
+      ],
+      "freeze": [
+        "Địa Chấn Gai Băng 5 Nhánh",
+        315,
+        0.78
+      ],
+      "breath": [
+        "Lốc Bão Tuyết Đóng Băng",
+        260,
+        0.78
+      ],
+      "rain": [
+        "Mưa Trụ Băng Liên Hoàn",
+        440,
+        0.68
+      ],
+      "bolt": [
+        "Lôi Xung Húc Ngang",
+        435,
+        0.58
+      ],
+      "thunder": [
+        "Thiên Lôi Giáng Thế",
+        390,
+        0.62
+      ],
+      "orbs": [
+        "Lôi Cầu Truy Đuổi",
+        420,
+        0.82
+      ],
+      "trident": [
+        "Đinh Ba Thủy Triều",
+        360,
+        0.74
+      ],
+      "vortex": [
+        "Xoáy Nước Giam Cầm",
+        365,
+        0.88
+      ],
+      "flood": [
+        "Đại Hồng Thủy",
+        520,
+        1.12
+      ],
+      "rift": [
+        "Búa Dung Nham Nứt Đất",
+        280,
+        0.88
+      ],
+      "rock": [
+        "Mưa Thiên Thạch Hỏa Ngục",
+        415,
+        0.84
+      ],
+      "rage": [
+        "Cuồng Nộ Núi Lửa",
+        295,
+        0.92
+      ]
+    },
+    "scaling": {
+      "hp": 0.04,
+      "attack": 0.026,
+      "speed": 0.011,
+      "delay": 0.009,
+      "reward": 0.045
+    },
+    "loot": {
+      "mobExp": 10,
+      "mobGold": 9,
+      "exp": 245,
+      "gold": 355,
+      "crystals": 3,
+      "crystalId": "item_c_rank_mana_crystal",
+      "hp": "item_small_health_potion",
+      "mp": "item_small_mana_potion"
+    },
+    "actors": {
+      "song": [
+        "Song Chi-Yul",
+        "song_chiyul",
+        47
+      ],
+      "lee": [
+        "Lee Joo-Hee",
+        "lee_joohee",
+        43
+      ],
+      "han": [
+        "Han Song-Yi · E",
+        "han_songyi",
+        42
+      ],
+      "jin": [
+        "Yoo Jin-Ho",
+        "yoo_jinho",
+        49
+      ],
+      "one": [
+        "",
+        "raid_hunter_1",
+        45
+      ],
+      "two": [
+        "",
+        "raid_hunter_2",
+        46
+      ],
+      "three": [
+        "",
+        "raid_hunter_3",
+        44
+      ],
+      "ahn": [
+        "Ahn Sang-Min [Hội Bạch Hổ]",
+        "ahn_sangmin",
+        48
+      ]
+    },
+    "sites": [
+      [
+        "c_rank_gate_staging_industrial",
+        "Khu Công Nghiệp Ngoại Ô Seoul"
+      ],
+      [
+        "d_rank_gate_meeting",
+        "Công Viên Tập Kết Quận Gangnam — Seoul"
+      ],
+      [
+        "c_rank_gate_staging_industrial",
+        "Khu Nhà Máy Guro — Seoul"
+      ],
+      [
+        "d_rank_gate_meeting",
+        "Công Viên Tập Kết Quận Mapo — Seoul"
+      ],
+      [
+        "c_rank_gate_staging_industrial",
+        "Bãi Kho Hậu Cần Yeongdeungpo — Seoul"
+      ],
+      [
+        "d_rank_gate_meeting",
+        "Quảng Trường Xanh Quận Songpa — Seoul"
+      ],
+      [
+        "c_rank_gate_staging_industrial",
+        "Khu Công Nghiệp Geumcheon — Seoul"
+      ],
+      [
+        "d_rank_gate_meeting",
+        "Công Viên Ven Sông Quận Seocho — Seoul"
+      ]
+    ],
+    "text": {
+      "park": "Công viên Seoul · Sau cuộc đột kích",
+      "home": "Căn hộ nhà Sung · Tối hôm đó",
+      "hub": "Chương 7 — Hợp đồng 19 cổng hạng C",
+      "gym": "Phòng tập Seoul",
+      "leave": "[E / F] Trở về Khu Tập Kết",
+      "gate": "[E / F] Bước vào Cổng Hạng C",
+      "talk": "[E / F] Trò chuyện cùng Han Song-Yi",
+      "free": "Cày tự do",
+      "freeCamp": "Mọi người thu dọn nhé, mình đi tiếp thôi!",
+      "nextCamp": "Xong cổng #{gate} rồi! Chuẩn bị di chuyển thôi!",
+      "postGateExit": "[↓ Cổng Thoát — Trở về Khu Tập Kết]",
+      "contract": "Hợp đồng",
+      "level": "Cấp độ",
+      "daily": "Nhiệm vụ hàng ngày",
+      "wait": "Hồi NV Hàng Ngày",
+      "ready": "Sẵn sàng",
+      "refresh": "[ HỆ THỐNG: Nhiệm Vụ Hàng Ngày đã làm mới! ]",
+      "busy": "Hãy hạ Boss trước khi về phòng tập.",
+      "training": "[Space] / [J]  ·  Tập theo nhịp",
+      "elite": "TINH ANH",
+      "rank": "CẤP C",
+      "complete": "[ THÔNG BÁO: ĐỦ ĐIỀU KIỆN THỰC HIỆN NHIỆM VỤ CHUYỂN CHỨC! ]",
+      "chapter8": "Chương 8 · Igris & Hoàng Đế Bóng Tối",
+      "exit": "Cổng Thoát Xanh đã mở. Nhấn [E] hoặc [F] ở cổng để trở về khu tập kết.",
+      "benefit": "Điểm tiềm năng",
+      "recover": "HP/MP đầy",
+      "retry": "Đội dự bị đã đưa bạn về. Vào cổng để thử lại.",
+      "help": "[T] Phòng tập · [E / F] Vào cổng · [C] Chỉ số",
+      "full": "Kho đã đầy, hãy bán bớt tinh thể ở cửa hàng.",
+      "need": "Tiếp tục tập luyện hoặc cày cổng tự do để đạt cấp yêu cầu.",
+      "tree": "Sơ đồ hầm ngục",
+      "pick": "WASD / ← → ↑ ↓ chọn phòng   ·   E / Enter xác nhận",
+      "locked": "Khóa",
+      "open": "Vào phòng",
+      "done": "Đã dọn",
+      "before": "phòng trước",
+      "exitRoom": "[E / F] Trở về sơ đồ",
+      "chest": "[E / F] Mở rương",
+      "buffAtk": "Tấn công +20%",
+      "buffSpeed": "Tốc độ +15%",
+      "win": "Đã chinh phục cổng",
+      "leader": "Thủ lĩnh",
+      "trap": "Cẩn thận bẫy sàn!",
+      "slow": "Đóng băng · tốc độ −42%",
+      "saveError": "Không thể lưu trên trình duyệt này. Tiến độ chỉ giữ trong phiên.",
+      "gateNo": "Cổng",
+      "room": "Phòng",
+      "back": "[T] Rời hầm đến phòng tập",
+      "ice": "Băng",
+      "element": "Hệ"
+    },
+    "total": 19,
+    "effects": {
+      "trapDamage": 36,
+      "slow": 0.42,
+      "slowSeconds": 2.0,
+      "iceSeconds": 4,
+      "orbSeconds": 4.5,
+      "riftSeconds": 5.2,
+      "vortexSeconds": 4.2,
+      "shards": 12,
+      "rain": 6,
+      "attackBuff": 0.2,
+      "speedBuff": 0.15,
+      "heal": 0.5
+    },
+    "rooms": [
+      {
+        "code": "01",
+        "name": "Tiền đồn cửa vào",
+        "desc": "Dọn đợt quái đầu tiên",
+        "count": 4,
+        "power": 1,
+        "exp": 0,
+        "gold": 0,
+        "crystals": 0
+      },
+      {
+        "code": "2A",
+        "name": "Ổ quái tinh anh",
+        "desc": "Quái mạnh · EXP và Gold",
+        "count": 6,
+        "power": 1.35,
+        "exp": 90,
+        "gold": 110,
+        "crystals": 0
+      },
+      {
+        "code": "2B",
+        "name": "Kho báu và bẫy",
+        "desc": "Tinh thể · Bùa hỗ trợ",
+        "count": 4,
+        "power": 1,
+        "exp": 0,
+        "gold": 0,
+        "crystals": 2
+      },
+      {
+        "code": "3A",
+        "name": "Hầm phục kích",
+        "desc": "Đông quái · Bình HP và MP",
+        "count": 8,
+        "power": 1,
+        "exp": 135,
+        "gold": 0,
+        "crystals": 0
+      },
+      {
+        "code": "3B",
+        "name": "Đền chinh phục",
+        "desc": "Thủ lĩnh · Hồi 50% HP/MP",
+        "count": 1,
+        "power": 3.8,
+        "exp": 0,
+        "gold": 180,
+        "crystals": 2
+      },
+      {
+        "code": "06",
+        "name": "Sảnh Boss nguyên tố",
+        "desc": "Hạ Boss để hoàn tất cổng",
+        "count": 0,
+        "power": 1,
+        "exp": 0,
+        "gold": 0,
+        "crystals": 0
+      }
+    ]
+  },
+
+  "chapter8": {
+    "checkpoint": {
+      "level": 18,
+      "exp": 0,
+      "gold": 2500,
+      "stats": {
+        "str": 44,
+        "vit": 36,
+        "agi": 30,
+        "int": 26,
+        "per": 24
+      },
+      "points": 10
+    },
+    "waves": [
+      ["heavy_knight", "heavy_knight", "fortress_archer", "fortress_archer", "fortress_mage", "heavy_knight", "fortress_archer"],
+      ["heavy_knight", "fortress_assassin", "fortress_assassin", "fortress_archer", "fortress_mage", "heavy_knight", "fortress_assassin", "fortress_mage"],
+      ["heavy_knight", "heavy_knight", "fortress_assassin", "fortress_assassin", "fortress_archer", "fortress_archer", "fortress_mage", "fortress_mage", "heavy_knight"]
+    ],
+    "igris": {
+      "name": "Hiệp Sĩ Đỏ Thẫm Igris",
+      "badgeText": "CHỈ HUY QUÂN ĐOÀN",
+      "rank": "S",
+      "hp": 8200,
+      "attack": 78,
+      "speed": 215,
+      "phase2Threshold": 0.55
+    },
+    "text": {
+      "refusal": "Khu tập kết · Hoàn tất Hợp đồng 19 Cổng",
+      "home": "Căn hộ nhà Sung · Cuộc gọi Hệ Thống",
+      "fortress": "Hầm Ngục Chuyển Chức — Pháo Đài Hiệp Sĩ",
+      "throne": "Phòng Ngai Vàng — Kẻ Gác Cổng Máu Đỏ",
+      "gateObjective": "Vào cổng đỏ tím [E/F].",
+      "waveObjective": "Pháo đài · Đợt {wave}/{total} ({count} địch)",
+      "mageObjective": "Pháp Sư Triệu Hồi ({count}/{total})",
+      "jobModalTag": "[ THÔNG BÁO HỆ THỐNG: ĐÃ ĐẠT CẤP ĐỘ YÊU CẦU — NHIỆM VỤ CHUYỂN CHỨC ĐÃ ĐẾN! ]",
+      "jobModalBody": "Bạn có chấp nhận tiến vào Hầm Ngục Chuyển Chức không?\n(Cảnh báo: Không thể rời khỏi hầm ngục cho đến khi hoàn thành hoặc dùng Đá Hồi Thành).",
+      "gatePrompt": "[E / F] Bước vào Cổng Chuyển Chức",
+      "thronePrompt": "[E / F] Tiến vào Phòng Ngai Vàng",
+      "retry": "Hầm ngục chuyển chức quá khắc nghiệt... Quay lại đầu Đại Sảnh Pháo Đài!",
+      "igrisRetry": "Áp lực từ Hiệp Sĩ Đỏ Thẫm quá lớn... Đứng dậy tái đấu tại Phòng Ngai Vàng!",
+      "igrisLoot": "Nhận chiến lợi phẩm: Mũ Giáp Hiệp Sĩ Đỏ Thẫm [Hạng S] (+25 DEF, +100 HP) & Đá Hồi Thành!"
+    }
+  },
+
   "items": [
+    {
+      "id": "item_black_steel_dagger",
+      "name": "Black Steel Dagger",
+      "name_vi": "Dao Găm Thép Đen",
+      "type": "weapon",
+      "rank": "C",
+      "rarity": "uncommon",
+      "stats": { "attack": 15 },
+      "icon": "./assets/sprites/black_steel_dagger.png?v=21",
+      "stack_limit": 1,
+      "buy_price": 180,
+      "description": "Lưỡi thép đen nhẹ, thích hợp cho những chuyến đi săn đầu tiên."
+    },
+    {
+      "id": "item_knight_killer",
+      "name": "Knight Killer",
+      "name_vi": "Dao Găm Diệt Hiệp Sĩ",
+      "type": "weapon",
+      "rank": "B",
+      "rarity": "rare",
+      "stats": { "attack": 35, "armored_bonus": 0.25 },
+      "special_effects": [
+        { "id": "armor_break", "name": "Phá Giáp", "desc": "+25% sát thương lên kẻ địch mặc giáp." }
+      ],
+      "icon": "./assets/sprites/knight_killer.png?v=22",
+      "stack_limit": 1,
+      "buy_price": 740,
+      "description": "Knight Killer xuyên qua các lớp giáp dày của đối thủ."
+    },
+    {
+      "id": "item_reinforced_hunter_coat",
+      "name": "Reinforced Hunter Coat",
+      "name_vi": "Áo Khoác Thợ Săn Gia Cố",
+      "type": "armor",
+      "rank": "C",
+      "rarity": "uncommon",
+      "stats": { "defense": 12, "max_hp": 40 },
+      "icon": "./assets/sprites/reinforced_hunter_coat.png?v=21",
+      "stack_limit": 1,
+      "buy_price": 240,
+      "description": "Áo khoác lót các tấm giáp mỏng ở vai và ngực."
+    },
+    {
+      "id": "item_shadow_hunter_armor",
+      "name": "Shadow Hunter Armor",
+      "name_vi": "Giáp Thợ Săn Bóng Đêm",
+      "type": "armor",
+      "rank": "A",
+      "rarity": "epic",
+      "stats": { "defense": 28, "max_hp": 100, "damage_reduction": 0.1 },
+      "special_effects": [
+        { "id": "shadow_guard", "name": "Hộ Thể", "desc": "Giảm 10% sát thương nhận vào." }
+      ],
+      "icon": "./assets/sprites/shadow_hunter_armor.png?v=21",
+      "stack_limit": 1,
+      "buy_price": 850,
+      "description": "Giáp khắc cổ tự, hấp thụ một phần lực đánh."
+    },
+    {
+      "id": "item_weapon_upgrade_stone",
+      "name": "Weapon Enhancement Stone",
+      "name_vi": "Đá Cường Hóa Vũ Khí",
+      "type": "material",
+      "rank": "B",
+      "rarity": "rare",
+      "icon": "./assets/sprites/weapon_upgrade_stone.png?v=21",
+      "effect": { "type": "permanent_attack", "value": 5 },
+      "stack_limit": 99,
+      "buy_price": 300,
+      "sell_price": 150,
+      "description": "Dùng trong túi đồ để tăng vĩnh viễn 5 ATK, kể cả khi đổi vũ khí."
+    },
     {
       "id": "item_rusty_dagger",
       "name": "Rusty Dagger",
@@ -219,7 +884,9 @@
     {
       "id": "item_small_health_potion",
       "name": "Small Health Potion",
-      "name_vi": "Bình máu nhỏ",
+      "name_vi": "Bình Hồi Máu",
+      "icon": "./assets/icons/skill_potion.png?v=21",
+      "buy_price": 35,
       "type": "consumable",
       "category_vi": "Tiêu hao",
       "rarity": "common",
@@ -227,14 +894,16 @@
       "stack_limit": 20,
       "effect": {
         "type": "restore_hp",
-        "value": 50
+        "ratio": 0.5
       },
-      "description": "Hồi 50 HP."
+      "description": "Hồi 50% HP tối đa. Dùng nhanh bằng phím [1]."
     },
     {
       "id": "item_small_mana_potion",
       "name": "Small Mana Potion",
-      "name_vi": "Bình mana nhỏ",
+      "name_vi": "Bình Hồi Mana",
+      "icon": "./assets/sprites/mp_potion.png?v=21",
+      "buy_price": 45,
       "type": "consumable",
       "category_vi": "Tiêu hao",
       "rarity": "common",
@@ -242,9 +911,9 @@
       "stack_limit": 20,
       "effect": {
         "type": "restore_mp",
-        "value": 25
+        "value": 60
       },
-      "description": "Hồi 25 MP."
+      "description": "Hồi ngay 60 MP. Dùng nhanh bằng phím [2]."
     },
     {
       "id": "item_goblin_fang",
@@ -334,15 +1003,16 @@
     {
       "id": "item_c_rank_mana_crystal",
       "name": "C-Rank Mana Crystal",
-      "name_vi": "Tinh Thể Ma Thuật Cấp C",
+      "name_vi": "Tinh Thể Ma Thuật",
+      "buy_price": 650,
       "type": "material",
       "category_vi": "Đá ma thuật",
       "rarity": "rare",
       "rank": "C",
-      "icon": "./assets/sprites/system_chest.png?v=9",
+      "icon": "./assets/sprites/mana_crystal.png?v=21",
       "stack_limit": 99,
       "sell_price": 450,
-      "description": "Khối tinh thể ma thuật rực sáng khai thác được sau khi tiêu diệt Boss Hang Nhện Cấp C."
+      "description": "Thu được từ nhện và Boss Hang Nhện hạng C. Tích trữ hoặc bán lấy Gold."
     },
     {
       "id": "item_demon_castle_key",
@@ -394,10 +1064,52 @@
       "icon": "./assets/sprites/demon_castle_key.png?v=16",
       "stack_limit": 5,
       "description": "Chìa khóa mở cánh cổng sắt tiến vào các tầng bên trong Lâu Đài Quỷ."
+    },
+    {
+      "id": "item_stealth_rune_stone",
+      "name": "Stealth Rune Stone",
+      "name_vi": "Đá Kỹ Năng: Tàng Hình",
+      "type": "rune_stone",
+      "category_vi": "Đá Kỹ Năng — Hạng B",
+      "rarity": "rare",
+      "rank": "B",
+      "icon": "./assets/sprites/stealth_rune_stone.png?v=19",
+      "skill_id": "skill_stealth",
+      "stack_limit": 1,
+      "sell_price": 1500,
+      "description": "Đá kỹ năng quý hiếm rơi ra từ Thanh tra sát thủ Kang Tae-Shik. Sử dụng để bóp vỡ và hấp thụ kỹ năng [R] Tàng Hình."
+    },
+    {
+      "id": "item_red_knight_helmet",
+      "name": "Red Knight's Helmet",
+      "name_vi": "Mũ Giáp Hiệp Sĩ Đỏ Thẫm",
+      "type": "helmet",
+      "category_vi": "Mũ giáp — Hạng S",
+      "rarity": "rare",
+      "rank": "S",
+      "stats": { "defense": 25, "max_hp": 100 },
+      "stack_limit": 1,
+      "description": "Chiến lợi phẩm rơi ra từ Hiệp Sĩ Đỏ Thẫm Igris. Tăng mạnh phòng thủ và sinh lực tối đa."
+    },
+    {
+      "id": "item_hearthstone",
+      "name": "Instant Return Stone",
+      "name_vi": "Đá Hồi Thành",
+      "type": "key",
+      "category_vi": "Đá Dịch Chuyển Khẩn Cấp",
+      "rarity": "rare",
+      "rank": "A",
+      "stack_limit": 1,
+      "description": "Đá dịch chuyển khẩn cấp thoát khỏi Hầm Ngục Chuyển Chức. Giữ lại để dùng khi hoàn tất Phân cảnh 3/3."
     }
   ],
 
   "enemies": [
+    {
+      "id": "enemy_crystal_spider",
+      "name_vi": "Nhện Hang Tinh Thể",
+      "rewards": { "drops": [{ "item_id": "item_c_rank_mana_crystal", "chance": 0.12 }] }
+    },
     {
       "id": "enemy_goblin_scout",
       "name": "Goblin Scout",
@@ -522,6 +1234,14 @@
           "id": "phase_2",
           "name": "Judgment of the Unworthy",
           "hp_threshold": 0.5,
+          "guardian_targeting": {
+            "player_probability": 0.5,
+            "retarget_min_s": 2.5,
+            "retarget_max_s": 4.0,
+            "break_distance_px": 640,
+            "max_per_npc": 2,
+            "pressure_guards": 2
+          },
           "attacks": [
             {
               "id": "attack_statue_wave",
@@ -632,6 +1352,7 @@
     },
     {
       "id": "boss_giant_spider",
+      "armored": true,
       "name": "Crystal Cavern Guardian — Giant Venom Spider",
       "name_vi": "Kẻ Canh Giữ Hang Tinh Thể — Nhện Độc Khổng Lồ",
       "rank": "C",
@@ -668,6 +1389,26 @@
         "guaranteed_drops": [
           "item_gatekeeper_necklace",
           "item_demon_castle_entry_key"
+        ]
+      }
+    },
+    {
+      "id": "boss_kang_taeshik",
+      "name": "Kang Tae-Shik",
+      "name_vi": "Kang Tae-Shik",
+      "rank": "B",
+      "level": 28,
+      "stats": {
+        "hp": 2250,
+        "attack": 38,
+        "defense": 11,
+        "move_speed": 205
+      },
+      "rewards": {
+        "exp": 1350,
+        "gold": 1100,
+        "guaranteed_drops": [
+          "item_stealth_rune_stone"
         ]
       }
     }
@@ -708,6 +1449,63 @@
   ],
 
   "dialogues": [
+    {"id":"dialogue_c7_home_0","speaker_id":"npc_sister","text":"Anh về rồi! Em để canh trên bếp. Hôm nay anh ngồi ăn với em một lát được không?","trigger":"c7_home"},
+    {"id":"dialogue_c7_home_1","speaker_id":"char_sung_jinwoo","text":"Ừ. Cho anh xin thêm một bát cơm nhé. Ăn xong anh còn một cuộc điện thoại.","trigger":"c7_home"},
+    {"id":"dialogue_c7_home_2","speaker_id":"npc_sister","text":"Được rồi. Nhưng anh hứa với em là tối nay ngủ một giấc cho đàng hoàng đấy.","trigger":"c7_home"},
+    {"id":"dialogue_c7_call_0","speaker_id":"char_sung_jinwoo","text":"Jin-Ho, tôi đây. Chuyện ở quán cà phê ấy. Tôi nhận hợp đồng mười chín cổng hạng C.","trigger":"c7_call","speakerName":"[ CUỘC GỌI ĐIỆN THOẠI — YOO JIN-HO ]   Jin-Woo"},
+    {"id":"dialogue_c7_call_1","speaker_id":"npc_yoo_jinho","text":"Thật ạ? Em đi nộp đơn ngay sáng mai! Anh muốn em tuyển những ai?","trigger":"c7_call","speakerName":"[ CUỘC GỌI ĐIỆN THOẠI — YOO JIN-HO ]   Jin-Ho"},
+    {"id":"dialogue_c7_call_2","speaker_id":"char_sung_jinwoo","text":"Lo đủ mười người theo quy định của Hiệp Hội. Đội dự bị ở ngoài giữ chốt, còn cậu đi theo vào trong cùng tôi.","trigger":"c7_call","speakerName":"[ CUỘC GỌI ĐIỆN THOẠI — YOO JIN-HO ]   Jin-Woo"},
+    {"id":"dialogue_c7_call_3","speaker_id":"npc_yoo_jinho","text":"Em sẽ lo giấy phép, xe, đồ cắm trại cho đội dự bị và theo sát anh vào trong! Sáng mai gặp anh trước cổng đầu tiên!","trigger":"c7_call","speakerName":"[ CUỘC GỌI ĐIỆN THOẠI — YOO JIN-HO ]   Jin-Ho"},
+    {"id":"dialogue_c7_hub_0","speaker_id":"npc_yoo_jinho","text":"Đủ mười chữ ký rồi anh! Đội dự bị đang ngồi nghỉ trên tấm bạt kia. Khi anh sẵn sàng, tới cổng bấm [E] hoặc [F] để tụi mình cùng bước vào!","trigger":"c7_hub"},
+    {"id":"dialogue_c7_recognize_0","speaker_id":"char_sung_jinwoo","text":"Song-Yi? Em là bạn cùng trường của Jin-Ah mà. Sao em lại có mặt trong đội đột kích?","trigger":"c7_recognize"},
+    {"id":"dialogue_c7_recognize_1","speaker_id":"npc_han_songyi","text":"Em có thẻ thợ săn hạng E rồi, anh ạ. Em cũng muốn thử tự kiếm tiền.","trigger":"c7_recognize"},
+    {"id":"dialogue_c7_recognize_2","speaker_id":"npc_yoo_jinho","text":"Song-Yi đăng ký đội dự bị để đủ mười người theo quy định của Hiệp Hội. Nhưng em ấy chỉ ngồi ngoài bãi cắm trại thôi ạ!","trigger":"c7_recognize"},
+    {"id":"dialogue_c7_seat_0","speaker_id":"char_sung_jinwoo","text":"Song-Yi, em và mọi người cứ ngồi nghỉ trên tấm bạt ở ngoài này. Jin-Ho sẽ đi cùng tôi vào dọn cổng.","trigger":"c7_seat"},
+    {"id":"dialogue_c7_seat_1","speaker_id":"npc_han_songyi","text":"Vâng! Em sẽ ngồi đây bấm giờ xem hai anh ở trong đó bao lâu nhé.","trigger":"c7_seat"},
+    {"id":"dialogue_c7_post_1_0","speaker_id":"npc_yoo_jinho","text":"Trời ơi anh Jin-Woo!! Một mình anh quét sạch Boss Cổng Hạng C chỉ trong chớp mắt thế này á?! Em còn chưa kịp vung kiếm nữa!","trigger":"c7_post_gate_1"},
+    {"id":"dialogue_c7_post_1_1","speaker_id":"char_sung_jinwoo","text":"Nhặt tinh thể ma thuật đi, Jin-Ho. Còn mười tám cổng nữa, đừng để đội bên ngoài đợi lâu. Lại Cổng Thoát nhấn [E] hoặc [F] thôi.","trigger":"c7_post_gate_1"},
+    {"id":"dialogue_c7_post_early_0","speaker_id":"npc_yoo_jinho","text":"Lại thêm một cổng nữa gọn ơ! Em đã thu gom xong tinh thể ma thuật rồi, anh có bị thương ở đâu không ạ?","trigger":"c7_post_gate_early"},
+    {"id":"dialogue_c7_post_early_1","speaker_id":"char_sung_jinwoo","text":"Tôi không sao. Ra ngoài nghỉ một lát rồi tiếp tục cổng kế tiếp.","trigger":"c7_post_gate_early"},
+    {"id":"dialogue_c7_post_mid_0","speaker_id":"npc_yoo_jinho","text":"Tốc độ này đúng là quái vật thật sự anh ạ! Mấy người ở đội dự bị chắc đang há hốc mồm ngoài kia rồi!","trigger":"c7_post_gate_mid"},
+    {"id":"dialogue_c7_post_mid_1","speaker_id":"char_sung_jinwoo","text":"Đừng nói linh tinh. Kiểm tra lại số lượng tinh thể rồi bước qua cổng xanh thôi.","trigger":"c7_post_gate_mid"},
+    {"id":"dialogue_c7_post_late_0","speaker_id":"npc_yoo_jinho","text":"Chỉ còn vài cổng cuối nữa thôi là hoàn thành hợp đồng 19 cổng rồi! Em vẫn đang ghi chép đủ hết, không sót một viên tinh thể nào!","trigger":"c7_post_gate_late"},
+    {"id":"dialogue_c7_post_19_0","speaker_id":"npc_yoo_jinho","text":"Đủ 19/19 Cổng Hạng C rồi anh Jin-Woo ơi!! Tòa nhà 30 tỷ won chính thức thuộc về anh rồi! Mau ra ngoài ăn mừng thôi!","trigger":"c7_post_gate_19"},
+    {"id":"dialogue_c7_post_free_0","speaker_id":"npc_yoo_jinho","text":"Anh Jin-Woo, em gom xong tinh thể rồi. Mình ra ngoài nghỉ một lát nhé?","trigger":"c7_post_gate_free"},
+    {"id":"dialogue_c7_g1_shock_0","speaker_id":"npc_raid_hunter_1","text":"Cái gì?! Hai người họ ra thật rồi à?! Còn sống nguyên vẹn, không một vết xước mà lại nhanh đến thế sao?!","trigger":"c7_gate1_shock","speakerName":"Thợ săn dự bị"},
+    {"id":"dialogue_c7_g1_shock_1","speaker_id":"npc_han_songyi","text":"Khoan đã... anh Jin-Woo?! Anh trai của Jin-Ah vừa mới solo sạch Cổng Hạng C thật sự luôn sao?!","trigger":"c7_gate1_shock"},
+    {"id":"dialogue_c7_g1_shock_2","speaker_id":"npc_raid_hunter_2","text":"Không thể nào... cả một đội Hạng C bình thường phải mất nửa ngày mới qua nổi, đằng này chỉ có hai người...","trigger":"c7_gate1_shock","speakerName":"Thợ săn dự bị"},
+    {"id":"dialogue_c7_g1_shock_3","speaker_id":"npc_yoo_jinho","text":"Hì hì, chuyện bình thường thôi mà! Anh Jin-Woo, lúc nãy anh ngầu lắm luôn đấy!","trigger":"c7_gate1_shock"},
+    {"id":"dialogue_c7_han0_0","speaker_id":"npc_han_songyi","text":"Jin-Ah bảo anh hay bị thương lắm. Anh nhớ cẩn thận đấy nhé!","trigger":"c7_han0"},
+    {"id":"dialogue_c7_han1_0","speaker_id":"npc_han_songyi","text":"Năm cổng rồi! Anh đi một mình mà nhanh thế sao? Em còn chưa ghi xong tên mọi người.","trigger":"c7_han1"},
+    {"id":"dialogue_c7_han2_0","speaker_id":"npc_han_songyi","text":"Cổng thứ mười rồi. Anh tập ở đâu vậy? Em muốn biết làm sao một thợ săn hạng E mạnh lên được như anh.","trigger":"c7_han2"},
+    {"id":"dialogue_c7_han3_0","speaker_id":"npc_han_songyi","text":"Đã qua mười lăm cổng rồi! Em sẽ giữ sẵn chỗ cho anh ở đây.","trigger":"c7_han3"},
+    {"id":"dialogue_c7_han4_0","speaker_id":"npc_han_songyi","text":"Đủ mười chín rồi mà anh vẫn còn tập à? Em bắt đầu hiểu vì sao anh mạnh như vậy rồi.","trigger":"c7_han4"},
+    {"id":"dialogue_c7_finish_0","speaker_id":"npc_yoo_jinho","text":"Anh ơi, đủ mười chín cổng rồi! Đây là giấy tờ bàn giao tòa nhà trị giá ba mươi tỷ won như đã hứa. Cảm ơn anh đã tin em.","trigger":"c7_finish"},
+    {"id":"dialogue_c7_finish_1","speaker_id":"npc_han_songyi","text":"Chúc mừng anh! Em sẽ kể cho Jin-Ah nghe anh trai cậu ấy tuyệt thế nào.","trigger":"c7_finish"},
+    {"id":"dialogue_c7_finish_2","speaker_id":"char_sung_jinwoo","text":"Chuyện đó để sau đi. Hôm nay cả đội cùng đi ăn nhé. Jin-Ho, cậu chọn quán đi.","trigger":"c7_finish"},
+    {"id":"dialogue_c7_ahn_0","speaker_id":"npc_ahn_sangmin","text":"Xin thứ lỗi vì đã đường đột ghé thăm. Tôi là Ahn Sang-Min, Trưởng phòng Quản lý 2 của Hội Bạch Hổ.","trigger":"c7_ahn_sangmin","speakerName":"Ahn Sang-Min [Hội Bạch Hổ]"},
+    {"id":"dialogue_c7_ahn_1","speaker_id":"npc_ahn_sangmin","text":"Gần đây dữ liệu Hiệp Hội ghi nhận một đội đột kích liên tiếp dọn sạch mười bốn Cổng Hạng C mà chỉ có hai thợ săn bước vào trong. Quả thật rất khó tin.","trigger":"c7_ahn_sangmin","speakerName":"Ahn Sang-Min [Hội Bạch Hổ]"},
+    {"id":"dialogue_c7_ahn_2","speaker_id":"npc_ahn_sangmin","text":"Thợ săn Sung Jin-Woo... khí chất của anh hoàn toàn khác với hồ sơ Hạng E trước đây. Phải chăng anh đã trải qua Tái Thức Tỉnh?","trigger":"c7_ahn_sangmin","speakerName":"Ahn Sang-Min [Hội Bạch Hổ]"},
+    {"id":"dialogue_c7_ahn_3","speaker_id":"npc_yoo_jinho","text":"(Trưởng phòng Quản lý của một trong năm Hội lớn nhất nước mà đích thân tìm tới tận đây sao...!)","trigger":"c7_ahn_sangmin"},
+    {"id":"dialogue_c7_ahn_4","speaker_id":"npc_ahn_sangmin","text":"Đây là danh thiếp của tôi. Hội Bạch Hổ sẵn sàng dành cho anh đãi ngộ đặc biệt nhất — và chúng tôi cũng rất để mắt tới cô bé tân binh Han Song-Yi cho đợt huấn luyện sắp tới.","trigger":"c7_ahn_sangmin","speakerName":"Ahn Sang-Min [Hội Bạch Hổ]"},
+    {"id":"dialogue_c7_ahn_5","speaker_id":"char_sung_jinwoo","text":"Cảm ơn lời mời, Trưởng phòng Ahn. Hiện tại tôi chưa có ý định gia nhập bang hội nào cả.","trigger":"c7_ahn_sangmin"},
+    {"id":"dialogue_c7_ahn_6","speaker_id":"npc_ahn_sangmin","text":"Tôi hiểu. Cánh cửa Hội Bạch Hổ luôn rộng mở với anh. Hẹn sớm ngày tái ngộ, thợ săn Sung Jin-Woo.","trigger":"c7_ahn_sangmin","speakerName":"Ahn Sang-Min [Hội Bạch Hổ]"},
+    {"id":"dialogue_c8_refuse_0","speaker_id":"npc_yoo_jinho","text":"Anh cả! Đủ mười chín cổng rồi! Đây là giấy tờ sang tên tòa nhà trị giá 30 tỷ won đúng như giao kèo ban đầu!","trigger":"c8_refuse_building"},
+    {"id":"dialogue_c8_refuse_1","speaker_id":"npc_han_songyi","text":"Hả?! Tòa nhà... 30 tỷ won?! Thật sự tặng không luôn á?!","trigger":"c8_refuse_building"},
+    {"id":"dialogue_c8_refuse_2","speaker_id":"char_sung_jinwoo","text":"Jin-Ho, tôi không cần tòa nhà đó. Giá trị số tinh thể ma thuật trong 19 cổng còn cao hơn tiền thuê người làm — chia cho tôi phần tinh thể hợp lý là đủ rồi.","trigger":"c8_refuse_building"},
+    {"id":"dialogue_c8_refuse_3","speaker_id":"npc_yoo_jinho","text":"Anh cả... anh từ chối cả 30 tỷ won sao?! Em hiểu rồi! Từ hôm nay anh mãi là anh cả của em! Về nhà nghỉ ngơi đi anh!","trigger":"c8_refuse_building"},
+    {"id":"dialogue_c8_home_0","speaker_id":"npc_sister","text":"Anh hai về sớm thế! Trông anh hôm nay có vẻ tập trung lạ thường, sắp có chuyện gì quan trọng à?","trigger":"c8_home_before_job"},
+    {"id":"dialogue_c8_home_1","speaker_id":"char_sung_jinwoo","text":"Ừ, anh sắp phải giải quyết một thử thách khá lớn. Em cứ ở nhà nghỉ ngơi cho thật khỏe nhé.","trigger":"c8_home_before_job"},
+    {"id":"dialogue_c8_fortress_0","speaker_id":"char_sung_jinwoo","text":"Đây là... Hầm Ngục Chuyển Chức sao? Đại sảnh khổng lồ này sặc mùi sát khí của quân đoàn thiết giáp...","trigger":"c8_fortress_enter"},
+    {"id":"dialogue_c8_armor_0","speaker_id":"char_sung_jinwoo","text":"Chết tiệt, giáp thép của chúng dày quá! Lưỡi dao thường mất tới 40% sát thương... Phải mở túi [I] trang bị Knight Killer để phá giáp!","trigger":"c8_armor_hint"},
+    {"id":"dialogue_c8_throne_0","speaker_id":"char_sung_jinwoo","text":"Phía cuối thảm đỏ là ngai vàng trống... nhưng sát khí áp đảo đang dâng lên từ phía đó.","trigger":"c8_throne_preview"},
+    {"id":"dialogue_c8_igris_defeated_0","speaker_id":"char_sung_jinwoo","text":"Khụ... Gã kỵ sĩ này thực sự là một con quái vật. Nếu không kịp đổi sang Knight Killer và lách sau lưng, mình đã gục rồi...","trigger":"c8_igris_defeated"},
+    {"id":"dialogue_c8_igris_defeated_1","speaker_id":"char_sung_jinwoo","text":"Mũ Giáp Hiệp Sĩ Đỏ Thẫm và Đá Hồi Thành... Nhưng tại sao cửa hầm ngục vẫn chưa mở? Có tiếng bước chân kim loại đang vang vọng từ bốn phía...","trigger":"c8_igris_defeated"},
+    {"id":"dialogue_c8_twist_hearthstone_0","speaker_id":"char_sung_jinwoo","text":"Dùng Đá Hồi Thành để bỏ chạy ngay lúc này sao? Không đời nào! Để xem đằng sau cánh cửa chuyển chức này còn thứ gì!","trigger":"c8_twist_hearthstone"},
+    {"id":"dialogue_c8_daily_loophole_0","speaker_id":"char_sung_jinwoo","text":"Khục... đúng lúc lắm! Mình cố tình giữ lại Nhiệm Vụ Hàng Ngày hôm nay chính là để chờ giây phút 00:00 này!","trigger":"c8_daily_loophole"},
+    {"id":"dialogue_c8_necro_pause_0","speaker_id":"char_sung_jinwoo","text":"Chỉ là... Pháp Sư Chiêu Hồn bình thường thôi sao? Mình đã suýt chết vì danh hiệu này ư?","trigger":"c8_necro_pause"},
+    {"id":"dialogue_c8_arise_command_0","speaker_id":"char_sung_jinwoo","text":"Ngươi sẽ tiếp tục bảo vệ một chiếc ngai trống rỗng ở đây, hay đi theo ta?... ARISE!","trigger":"c8_arise_command"},
+    {"id":"dialogue_c8_shadow_monarch_end_0","speaker_id":"char_sung_jinwoo","text":"Hào quang bóng tối này... Từ giây phút này, quân đoàn của Hoàng Đế Bóng Tối đã bắt đầu thức tỉnh.","trigger":"c8_shadow_monarch_end"},
     {
       "id": "dialogue_double_dungeon_001",
       "speaker_id": "npc_hunter_leader",
@@ -1192,7 +1990,7 @@
     {
       "id": "dialogue_c5_cafe_cashier",
       "speaker_id": "npc_cafe_cashier",
-      "text": "Xin chào quý khách! Bạn của anh đang ngồi đợi ở bàn góc trong phía tay phải kia ạ!",
+      "text": "Bạn anh đang đợi ở bàn hai người cạnh bồn cây bên phải đấy ạ. Ghế bên trái còn trống nhé!",
       "trigger": "c5_cafe_cashier"
     },
     {
@@ -1266,10 +2064,179 @@
       "speaker_id": "system",
       "text": "[TIN NHẮN HIỆP HỘI THỢ SĂN] Cổng Hạng D khẩn cấp vừa xuất hiện — Thanh tra Kang Tae-Shik yêu cầu Sung Jin-Woo tham gia đoàn áp giải tù nhân... (Đón chờ Chương 6!)",
       "trigger": "c5_ch6_teaser"
+    },
+    {
+      "id": "dialogue_c5_home_jinah_01",
+      "speaker_id": "npc_sister",
+      "text": "Anh hai về rồi đấy à?! Trông anh dạo này cứ khỏe khoắn và khác hẳn trước kia... Nhớ ăn uống nghỉ ngơi đầy đủ nhé, đừng lao đầu vào hầm ngục liên tục như thế!",
+      "trigger": "c5_home_epilogue"
+    },
+    {
+      "id": "dialogue_c5_home_jinwoo_02",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Ừ, anh biết rồi Jin-Ah. (Mình nhất định phải mạnh hơn nữa... để sớm quay lại Lâu Đài Quỷ lấy bằng được Thánh Thủy Sự Sống về cứu mẹ!)",
+      "trigger": "c5_home_epilogue"
+    },
+    {
+      "id": "dialogue_c6_assoc_sms",
+      "speaker_id": "npc_association_dispatch",
+      "text": "Lệnh triệu tập đột kích Cổng Hạng D khẩn cấp tại Công viên Seoul: Bổ sung đủ quân số thợ săn kèm 3 tù nhân cải tạo. Thanh tra Giám sát Kang Tae-Shik sẽ trực tiếp phụ trách tổ đội lần này.",
+      "trigger": "c6_assoc_sms"
+    },
+    {
+      "id": "dialogue_c6_park_reunion_01",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Ơ... Anh Jin-Woo?! Trông anh... cao hơn và khí chất khác hẳn ngày trước vậy?! Em cứ tưởng mình nhìn nhầm cơ đấy!",
+      "trigger": "c6_park_reunion"
+    },
+    {
+      "id": "dialogue_c6_park_reunion_02",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Lâu rồi không gặp, cậu Jin-Woo! Cậu hồi phục nhanh thật đấy. Đêm đó ở Đền Cartenon tôi mất một cánh tay, còn cậu lại đứng vững tới tận lúc rút lui... Thật đáng nể.",
+      "trigger": "c6_park_reunion"
+    },
+    {
+      "id": "dialogue_c6_park_reunion_03",
+      "speaker_id": "npc_hunter_fighter",
+      "text": "Cậu Jin-Woo... Chuyện ở Đền Cartenon năm đó tôi thực sự xin lỗi! Lúc hoảng loạn tôi đã bỏ chạy trước... Cảm ơn cậu vì đã chịu đứng lại cùng anh Song.",
+      "trigger": "c6_park_reunion"
+    },
+    {
+      "id": "dialogue_c6_park_reunion_04",
+      "speaker_id": "npc_kang_taeshik",
+      "text": "Chào mọi người, tôi là Kang Tae-Shik thuộc Bộ phận Giám sát Hiệp Hội. Ba tù nhân phía sau được điều động tham gia đột kích Hạng D để giảm án. Tôi sẽ trông chừng họ — cả đội vào Cổng thôi!",
+      "trigger": "c6_park_reunion"
+    },
+    {
+      "id": "dialogue_c6_fork_enter_01",
+      "speaker_id": "npc_kang_taeshik",
+      "text": "Hang động này chia thẳng làm 3 nhánh rẽ. Để dọn dẹp nhanh, tôi sẽ dẫn 3 tên tù nhân vào nhánh trên-trái, ông Kim cùng hai cậu thợ săn trẻ kiểm tra lối giữa, còn chú Song, cô Joo-Hee và cậu Jin-Woo (3 người) lo hướng bên phải nhé!",
+      "trigger": "c6_fork_enter"
+    },
+    {
+      "id": "dialogue_c6_fork_enter_02",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "(Ánh mắt của tên Thanh tra đó... không giống một người đang đi giám sát chút nào. Cứ cùng chú Song và Joo-Hee dọn sạch bầy Goblin nhánh phải trước đã!)",
+      "trigger": "c6_fork_enter"
+    },
+    {
+      "id": "dialogue_c6_fork_scream_01",
+      "speaker_id": "npc_prisoner_1",
+      "text": "ÁAAAAA!! CỨU VỚI!! TÊN THANH TRA ĐÓ ĐIÊN RỒI!!",
+      "trigger": "c6_fork_scream"
+    },
+    {
+      "id": "dialogue_c6_fork_scream_02",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Tiếng hét từ nhánh hang trên-trái?! Ông Kim và hai thợ săn ở lối giữa cũng không thấy trả lời... Có chuyện gì vậy anh Jin-Woo?!",
+      "trigger": "c6_fork_scream"
+    },
+    {
+      "id": "dialogue_c6_fork_scream_03",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Có biến rồi! Chú Song và Joo-Hee mau theo sát phía sau — tôi chạy sang nhánh trên-trái ứng cứu ngay!",
+      "trigger": "c6_fork_scream"
+    },
+    {
+      "id": "dialogue_c6_ambush_reveal_01",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "3 tù nhân cùng 2 thợ săn lối giữa đều chết hết rồi?! Còn ông Kim đang nằm thoi thóp kia nữa... Kang Tae-Shik, chính ngươi đã ra tay!",
+      "trigger": "c6_ambush_preclash"
+    },
+    {
+      "id": "dialogue_c6_ambush_reveal_02",
+      "speaker_id": "npc_kang_taeshik",
+      "text": "Ồ, tới nhanh đấy. Một gia đình giàu có đã trả hậu hĩnh để lũ tù nhân này biến mất vĩnh viễn. Thật đáng tiếc cho mấy kẻ đi cùng lối giữa... và giờ tới lượt các người!",
+      "trigger": "c6_ambush_preclash"
+    },
+    {
+      "id": "dialogue_c6_ambush_reveal_03",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Tên khốn nạn! Thợ săn sao lại tàn sát đồng loại như thế?! Joo-Hee, hỗ trợ tôi buff cường hóa — HỎA CẦU!!",
+      "trigger": "c6_ambush_preclash"
+    },
+    {
+      "id": "dialogue_c6_ambush_reveal_04",
+      "speaker_id": "npc_kang_taeshik",
+      "text": "Hừ! Một thợ săn Hạng E mà cũng kịp lao tới đỡ đòn kết liễu của ta sao? Khá thú vị đấy...",
+      "trigger": "c6_ambush_postclash"
+    },
+    {
+      "id": "dialogue_c6_ambush_reveal_04b",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Anh Jin-Woo...?! Cảm ơn anh vừa kịp cứu em!",
+      "trigger": "c6_ambush_postclash"
+    },
+    {
+      "id": "dialogue_c6_ambush_reveal_05",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Chú Song và Joo-Hee mau lùi về góc hang tránh ra! Tên này là sát thủ thực thụ — để tôi tự tay đối phó hắn!",
+      "trigger": "c6_ambush_postclash"
+    },
+    {
+      "id": "dialogue_c6_kang_phase2",
+      "speaker_id": "npc_kang_taeshik",
+      "text": "Tên Hạng E này... tốc độ gì thế?! Được lắm, ta sẽ không nương tay nữa!",
+      "trigger": "c6_kang_phase2"
+    },
+    {
+      "id": "dialogue_c6_kang_defeat",
+      "speaker_id": "npc_kang_taeshik",
+      "text": "Khụ... Làm sao một thợ săn Hạng E... lại nhanh hơn cả mắt thường của ta... Ngươi... rốt cuộc là quái vật gì...?",
+      "trigger": "c6_kang_defeat"
+    },
+    {
+      "id": "dialogue_c6_stealth_unlocked",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Đây là Đá Kỹ Năng [Tàng Hình] của Kang Tae-Shik... Từ giờ chỉ cần nhấn [R], mình có thể ẩn mình hoàn toàn và tung đòn chí mạng Ám Sát!",
+      "trigger": "c6_stealth_unlocked"
+    },
+    {
+      "id": "dialogue_c6_sangshik_dying_01",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Không được rồi... Vết thương của bác Kim sâu quá, phép hồi phục của em không giữ nổi nữa!",
+      "trigger": "c6_sangshik_dying"
+    },
+    {
+      "id": "dialogue_c6_sangshik_dying_02",
+      "speaker_id": "npc_hunter_fighter",
+      "text": "Khụ... Cậu Jin-Woo... Đêm ở Đền Cartenon tôi đã hèn nhát bỏ chạy bỏ mặc cậu lại... Thật lòng... xin lỗi cậu...",
+      "trigger": "c6_sangshik_dying"
+    },
+    {
+      "id": "dialogue_c6_sangshik_dying_03",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Ông Kim... yên nghỉ đi. Mọi chuyện qua hết rồi.",
+      "trigger": "c6_sangshik_dying"
+    },
+    {
+      "id": "dialogue_c6_joohee_farewell_01",
+      "speaker_id": "npc_hunter_leader",
+      "text": "Cậu Jin-Woo... Nếu hôm nay không có cậu, cả hai chú cháu tôi chắc chắn cũng đã chung số phận với ông Kim ở đây rồi.",
+      "trigger": "c6_joohee_farewell"
+    },
+    {
+      "id": "dialogue_c6_joohee_farewell_02",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Anh Jin-Woo... Thực ra em muốn nói chuyện này từ lâu rồi. Kể từ đêm ở Đền Cartenon, nỗi sợ hãi vẫn luôn ám ảnh em mỗi khi bước vào hầm ngục...",
+      "trigger": "c6_joohee_farewell"
+    },
+    {
+      "id": "dialogue_c6_joohee_farewell_03",
+      "speaker_id": "npc_hunter_healer",
+      "text": "Em quyết định sẽ giải nghệ Thợ săn và quay về quê nhà Busan nghỉ ngơi. Nếu sau này anh rảnh... nhớ ghé Busan tìm em dùng bữa nhé!",
+      "trigger": "c6_joohee_farewell"
+    },
+    {
+      "id": "dialogue_c6_joohee_farewell_04",
+      "speaker_id": "char_sung_jinwoo",
+      "text": "Nhất định rồi, Joo-Hee. Lần tới gặp nhau ở Busan, em nhớ cho anh biết quán nào ngon nhất nhé.",
+      "trigger": "c6_joohee_farewell"
     }
   ],
 
   "npcs": [
+    { "id": "npc_han_songyi", "name": "Han Song-Yi", "name_vi": "Han Song-Yi", "rank": "E" },
     {
       "id": "npc_hunter_leader",
       "name": "Song Chi-Yul",
@@ -1337,6 +2304,8 @@
       "id": "npc_sister",
       "name": "Sung Jin-Ah",
       "name_vi": "Sung Jin-Ah",
+      "sprite": "./assets/sprites/sung_jinah.png?v=23",
+      "height_ratio": 0.9,
       "role": "story_npc",
       "description": "Em gái của Sung Jin-Woo, luôn lo lắng cho mẹ và anh trai."
     },
@@ -1381,6 +2350,48 @@
       "name_vi": "Nhân viên Pha chế",
       "role": "story_npc",
       "description": "Nhân viên pha chế và phục vụ cà phê trong quán."
+    },
+    {
+      "id": "npc_association_dispatch",
+      "name": "Association Dispatch",
+      "name_vi": "CUỘC GỌI / TIN NHẮN — HIỆP HỘI THỢ SĂN",
+      "role": "system",
+      "description": "Thông báo điều động nhiệm vụ đột kích chính thức từ Hiệp Hội Thợ Săn Hàn Quốc."
+    },
+    {
+      "id": "npc_kang_taeshik",
+      "name": "Kang Tae-Shik",
+      "name_vi": "Kang Tae-Shik",
+      "role": "story_npc",
+      "description": "Thanh tra Bộ phận Giám sát Hạng B — ẩn giấu thân phận sát thủ máu lạnh."
+    },
+    {
+      "id": "npc_prisoner_1",
+      "name": "Prisoner Hunter 1",
+      "name_vi": "Tù nhân 1",
+      "role": "story_npc",
+      "description": "Tù nhân được điều động đột kích Cổng Hạng D để giảm án."
+    },
+    {
+      "id": "npc_prisoner_2",
+      "name": "Prisoner Hunter 2",
+      "name_vi": "Tù nhân 2",
+      "role": "story_npc",
+      "description": "Tù nhân được điều động đột kích Cổng Hạng D để giảm án."
+    },
+    {
+      "id": "npc_prisoner_3",
+      "name": "Prisoner Hunter 3",
+      "name_vi": "Tù nhân 3",
+      "role": "story_npc",
+      "description": "Tù nhân được điều động đột kích Cổng Hạng D để giảm án."
+    },
+    {
+      "id": "npc_ahn_sangmin",
+      "name": "Ahn Sang-Min",
+      "name_vi": "Ahn Sang-Min [Hội Bạch Hổ]",
+      "role": "story_npc",
+      "description": "Trưởng phòng Quản lý 2 của Hội Bạch Hổ, phụ trách chiêu mộ thợ săn tiềm năng."
     }
   ],
 
@@ -1750,7 +2761,7 @@
           "type": "dialogue",
           "target": "yoo_jinho_cafe",
           "count": 1,
-          "description": "Ngồi vào ghế đối diện Yoo Jin-Ho bàn chuyện (nhấn [E] trước ghế trống)."
+          "description": "[E] / [F] Ngồi đối diện Yoo Jin-Ho ở bàn cạnh bồn cây bên phải."
         },
         {
           "id": "obj_c5_open_red_gate",
@@ -1788,6 +2799,88 @@
           }
         ]
       },
+      "next_quest": "quest_chapter6_kang"
+    },
+    {
+      "id": "quest_chapter6_kang",
+      "title": "The B-Rank Assassin",
+      "title_vi": "Sát Thủ Hạng B: Kang Tae-Shik",
+      "type": "main",
+      "chapter_id": "chapter_6",
+      "description": "Hội ngộ nhóm sống sót Đền Cartenon tại Cổng Hạng D, vạch trần bộ mặt thật của Thanh tra Kang Tae-Shik và hấp thụ kỹ năng Tàng Hình.",
+      "requirements": [
+        "quest_chapter5_cerberus"
+      ],
+      "objectives": [
+        {
+          "id": "obj_c6_park_reunion",
+          "type": "dialogue",
+          "target": "park_reunion",
+          "count": 1,
+          "description": "Nói chuyện với nhóm Song Chi-Yul & Kang Tae-Shik [E] rồi bước vào Cổng Hạng D."
+        },
+        {
+          "id": "obj_c6_fork_goblins",
+          "type": "kill",
+          "target": "enemy_goblin_warrior",
+          "count": 6,
+          "description": "Cùng Song Chi-Yul & Lee Joo-Hee (3 người) dọn bầy Goblin ở nhánh phải."
+        },
+        {
+          "id": "obj_c6_enter_ambush",
+          "type": "reach_location",
+          "target": "kang_ambush_chamber",
+          "count": 1,
+          "description": "Nghe tiếng hét — chạy gấp vào nhánh hang trên-trái [E]."
+        },
+        {
+          "id": "obj_c6_defeat_kang",
+          "type": "kill_boss",
+          "target": "boss_kang_taeshik",
+          "count": 1,
+          "description": "[NHIỆM VỤ KHẨN CẤP] Hạ gục Thanh tra sát thủ Kang Tae-Shik [RANK B]."
+        },
+        {
+          "id": "obj_c6_absorb_stealth",
+          "type": "use_item",
+          "target": "item_stealth_rune_stone",
+          "count": 1,
+          "description": "Nhặt [E] & mở Kho đồ [I] hấp thụ Đá Kỹ Năng: Tàng Hình."
+        },
+        {
+          "id": "obj_c6_farewell_exit",
+          "type": "reach_location",
+          "target": "c6_exit_gate",
+          "count": 1,
+          "description": "Qua Cổng Thoát Xanh [E] để gặp lại mọi người ngoài công viên."
+        }
+      ],
+      "rewards": {
+        "exp": 1350,
+        "gold": 1100,
+        "items": [
+          {
+            "item_id": "item_stealth_rune_stone",
+            "quantity": 1
+          }
+        ],
+        "unlock": [
+          "skill_stealth"
+        ]
+      },
+      "next_quest": "quest_c7_contract"
+    },
+    {
+      "id": "quest_c7_contract",
+      "chapter_id": "chapter_7",
+      "title_vi": "Hợp đồng 19 cổng hạng C",
+      "description": "Nhấn [E] tại cổng xanh. Dọn tiền đồn và bốn nhánh, mở rương ở 2B rồi hạ Boss. Mỗi lần thắng tính một cổng.",
+      "type": "main",
+      "requirements": ["quest_chapter6_kang"],
+      "objectives": [
+        { "id": "c7_gates", "type": "clear", "count": 19, "description": "Hoàn thành 19 cổng cùng Yoo Jin-Ho." },
+        { "id": "c7_level", "type": "level", "description": "Đạt cấp yêu cầu để chuyển chức." }
+      ],
       "next_quest": "quest_job_change"
     },
     {
@@ -1795,39 +2888,60 @@
       "title": "The Job Change",
       "title_vi": "Nhiệm vụ chuyển chức",
       "type": "main",
-      "chapter_id": "chapter_5",
+      "chapter_id": "chapter_8",
       "description": "Hoàn thành thử thách chuyển chức và khám phá sức mạnh mới.",
       "requirements": [
-        "quest_dungeon_raid"
+        "quest_c7_contract"
       ],
       "objectives": [
         {
-          "id": "obj_clear_skeletons",
-          "type": "kill",
-          "target": "skeleton_soldier",
-          "count": 10,
-          "description": "Đánh bại 10 Skeleton Soldier."
+          "id": "obj_enter_fortress",
+          "type": "enter",
+          "target": "job_change_fortress_hall",
+          "count": 1,
+          "description": "Nhận nhiệm vụ chuyển chức."
         },
         {
-          "id": "obj_clear_knights",
-          "type": "kill",
-          "target": "skeleton_knight",
-          "count": 5,
-          "description": "Đánh bại 5 Skeleton Knight."
+          "id": "obj_clear_fortress",
+          "type": "clear",
+          "target": "job_change_fortress_hall",
+          "count": 1,
+          "description": "Dọn sạch Đại Sảnh Pháo Đài."
         },
         {
           "id": "obj_defeat_commander",
           "type": "kill_boss",
           "target": "blood_red_commander",
           "count": 1,
-          "description": "Đánh bại Blood-Red Commander."
+          "description": "Đánh bại Igris."
+        },
+        {
+          "id": "obj_survive_horde",
+          "type": "survive",
+          "target": "throne_horde",
+          "count": 1,
+          "description": "Trụ vững trước quân đoàn."
+        },
+        {
+          "id": "obj_survive_desert",
+          "type": "survive",
+          "target": "desert_loophole",
+          "count": 1,
+          "description": "Sống sót ở sa mạc 15 giây."
+        },
+        {
+          "id": "obj_hunt_mages",
+          "type": "kill",
+          "target": "summoner_mage",
+          "count": 7,
+          "description": "Hạ 7 Pháp Sư Triệu Hồi."
         },
         {
           "id": "obj_unlock_shadow",
           "type": "system_unlock",
           "target": "shadow_class",
           "count": 1,
-          "description": "Mở khóa sức mạnh bóng tối."
+          "description": "Đến gần xác Igris và nhấn [G]."
         }
       ],
       "rewards": {
@@ -1882,13 +2996,24 @@
     },
     {
       "id": "chapter_5",
-      "title": "The Job Change",
-      "title_vi": "Chuyển chức",
+      "title": "Demon Castle",
+      "title_vi": "Lâu Đài Quỷ",
       "order": 5,
       "main_quest_ids": [
-        "quest_job_change"
+        "quest_chapter5_cerberus"
       ]
-    }
+    },
+    {
+      "id": "chapter_6",
+      "title": "Kang Tae-Shik",
+      "title_vi": "Sát Thủ Kang Tae-Shik",
+      "order": 6,
+      "main_quest_ids": [
+        "quest_chapter6_kang"
+      ]
+    },
+    { "id": "chapter_7", "order": 7, "title_vi": "Hợp đồng 19 cổng", "main_quest_ids": ["quest_c7_contract"] },
+    { "id": "chapter_8", "order": 8, "title_vi": "Igris & Hoàng Đế Bóng Tối", "main_quest_ids": ["quest_job_change"] }
   ],
 
   "shadow_units": [
@@ -1910,6 +3035,21 @@
   ],
 
   "system_messages": [
+    { "id": "shop_bought", "type": "success", "text": "[ Đã mua thành công! ]" },
+    { "id": "shop_sold", "type": "success", "text": "[ Đã bán thành công! ]" },
+    { "id": "shop_poor", "type": "error", "text": "[ Không đủ Gold! ]" },
+    { "id": "shop_full", "type": "error", "text": "[ Đã đạt giới hạn sở hữu! ]" },
+    { "id": "shop_unavailable", "type": "error", "text": "[ Vật phẩm không khả dụng! ]" },
+    { "id": "shop_empty", "type": "important", "text": "Bạn chưa có vật liệu để bán." },
+    { "id": "potion_hp_full", "type": "important", "text": "HP đã đầy." },
+    { "id": "potion_mp_full", "type": "important", "text": "MP đã đầy." },
+    { "id": "potion_empty", "type": "important", "text": "Đã hết bình. Mở cửa hàng bằng [B] để mua thêm." },
+    { "id": "stone_used", "type": "success", "text": "Cường hóa thành công! Tăng vĩnh viễn 5 ATK." },
+    {
+      "id": "system_c5_cafe_seat",
+      "text": "Yoo Jin-Ho đang chờ ở bàn cạnh bồn cây bên phải. Đến ghế trống bên trái và nhấn [E] hoặc [F].",
+      "type": "important"
+    },
     {
       "id": "system_player_activation",
       "text": "[Bạn đã được chọn làm Người Chơi.]",

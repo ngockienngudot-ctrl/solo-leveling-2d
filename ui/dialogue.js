@@ -9,6 +9,7 @@ export class DialogueSystem {
     this.speakers = this._buildSpeakerMap(gameData);
 
     this.notifEl = document.getElementById('system-notification');
+    this.notifTagEl = this.notifEl?.querySelector('.notif-tag') || null;
     this.notifIconEl = document.getElementById('system-notification-icon');
     this.notifTextEl = document.getElementById('system-notification-text');
     this.notifTimer = null;
@@ -84,11 +85,14 @@ export class DialogueSystem {
     }
   }
 
-  showNotification(text, type = 'important', durationMs = 3500, iconSrc = null) {
+  showNotification(text, type = 'important', durationMs = 3500, iconSrc = null, customTag = null) {
     if (this.notifTimer) {
       clearTimeout(this.notifTimer);
     }
     this.notifEl.className = `system-notification notif-${type}${iconSrc ? ' notif-with-icon' : ''}`;
+    if (this.notifTagEl) {
+      this.notifTagEl.textContent = customTag || '[ THÔNG BÁO HỆ THỐNG ]';
+    }
     if (this.notifIconEl) {
       if (iconSrc) {
         this.notifIconEl.src = iconSrc;
@@ -105,6 +109,16 @@ export class DialogueSystem {
       this.notifEl.classList.add('hidden');
       this.notifTimer = null;
     }, durationMs);
+  }
+
+  showSkillUnlockNotification(skillName, keyLabel = '[R]', iconSrc = './assets/icons/skill_stealth.png?v=19') {
+    this.showNotification(
+      `Đã hấp thụ Đá Kỹ Năng! Mở khóa chiêu thức mới: ${skillName} ${keyLabel}`,
+      'skill-unlock',
+      4800,
+      iconSrc,
+      '[ MỞ KHÓA KỸ NĂNG MỚI ]'
+    );
   }
 
   triggerDialogueById(dialogueId, options = {}) {
@@ -189,11 +203,15 @@ export class DialogueSystem {
     this.dialogueBoxEl.classList.remove('hidden');
   }
 
-  showDefeatModal(onRetry) {
+  showDefeatModal(onRetry, description) {
+    const desc = this.defeatModalEl.querySelector('.modal-desc');
+    desc.dataset.original ??= desc.textContent;
+    desc.textContent = description ?? desc.dataset.original;
     const failMsg = this.systemMessages.find((m) => m.id === 'system_quest_failed');
     this.defeatTitleEl.textContent = failMsg?.text || '[Nhiệm vụ thất bại.]';
     this.showNotificationById('system_quest_failed', 4000);
     this.defeatModalEl.classList.remove('hidden');
+    this.btnRetryEl.focus({ preventScroll:true });
 
     this.btnRetryEl.onclick = () => {
       this.defeatModalEl.classList.add('hidden');
@@ -202,6 +220,9 @@ export class DialogueSystem {
   }
 
   showAwakeningModal(onAccept) {
+    const tagEl = this.awakeningModalEl.querySelector('.modal-tag');
+    if (tagEl) tagEl.textContent = '[ CỬA SỔ HỆ THỐNG ]';
+    this.awakeningModalEl.classList.remove('job-change-theme');
     const finalDlg = this.dialogues.find((d) => d.id === 'dialogue_double_dungeon_005');
     this.awakeningTextEl.textContent =
       finalDlg?.text ||
@@ -212,5 +233,36 @@ export class DialogueSystem {
       this.awakeningModalEl.classList.add('hidden');
       onAccept?.();
     };
+  }
+
+  showJobChangeModal(tagText, bodyText, onAccept) {
+    this.dismissJobChangeModal?.();
+    const tagEl = this.awakeningModalEl.querySelector('.modal-tag');
+    if (tagEl) tagEl.textContent = tagText || '[ THÔNG BÁO HỆ THỐNG ]';
+    this.awakeningModalEl.classList.add('job-change-theme');
+    this.awakeningTextEl.textContent = bodyText || '';
+    this.awakeningModalEl.classList.remove('hidden');
+    this.btnAcceptEl.focus({ preventScroll: true });
+
+    this.dismissJobChangeModal = () => {
+      window.removeEventListener('keydown', onKey);
+      this.btnAcceptEl.onclick = null;
+      this.dismissJobChangeModal = null;
+      this.awakeningModalEl.classList.add('hidden');
+      this.awakeningModalEl.classList.remove('job-change-theme');
+      if (tagEl) tagEl.textContent = '[ CỬA SỔ HỆ THỐNG ]';
+    };
+    const confirm = () => {
+      this.dismissJobChangeModal();
+      onAccept?.();
+    };
+    const onKey = (e) => {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        confirm();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    this.btnAcceptEl.onclick = confirm;
   }
 }

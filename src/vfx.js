@@ -14,6 +14,9 @@ import * as fxDirtExplosion from '../Game-effect-main/src/fx/explosions/dirt-exp
 import * as fxSmallExplosion from '../Game-effect-main/src/fx/explosions/small-explosion.js';
 import * as fxPlasmaExplosion from '../Game-effect-main/src/fx/explosions/plasma-explosion.js';
 import * as fxDarkExplosion from '../Game-effect-main/src/fx/shadow/dark-explosion.js';
+import * as fxShadowFlames from '../Game-effect-main/src/fx/shadow/shadow-flames.js';
+import * as fxShadowTendrils from '../Game-effect-main/src/fx/shadow/shadow-tendrils.js';
+import * as fxHexSigil from '../Game-effect-main/src/fx/shadow/hex-sigil.js';
 import * as fxSwordSlash from '../Game-effect-main/src/fx/melee/sword-slash.js';
 import * as fxDaggerFlurry from '../Game-effect-main/src/fx/melee/dagger-flurry.js';
 import * as fxDoubleSlash from '../Game-effect-main/src/fx/melee/double-slash.js';
@@ -42,7 +45,28 @@ import * as fxPortal from '../Game-effect-main/src/fx/arcane/portal.js';
 import * as fxHolySmite from '../Game-effect-main/src/fx/moves/holy-smite.js';
 import * as fxSmite from '../Game-effect-main/src/fx/holy/smite.js';
 import * as fxHolyPillar from '../Game-effect-main/src/fx/holy/holy-pillar.js';
+import * as fxHealAoe from '../Game-effect-main/src/fx/holy/heal-aoe.js';
+import * as fxHeal from '../Game-effect-main/src/fx/holy/heal.js';
+import * as fxHalo from '../Game-effect-main/src/fx/holy/halo.js';
+import * as fxSunburst from '../Game-effect-main/src/fx/holy/sunburst.js';
 import * as fxLightningStrike from '../Game-effect-main/src/fx/lightning/lightning-strike.js';
+import * as fxLightningCharge from '../Game-effect-main/src/fx/lightning/charge-up.js?v=26';
+import * as fxSparkArc from '../Game-effect-main/src/fx/lightning/spark-arc.js?v=26';
+import * as fxZapHit from '../Game-effect-main/src/fx/lightning/zap-hit.js';
+import * as fxBallLightning from '../Game-effect-main/src/fx/lightning/ball-lightning.js';
+import * as fxIceShatter from '../Game-effect-main/src/fx/ice/ice-shatter.js';
+import * as fxSnowflakeBurst from '../Game-effect-main/src/fx/ice/snowflake-burst.js';
+import * as fxFrostBreath from '../Game-effect-main/src/fx/ice/frost-breath.js';
+import * as fxIcicleFall from '../Game-effect-main/src/fx/ice/icicle-fall.js';
+import * as fxIceSpikes from '../Game-effect-main/src/fx/ice/ice-spikes.js';
+import * as fxWaterJet from '../Game-effect-main/src/fx/water/water-jet.js';
+import * as fxWhirlpool from '../Game-effect-main/src/fx/water/whirlpool.js';
+import * as fxWaveCrash from '../Game-effect-main/src/fx/water/wave-crash.js';
+import * as fxWaterSplash from '../Game-effect-main/src/fx/water/splash.js';
+import * as fxFlamePillar from '../Game-effect-main/src/fx/fire/flame-pillar.js';
+import * as fxManaBurst from '../Game-effect-main/src/fx/arcane/mana-burst.js';
+import * as fxArcaneOrb from '../Game-effect-main/src/fx/arcane/arcane-orb.js';
+import * as fxRuneCircle from '../Game-effect-main/src/fx/arcane/rune-circle.js';
 import * as fxEarthStomp from '../Game-effect-main/src/fx/moves/earth-stomp.js';
 import * as fxEarthSpike from '../Game-effect-main/src/fx/nature/earth-spike.js';
 import * as fxGroundPound from '../Game-effect-main/src/fx/moves/ground-pound.js';
@@ -55,8 +79,11 @@ const PORTAL_PALETTES = {
   blue: ['#0a122a', '#162856', '#1e40af', '#2563eb', '#38bdf8', '#7dd3fc', '#bae6fd', '#ffffff'],
   green: ['#06241b', '#0b4231', '#047857', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0', '#ffffff'],
   purple: ['#120826', '#2e1065', '#4c1d95', '#6d28d9', '#8b5cf6', '#c084fc', '#e9d5ff', '#ffffff'],
+  crimson_purple: ['#1e0738', '#4c1d95', '#9333ea', '#be123c', '#e11d48', '#f472b6', '#e9d5ff', '#fff1f2'],
   red: ['#22040a', '#4c0519', '#881337', '#be123c', '#f43f5e', '#fb7185', '#fda4af', '#fff1f2'],
 };
+
+export const SHADOW_MONARCH_PALETTE = ['#090414', '#1e1b4b', '#4c1d95', '#7c3aed', '#a855f7', '#38bdf8', '#e0f2fe'];
 
 const VFX_LIBRARY = {
   big_explosion: { mod: fxBigExplosion, scale: 1.9, cacheable: false, defaultSpeed: 1.35 },
@@ -64,6 +91,9 @@ const VFX_LIBRARY = {
   small_explosion: { mod: fxSmallExplosion, scale: 1.35, cacheable: false, defaultSpeed: 1.3 },
   plasma_explosion: { mod: fxPlasmaExplosion, scale: 1.45, cacheable: false, defaultSpeed: 1.25 },
   dark_explosion: { mod: fxDarkExplosion, scale: 1.75, cacheable: false, defaultSpeed: 1.25 },
+  shadow_flames: { mod: fxShadowFlames, scale: 1.15, cacheable: true, defaultSpeed: 1.2 },
+  shadow_tendrils: { mod: fxShadowTendrils, scale: 1.2, cacheable: false, defaultSpeed: 1.25 },
+  hex_sigil: { mod: fxHexSigil, scale: 1.25, cacheable: false, defaultSpeed: 1.25 },
   sword_slash: { mod: fxSwordSlash, scale: 1.15, cacheable: true, defaultSpeed: 1.35 },
   dagger_flurry: { mod: fxDaggerFlurry, scale: 1.2, cacheable: true, defaultSpeed: 1.3 },
   double_slash: { mod: fxDoubleSlash, scale: 1.2, cacheable: true, defaultSpeed: 1.3 },
@@ -85,7 +115,28 @@ const VFX_LIBRARY = {
   holy_smite: { mod: fxHolySmite, scale: 1.35, cacheable: false, defaultSpeed: 1.25 },
   smite: { mod: fxSmite, scale: 1.4, cacheable: false, defaultSpeed: 1.3 },
   holy_pillar: { mod: fxHolyPillar, scale: 1.35, cacheable: false, defaultSpeed: 1.3 },
+  heal_aoe: { mod: fxHealAoe, scale: 0.72, cacheable: true, defaultSpeed: 1.25 },
+  holy_heal: { mod: fxHeal, scale: 1.05, cacheable: true, defaultSpeed: 1.25, fxOpts: { noActor: true } },
+  holy_halo: { mod: fxHalo, scale: 0.95, cacheable: true, defaultSpeed: 1.0, fxOpts: { noActor: true } },
+  sunburst: { mod: fxSunburst, scale: 0.9, cacheable: true, defaultSpeed: 1.45 },
   lightning_strike: { mod: fxLightningStrike, scale: 1.3, cacheable: false, defaultSpeed: 1.35 },
+  lightning_charge: { mod: fxLightningCharge, scale: 1.15, cacheable: true, defaultSpeed: 1.85, fxOpts: { noActor: true } },
+  spark_arc: { mod: fxSparkArc, scale: 0.9, cacheable: true, defaultSpeed: 1.5, fxOpts: { noStand: true } },
+  zap_hit: { mod: fxZapHit, scale: 1.05, cacheable: true, defaultSpeed: 1.35 },
+  ball_lightning: { mod: fxBallLightning, scale: 0.92, cacheable: true, defaultSpeed: 1.2 },
+  ice_shatter: { mod: fxIceShatter, scale: 1.05, cacheable: true, defaultSpeed: 1.55, skipLead: 0.56, bakeDuration: 1.45 },
+  snowflake_burst: { mod: fxSnowflakeBurst, scale: 1.3, cacheable: true, defaultSpeed: 1.45 },
+  frost_breath: { mod: fxFrostBreath, scale: 1.4, cacheable: true, defaultSpeed: 1.25 },
+  icicle_fall: { mod: fxIcicleFall, scale: 1.1, cacheable: true, defaultSpeed: 1.55 },
+  ice_spikes: { mod: fxIceSpikes, scale: 0.9, cacheable: true, defaultSpeed: 1.35 },
+  water_jet: { mod: fxWaterJet, scale: 1.05, cacheable: true, defaultSpeed: 1.3 },
+  whirlpool: { mod: fxWhirlpool, scale: 1.35, cacheable: true, defaultSpeed: 1.15 },
+  wave_crash: { mod: fxWaveCrash, scale: 1.35, cacheable: true, defaultSpeed: 1.45 },
+  water_splash: { mod: fxWaterSplash, scale: 1.0, cacheable: true, defaultSpeed: 1.4 },
+  flame_pillar: { mod: fxFlamePillar, scale: 0.9, cacheable: true, defaultSpeed: 1.55, skipLead: 0.54, bakeDuration: 1.95 },
+  mana_burst: { mod: fxManaBurst, scale: 1.3, cacheable: true, defaultSpeed: 1.35 },
+  arcane_orb: { mod: fxArcaneOrb, scale: 0.68, cacheable: true, defaultSpeed: 1.25 },
+  rune_circle: { mod: fxRuneCircle, scale: 1.15, cacheable: true, defaultSpeed: 1.15 },
   earth_stomp: { mod: fxEarthStomp, scale: 1.25, cacheable: false, defaultSpeed: 1.25 },
   earth_spike: { mod: fxEarthSpike, scale: 1.2, cacheable: false, defaultSpeed: 1.3 },
   ground_pound: { mod: fxGroundPound, scale: 1.4, cacheable: false, defaultSpeed: 1.3 },
@@ -110,7 +161,7 @@ export class VfxSpritePlayer {
   constructor() {
     this.instances = [];
     this.bakedSheets = new Map();
-    this.maxInstances = 36;
+    this.maxInstances = 72;
   }
 
   clear() {
@@ -132,16 +183,25 @@ export class VfxSpritePlayer {
     const meta = mod.meta || {};
     const [w, h] = meta.size || [128, 128];
     const [ox, oy] = meta.origin || [w >> 1, h >> 1];
-    const duration = meta.loop
+    const duration = entry.bakeDuration ?? (meta.loop
       ? Math.min(4.2, Math.max(0.25, meta.duration || 1.0))
-      : Math.min(2.6, Math.max(0.25, meta.duration || 0.8));
-    const fps = meta.loop && duration > 2.5 ? 16 : 24;
-    const frameCount = Math.max(4, Math.min(64, Math.ceil(duration * fps)));
+      : Math.min(2.6, Math.max(0.25, meta.duration || 0.8)));
+    const fps = meta.loop ? 12 : 16;
+    const maxFrames = meta.loop ? 24 : 28;
+    const frameCount = Math.max(4, Math.min(maxFrames, Math.ceil(duration * fps)));
     const dt = duration / frameCount;
 
     const fxOpts = { x: ox, y: oy, ...(entry.fxOpts || {}), ...(opts.fxOpts || {}) };
     if (opts.palette) fxOpts.palette = opts.palette;
     const fx = createFx(mod, fxOpts);
+    if (entry.skipLead > 0) {
+      let rem = entry.skipLead;
+      while (rem > 0) {
+        const step = Math.min(0.04, rem);
+        fx.update(step);
+        rem -= step;
+      }
+    }
     const frame = createFrame(w, h, 0, 0);
     const frames = [];
 
@@ -203,6 +263,7 @@ export class VfxSpritePlayer {
 
     if (entry.cacheable) {
       const sheet = this._getBakedFrames(name, entry, opts);
+      const delay = opts.delay || 0;
       const inst = {
         mode: 'baked',
         sheet,
@@ -214,7 +275,7 @@ export class VfxSpritePlayer {
         speed,
         layer,
         alpha: opts.alpha ?? 1,
-        elapsed: 0,
+        elapsed: -delay,
         maxLife: opts.duration ?? sheet.duration / speed,
         done: false,
       };
@@ -256,7 +317,7 @@ export class VfxSpritePlayer {
       light: opts.light ?? 1.05,
       dirty: true,
       maxLife: opts.duration ?? (meta.duration || 2.0) / speed,
-      elapsed: 0,
+      elapsed: -(opts.delay || 0),
       done: false,
     };
     this.instances.push(inst);
@@ -267,6 +328,7 @@ export class VfxSpritePlayer {
     for (let i = this.instances.length - 1; i >= 0; i--) {
       const inst = this.instances[i];
       inst.elapsed += dt;
+      if (inst.elapsed < 0) continue;
       if (inst.elapsed >= inst.maxLife || inst.done) {
         this.instances.splice(i, 1);
         continue;
@@ -286,7 +348,7 @@ export class VfxSpritePlayer {
     ctx.imageSmoothingEnabled = false;
 
     for (const inst of this.instances) {
-      if (inst.layer !== layer) continue;
+      if (inst.layer !== layer || inst.elapsed < 0) continue;
       const sx = Math.round(inst.x - camera.x);
       const sy = Math.round(inst.y - camera.y);
 
@@ -675,10 +737,11 @@ export class VFXManager {
     });
   }
 
-  drawBrazierFlame(ctx, camera, x, y, timeSec, scale = 0.58) {
+  drawBrazierFlame(ctx, camera, x, y, timeSec, scale = 0.58, palette = null) {
     this.spritePlayer.drawLoopingFx(ctx, camera, 'campfire_flame', x, y + 4, timeSec, {
+      ...(palette ? { palette } : {}),
       scale,
-      light: 0.92,
+      light: 0.96,
     });
   }
 
@@ -687,6 +750,22 @@ export class VFXManager {
       scale,
       alpha,
       light: 0.95,
+    });
+  }
+
+  drawHealAoe(ctx, camera, x, y, timeSec, scale = 0.65, alpha = 1) {
+    this.spritePlayer.drawLoopingFx(ctx, camera, 'heal_aoe', x, y + 10, timeSec, {
+      scale,
+      alpha,
+      light: 1.12,
+    });
+  }
+
+  drawHolyHalo(ctx, camera, x, y, timeSec, scale = 0.92, alpha = 1) {
+    this.spritePlayer.drawLoopingFx(ctx, camera, 'holy_halo', x, y + 10, timeSec, {
+      scale,
+      alpha,
+      light: 1.15,
     });
   }
 
@@ -877,26 +956,8 @@ export class VFXManager {
   }
 
   spawnHealEffect(x, y, amount) {
-    this.healRings.push({
-      x,
-      y: y + 10,
-      radius: 22,
-      life: 0.65,
-      maxLife: 0.65,
-    });
-    for (let i = 0; i < 4; i++) {
-      this.particles.push({
-        kind: 'plus',
-        x: x + (Math.random() - 0.5) * 26,
-        y: y - 4 + (Math.random() - 0.5) * 14,
-        vx: (Math.random() - 0.5) * 14,
-        vy: -36 - Math.random() * 20,
-        size: 3,
-        color: '#4ade80',
-        life: 0.65,
-        maxLife: 0.65,
-      });
-    }
+    this.playFx('heal_aoe', x, y + 12, { scale: 0.6, speed: 1.45, layer: 'floor' });
+    this.playFx('holy_heal', x, y + 12, { scale: 1.05, speed: 1.3, layer: 'air' });
     if (amount > 0) {
       this.spawnFloatingText(x, y - 28, `+${amount}`, '#4ade80');
     }
@@ -915,9 +976,9 @@ export class VFXManager {
     });
   }
 
-  spawnPixelSparks(x, y, color = '#38bdf8', count = 8, speedScale = 1) {
+  spawnPixelSparks(x, y, color = '#38bdf8', count = 8, speedScale = 1, direction = null) {
     for (let i = 0; i < count; i++) {
-      const ang = Math.random() * Math.PI * 2;
+      const ang = direction == null ? Math.random() * Math.PI * 2 : direction + (Math.random() - .5) * .95;
       const spd = (55 + Math.random() * 110) * speedScale;
       const life = 0.28 + Math.random() * 0.25;
       this.particles.push({

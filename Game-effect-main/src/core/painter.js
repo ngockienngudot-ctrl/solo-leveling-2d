@@ -139,6 +139,9 @@ export class Painter {
   line(x0, y0, x1, y1, c, a = 1) {
     let sx = this.cellX(x0, y0), sy = this.cellY(x0, y0);
     const ex = this.cellX(x1, y1), ey = this.cellY(x1, y1);
+    // A non-finite endpoint can never satisfy the loop's termination test.
+    if (!Number.isFinite(sx) || !Number.isFinite(sy) ||
+        !Number.isFinite(ex) || !Number.isFinite(ey)) return;
     const dx = Math.abs(ex - sx), dy = -Math.abs(ey - sy), stepx = sx < ex ? 1 : -1, stepy = sy < ey ? 1 : -1;
     const n = Math.max(dx, -dy) || 1, fc = typeof c === "function", fa = typeof a === "function";
     let err = dx + dy, i = 0;
